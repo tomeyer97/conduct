@@ -57,7 +57,7 @@
 
   // ---------------- state ----------------
   const S = { ri: Math.min(store.get('ri', 0), R.length - 1), r: null, d: 0, v: 0, look: 0, mode: 'drive', auto: false, paused: null,
-    keys: {}, laneOffset: 1.6, eye: 1.22, lookPitch: 0, loading: true };
+    keys: {}, laneOffset: 1.6, eye: 1.22, pitchLook: 0, offRoute: false, loading: true };
   const tickFns = [], routeFns = [];
 
   // ---------------- viewer ----------------
@@ -198,16 +198,27 @@
     if (a) { const nums = String(a.keep).match(/\d+/g); if (nums) { const v = Math.min(...nums.map(Number)); return (v === 0 ? 0 : Math.max(10, Math.min(v + 3, lim))) / 3.6; } }
     return lim / 3.6;
   }
-  let autoHold = 0, warnT = 0, accel = 0;
+  let autoHold = 0, warnT = 0, accel = 0, stopDone = -1e9, goUntil = -1e9, stopRi = -1;
+  // where the autopilot must stop: hard = always (STOP), soft = only when the coach says "0" (give way / end of road)
+  function stopPoints(r) { if (r._stops) return r._stops; const a = [];
+    for (const t of r.turns) { if (t.stop) a.push({ d: t.d, hard: true }); else if (t.type === 'end of road') a.push({ d: t.d, hard: false }); }
+    for (const l of r.labels || []) { if (l.kind === 'stop') a.push({ d: l.d, hard: true }); else if (l.kind === 'give_way') a.push({ d: l.d, hard: false }); }
+    return r._stops = a.sort((x, y) => x.d - y.d); }
   function bendWarn(on, txt) { const e = $('#bend'); if (!e) return; if (on) { e.textContent = txt; e.style.display = 'block'; warnT = 1.6; } else if (warnT <= 0) e.style.display = 'none'; }
   function step(dt) {
-    if (S.paused || S.loading || S.mode !== 'drive') { accel = 0; return; }
+    if (S.paused || S.loading || S.mode !== 'drive' || poseFn) { accel = 0; bendWarn(false); return; }
     const k = S.keys, r = S.r, v0 = S.v, cap = bendCap(r, S.d);
     warnT -= dt;
     if (S.auto) {
-      let tgt = Math.min(keepTarget(), cap);
-      if (autoHold > 0) { autoHold -= dt; tgt = 0; if (autoHold <= 0) S.v = Math.max(S.v, 2); }
-      else if (tgt === 0 && S.v < 0.5) { autoHold = 2.5; }   // stop line: wait, then go
+      // "keep 0" advice = stop ONCE at the line (next STOP / give-way point), wait, then crawl on; never inch through a long 0-zone
+      if (S.d < stopDone - 5 || stopRi !== S.ri) { stopDone = -1e9; goUntil = -1e9; stopRi = S.ri; autoHold = 0; }
+      let tgt = keepTarget(); const zero = tgt === 0; if (zero) tgt = 3.6;
+      const sp = stopPoints(r).find(x => x.d > S.d - 1.5 && x.d > stopDone + 15 && (x.hard || zero));
+      if (S.d < goUntil) tgt = Math.max(tgt, 3.3);
+      else if (sp && sp.d - S.d < 45) { const gap = sp.d - 2 - S.d; tgt = gap <= 0.4 ? 0 : Math.min(tgt, Math.sqrt(2 * 1.8 * gap) + 0.4); }
+      tgt = Math.min(tgt, cap);
+      if (autoHold > 0) { autoHold -= dt; tgt = 0; if (autoHold <= 0 && sp) { stopDone = sp.d; goUntil = S.d + 40; S.v = Math.max(S.v, 1.5); } }
+      else if (tgt === 0 && S.v < 0.3) autoHold = 2.5;
       const a = tgt > S.v ? 2.3 * (1 - S.v / 60) : -Math.min(4, 1.2 + (S.v - tgt) * 0.9); S.v = Math.max(0, S.v + a * dt); if ((a > 0 && S.v > tgt) || (a < 0 && S.v < tgt)) S.v = tgt;
       bendWarn(false);
     } else {
@@ -224,8 +235,34 @@
   }
   // camera: driver's eye in the right lane, heading/pitch/roll/height low-pass filtered so nothing jitters
   const cam = { d: -1e9, ri: -1, h: 0, pitch: 0, roll: 0, g: null, lane: 1.6, look: 0, lookP: 0 };
+  let poseFn = null, lastPose = null; const afterFns = [];
+  // project lon/lat onto the route near the previous d: [d, metres off the line]
+  function projectNear(r, lon, lat, d0) { let bd = Infinity, best = d0; const q = [lon, lat];
+    for (let x = Math.max(0, d0 - 60); x <= Math.min(r._len, d0 + 140); x += 4) { const dd = dist(pointAt(r, x), q); if (dd < bd) { bd = dd; best = x; } }
+    for (let x = Math.max(0, best - 4); x <= Math.min(r._len, best + 4); x += 0.5) { const dd = dist(pointAt(r, x), q); if (dd < bd) { bd = dd; best = x; } }
+    return [best, bd]; }
+  function setCam(lon, lat, height, heading, pitch, roll, carHeading) {
+    const position = C.Cartesian3.fromDegrees(lon, lat, height);
+    viewer.camera.setView({ destination: position, orientation: { heading: toRad(heading), pitch: toRad(pitch), roll: toRad(roll) } });
+    lastPose = { position, lon, lat, height, heading: (heading % 360 + 360) % 360, pitch, roll, carHeading: (carHeading % 360 + 360) % 360, look: cam.look, pitchLook: cam.lookP };
+    const bn = $('#bonnet'); if (bn) { bn.style.transform = `translateX(${(-cam.look * 1.6).toFixed(1)}%) translateY(${(cam.lookP * 0.9 + Math.abs(cam.look) * 0.25).toFixed(1)}%)`; bn.style.opacity = Math.max(0, 1 - Math.abs(cam.look) / 75); }
+  }
+  function easeLook(dt, snap) { const f = snap ? 1 : 1 - Math.exp(-dt / 0.07); cam.look += (S.look - cam.look) * f; cam.lookP += ((S.pitchLook || 0) - cam.lookP) * f; }
+  // camera from an external pose provider (free driving): see SIM.setPoseProvider
+  function placeFromPose(dt) {
+    let p = null; try { p = poseFn(dt); } catch (e) { console.error(e); } if (!p || !isFinite(p.lon) || !isFinite(p.lat)) return false;
+    const r = S.r; if (isFinite(p.v)) S.v = Math.max(0, p.v);
+    if (r) { const [d, off] = projectNear(r, p.lon, p.lat, S.d); if (off <= 40) { S.d = d; S.offRoute = false; } else S.offRoute = true; }
+    let h = p.height; if (h == null || !isFinite(h)) { const gT = SIM.groundAt(p.lon, p.lat, S.offRoute ? null : r, S.offRoute ? null : S.d);
+      const snap = cam.g == null || Math.abs(gT - cam.g) > 8; cam.g = snap ? gT : cam.g + (gT - cam.g) * (1 - Math.exp(-dt / 0.18)); h = cam.g + S.eye; }
+    easeLook(dt, false); cam.h = ((p.heading || 0) % 360 + 360) % 360; cam.d = S.d; cam.ri = S.ri;
+    const away = Math.min(1, Math.abs(cam.look) / 60);
+    setCam(p.lon, p.lat, h, cam.h + cam.look, (p.pitch == null ? -3.2 : p.pitch) * (1 - away * 0.5) + cam.lookP, (p.roll || 0) * (1 - away), cam.h);
+    return true;
+  }
   function placeCamera(dt) {
-    if (S.mode !== 'drive' || !S.r) return;
+    if (S.mode !== 'drive' || !S.r) { if (viewer) { const c = viewer.camera, g = c.positionCartographic; lastPose = { position: c.positionWC.clone(), lon: toDeg(g.longitude), lat: toDeg(g.latitude), height: g.height, heading: toDeg(c.heading), pitch: toDeg(c.pitch), roll: toDeg(c.roll), carHeading: toDeg(c.heading), look: 0, pitchLook: 0 }; } return; }
+    if (poseFn && placeFromPose(dt)) return;
     const r = S.r, d = S.d, snap = cam.ri !== S.ri || Math.abs(d - cam.d) > 12 || cam.g == null;
     const lp = (tc) => snap ? 1 : 1 - Math.exp(-dt / tc);
     const hT = camHeadingAt(r, d); cam.h = (cam.h + angDiff(hT, cam.h) * lp(0.12) + 360) % 360;
@@ -241,27 +278,32 @@
     // slight body roll: the car leans out of the bend
     const rT = Math.max(-2, Math.min(2, -curvAt(r, d) * S.v * S.v * 0.45));
     cam.roll += (rT - cam.roll) * lp(0.4);
-    cam.look += (S.look - cam.look) * (snap ? 1 : 1 - Math.exp(-dt / 0.09)); cam.lookP += ((S.lookPitch || 0) - cam.lookP) * (snap ? 1 : 1 - Math.exp(-dt / 0.09));
+    easeLook(dt, snap);
     cam.d = d; cam.ri = S.ri;
     const away = Math.min(1, Math.abs(cam.look) / 60);   // looking sideways: level the view
-    viewer.camera.setView({ destination: C.Cartesian3.fromDegrees(lon, lat, cam.g + S.eye),
-      orientation: { heading: toRad(cam.h + cam.look), pitch: toRad(cam.pitch * (1 - away * 0.5) + cam.lookP), roll: toRad(cam.roll * (1 - away)) } });
-    const bn = $('#bonnet'); if (bn) { bn.style.transform = `translateX(${(-cam.look * 1.6).toFixed(1)}%) translateY(${(cam.lookP * 0.9 + Math.abs(cam.look) * 0.25).toFixed(1)}%)`; bn.style.opacity = Math.max(0, 1 - Math.abs(cam.look) / 75); }
+    setCam(lon, lat, cam.g + S.eye, cam.h + cam.look, cam.pitch * (1 - away * 0.5) + cam.lookP, cam.roll * (1 - away), cam.h);
   }
-  // mouse / touch drag = look around like Street View (stays where you leave it while stopped, re-centres once you drive)
-  let drag = null, mouseLook = false, recentreT = 0;
+  // mouse look: click the view = pointer lock, the mouse then turns the driver's head (Esc releases); dragging works too (touch / no lock)
+  let drag = null, mouseLook = false, mouseT = 0, hinted = false;
+  const clampLook = () => { S.look = Math.max(-150, Math.min(150, S.look)); S.pitchLook = Math.max(-35, Math.min(20, S.pitchLook || 0)); mouseLook = true; mouseT = performance.now(); };
+  function lookHint(t, ms = 6000) { const e = $('#lookHint'); if (!e) return; e.textContent = t; e.style.display = 'block'; clearTimeout(lookHint.t); lookHint.t = setTimeout(() => e.style.display = 'none', ms); }
   function initMouseLook() {
     const cv = viewer.canvas; cv.style.touchAction = 'none';
-    cv.addEventListener('pointerdown', e => { if (S.mode !== 'drive' || e.button > 0) return; drag = { x: e.clientX, y: e.clientY, look: S.look, p: S.lookPitch || 0 }; try { cv.setPointerCapture(e.pointerId); } catch {} cv.style.cursor = 'grabbing'; });
-    cv.addEventListener('pointermove', e => { if (!drag || S.mode !== 'drive') return; const k = 2.4 * toDeg(viewer.camera.frustum.fov) / cv.clientWidth;
-      S.look = Math.max(-170, Math.min(170, drag.look - (e.clientX - drag.x) * k)); S.lookPitch = Math.max(-35, Math.min(40, drag.p + (e.clientY - drag.y) * k)); mouseLook = true; recentreT = 1.2; });
-    const up = () => { drag = null; cv.style.cursor = 'grab'; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.style.cursor = 'grab';
-    cv.addEventListener('dblclick', () => { if (S.mode === 'drive') { S.look = 0; S.lookPitch = 0; mouseLook = false; } });
+    const locked = () => document.pointerLockElement === cv;
+    cv.addEventListener('pointerdown', e => { if (S.mode !== 'drive' || e.button > 0 || locked()) return; drag = { x: e.clientX, y: e.clientY, look: S.look, p: S.pitchLook || 0, moved: 0, touch: e.pointerType !== 'mouse' }; try { cv.setPointerCapture(e.pointerId); } catch {} });
+    cv.addEventListener('pointermove', e => { if (!drag || S.mode !== 'drive' || locked()) return; const k = 2.4 * toDeg(viewer.camera.frustum.fov) / cv.clientWidth;
+      drag.moved = Math.max(drag.moved, Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y)); if (drag.moved < 4) return;
+      S.look = drag.look - (e.clientX - drag.x) * k; S.pitchLook = drag.p + (e.clientY - drag.y) * k; clampLook(); });
+    const up = () => { const d = drag; drag = null; if (d && d.moved < 4 && !d.touch && S.mode === 'drive' && !locked() && cv.requestPointerLock) { try { const pr = cv.requestPointerLock(); if (pr && pr.catch) pr.catch(() => {}); } catch {} } };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { drag = null; });
+    document.addEventListener('mousemove', e => { if (!locked() || S.mode !== 'drive') return; S.look += (e.movementX || 0) * 0.15; S.pitchLook = (S.pitchLook || 0) - (e.movementY || 0) * 0.15; clampLook(); });
+    document.addEventListener('pointerlockchange', () => { document.body.classList.toggle('locked', locked()); if (locked()) lookHint('Mouse turns your head · R = straight ahead · Esc to release', 3500); });
   }
-  function recentre(dt) {   // after a mouse look, ease back to straight ahead once the car is moving again
-    if (!mouseLook || drag) return; if (S.v < 2.5) { recentreT = 1.2; return; }
-    recentreT -= dt; if (recentreT > 0) return; const f = Math.exp(-dt / 0.35); S.look *= f; S.lookPitch *= f;
-    if (Math.abs(S.look) < 0.5 && Math.abs(S.lookPitch) < 0.5) { S.look = 0; S.lookPitch = 0; mouseLook = false; }
+  function showLookHint() { if (hinted) return; hinted = true; lookHint('Click to look with the mouse · Esc to release'); }
+  function recentre(dt) {   // after a mouse look: ease back to straight ahead, but only while accelerating (W) with the mouse still for 2 s
+    if (!mouseLook || drag || !S.keys.w || performance.now() - mouseT < 2000) return;
+    const f = Math.exp(-dt / 1.1); S.look *= f; S.pitchLook *= f;
+    if (Math.abs(S.look) < 0.5 && Math.abs(S.pitchLook) < 0.5) { S.look = 0; S.pitchLook = 0; mouseLook = false; }
   }
 
   // ---------------- minimap + pop-out map window (same BroadcastChannel protocol as ../index.html) ----------------
@@ -327,13 +369,14 @@
     switch (k) {
       case 'a': case 'arrowleft': S.look = Math.max(-150, Math.round(S.look / 45) * 45 - 45); mouseLook = false; break;
       case 'd': case 'arrowright': S.look = Math.min(150, Math.round(S.look / 45) * 45 + 45); mouseLook = false; break;
-      case 'q': S.look = -90; mouseLook = false; break; case 'e': S.look = 90; mouseLook = false; break; case 'r': S.look = 0; S.lookPitch = 0; mouseLook = false; break;
+      case 'q': S.look = -90; mouseLook = false; break; case 'e': S.look = 90; mouseLook = false; break; case 'r': S.look = 0; S.pitchLook = 0; mouseLook = false; break;
       case 'g': setQuality((S.quality + 1) % 4); store.set('q', S.quality); toast('Graphics: ' + QN[S.quality] + (S.quality === 3 ? ' (shadows on)' : ''), '', 1500); break;
       case ' ': e.preventDefault(); S.auto = !S.auto; toast(S.auto ? 'Autopilot: follows the coach speeds, stops at STOP lines' : 'Manual: hold W / S', '', 1500); break;
       case 'n': { const n = S.r.turns.findIndex(t => t.d - approachOf(t) > S.d + 5); if (n >= 0) { S.d = Math.max(0, S.r.turns[n].d - approachOf(S.r.turns[n])); S.v = Math.min(S.v, 8); } break; }
       case 'b': { let n = -1; S.r.turns.forEach((t, j) => { if (t.d - approachOf(t) < S.d - 10) n = j; }); S.d = n >= 0 ? Math.max(0, S.r.turns[n].d - approachOf(S.r.turns[n])) : 0; S.v = Math.min(S.v, 8); break; }
       case 'home': S.d = 0; S.v = 0; break;
       case 'f': S.mode = S.mode === 'drive' ? 'fly' : 'drive'; viewer.scene.screenSpaceCameraController.enableInputs = S.mode === 'fly'; document.body.classList.toggle('fly', S.mode === 'fly'); cam.d = -1e9; S.v = 0; S.auto = false;
+        if (S.mode === 'fly' && document.exitPointerLock) try { document.exitPointerLock(); } catch {}
         if (S.mode === 'fly') try { const p = pointAt(S.r, S.d), h = toRad(cam.h + 180), back = 140, cl = Math.cos(toRad(p[1]));   // lift off: bird's view from behind the car
           viewer.camera.flyTo({ destination: C.Cartesian3.fromDegrees(p[0] + Math.sin(h) * back / (111320 * cl), p[1] + Math.cos(h) * back / 110540, (cam.g || 500) + 110), orientation: { heading: toRad(cam.h), pitch: toRad(-35), roll: 0 }, duration: 0.9 }); } catch (e) { console.warn(e); }
         else viewer.camera.cancelFlight();
@@ -367,6 +410,15 @@
     curvatureAt: (d, r = S.r) => curvAt(r, d),     // signed curvature 1/m (+ = right-hand bend)
     bendSpeedAt: (d, r = S.r) => bendSpeedAt(r, d),// comfortable speed (m/s) through the bend at d
     camHeadingAt: (d, r = S.r) => camHeadingAt(r, d),
+    // free driving: fn(dt) -> { lon, lat, height (absolute m, or null = ground + eye height), heading, pitch, roll (deg), v (m/s) } = the driver's eye.
+    // While set, core does not move the car on its rails: it places the camera from the pose (plus the look yaw/pitch), sets state.v = v and
+    // state.d = the projection onto the route (within 40 m, searched near the previous d; farther away: d is kept and state.offRoute = true).
+    setPoseProvider(fn) { poseFn = typeof fn === 'function' ? fn : null; S.offRoute = false; cam.d = -1e9; },
+    get poseProvider() { return poseFn; },
+    // camera actually used this frame: { position: Cartesian3, lon, lat, height, heading, pitch, roll (deg, incl. the look), carHeading (deg, without the look), look, pitchLook }
+    cameraPose: () => lastPose,
+    onAfterRender: fn => afterFns.push(fn),     // fn(SIM) after every rendered frame (scene.postRender)
+    projectToRoute: (lon, lat, near = S.d, r = S.r) => projectNear(r, lon, lat, near),   // [d, metres off the line]
     setQuality, get quality() { return S.quality; }, get loading() { return S.loading; },
     async start() {
       $('#pills').innerHTML = R.map((r, k) => `<button title="${r.name}">${k + 1}</button>`).join('');
@@ -377,7 +429,7 @@
       addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e => onKey(e, false));
       addEventListener('blur', () => { S.keys.w = S.keys.s = false; });
       initMouseLook(); initMini();
-      for (const m of [window.SIGNS, window.TRAFFIC, window.SCENARIOS]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
+      for (const m of [window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.COCKPIT, window.FREEDRIVE]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
       say('Measuring the road…');
       await selectRoute(S.ri, 0);
       let last = performance.now();
@@ -387,6 +439,7 @@
         for (const fn of tickFns) try { fn(dt, SIM) } catch (e) { console.error(e); }
         try { placeCamera(dt); hud(); slowTick(dt); govern(dt); } catch (e) { console.error(e); }
       });
+      viewer.scene.postRender.addEventListener(() => { for (const fn of afterFns) try { fn(SIM) } catch (e) { console.error(e); } });
       // loading screen until the first view has its tiles (or 20 s at most)
       const t0 = performance.now(); let left = 0; const off = viewer.scene.globe.tileLoadProgressEvent.addEventListener(n => { left = n; });
       await new Promise(res => { const iv = setInterval(() => { const t = (performance.now() - t0) / 1000;
@@ -394,7 +447,7 @@
         if ((t > 1.5 && viewer.scene.globe.tilesLoaded) || t > (Q.has('fast') ? 0.1 : 20)) { clearInterval(iv); res(); } }, 200); });
       off(); S.loading = false; readyAt = performance.now(); $('#load').style.display = 'none';
       if (ch) ch.postMessage({ type: 'main-hello' });
-      toast('Hold W to drive · Space = autopilot · drag to look around', '', 3500);
+      toast('Hold W to drive · Space = autopilot', '', 3000); showLookHint();
     },
   };
 })();

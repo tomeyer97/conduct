@@ -4,6 +4,8 @@ import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 const here = new URL('..', import.meta.url).pathname;
 const { frames } = JSON.parse(readFileSync(here + 'data/frames.json'));
 const ranges = [], pts = []; let bad = 0, clamped = 0;
+const overrides = (() => { try { return JSON.parse(readFileSync(here + 'data/advice-overrides.json')); } catch { return []; } })();
+const scrub = t => String(t || '').replace(/\s*\((?:[^)]*\b(?:app|data|label|frame|osm|lead)\b[^)]*)\)/gi, '').trim();   // reviewer notes never reach the learner
 // the coach must never advise above the limit the roundel shows (limit of the frame's route at its distance)
 const R = JSON.parse((s => s.slice(s.indexOf('['), s.lastIndexOf(']') + 1))(readFileSync(here + 'routes.js', 'utf8')));
 const limitAt = fr => { const r = R.find(x => x.id === fr.route); let v = null; for (const s of r?.speed || []) if (s.d <= fr.d + 5) v = s.v; return v; };
@@ -19,7 +21,9 @@ for (const f of readdirSync(here + 'data/advice').filter(f => /^part-\d+\.json$/
     const k = ranges.length;
     const lim = Math.min(...[...Array(a.to - a.from + 1)].map((_, j) => frames[a.from + j]).filter(Boolean).map(limitAt).filter(Boolean), 999);
     const nod = t => String(t || '').replace(/\b(is|are)\s+(in |about |approx\.? |~)?\d+(\.\d+)? ?(m|km)\b( ahead| away)?/gi, '$1 ahead').replace(/\s*\b(in )?(about |approx\.? |~)?\d+(\.\d+)? ?(m|km)\b( ahead| away| later)?/gi, '').replace(/\s+([,;:.])/g, '$1').replace(/\s{2,}/g, ' ').trim();
-    ranges.push({ keep: clampKeep(String(a.keep).replace(/\s*km\/h/i, ''), lim < 999 ? lim : null), do: nod(a.do), look: nod(a.look), aoi: (a.aoi || []).slice(0, 2), sev: a.sev || 1, quiet: !!a.quiet });
+    for (const o of overrides) if ((a.do || '').includes(o.match)) { if (o.do) a.do = o.do; if (o.look) a.look = o.look; }
+    a.aoi = (a.aoi || []).map(x => ({ ...x, text: scrub(x.text) }));
+    ranges.push({ keep: clampKeep(String(a.keep).replace(/\s*km\/h/i, ''), lim < 999 ? lim : null), do: scrub(nod(a.do)), look: scrub(nod(a.look)), aoi: (a.aoi || []).slice(0, 2), sev: a.sev || 1, quiet: !!a.quiet });
     for (let i = a.from; i <= a.to; i++) { const fr = frames[i]; if (fr) pts.push([fr.lat, fr.lon, fr.h, k, fr.h50 ?? -1]); }
   }
 }

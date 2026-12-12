@@ -1,0 +1,12 @@
+[
+ {
+  "match": "Mirror, signal left, shoulder check, give way to oncoming, turn slowly into the TCS entrance",
+  "do": "Mirror, signal right, shoulder check for bikes, slow to 20, turn right into Ch. du Grand-Verney",
+  "why": "teardown r6: the TCS is reached by a RIGHT turn into Ch. du Grand-Verney from Route de Dizy (northbound)"
+ },
+ {
+  "match": "Turn tight on the right of the island; then mirror, signal left for TCS",
+  "do": "Turn right, keep right of the island; next: left into the TCS yard",
+  "why": "same junction; make the sequence explicit"
+ }
+]

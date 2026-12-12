@@ -227,13 +227,13 @@
   const dAng = (a, b) => ((a - b) % 360 + 540) % 360 - 180;
   // junction scenarios: path = anchor; rel = direction the actor comes from, relative to the learner's heading (-90 = from the left, +90 = from the right)
   const JUNCTIONS = [
-    { id: 'tcs', path: 'tcs_L', rel: -97, tol: 40, make: (b, x) => { const turn = x.exit > 0 ? 'right' : 'left'; return { title: 'STOP: TCS exit onto Route de Dizy', at: b - 9, trig: Math.max(5, b - 75), end: b + 30,
+    { id: 'tcs', path: 'tcs_L', rel: -97, tol: 40, make: (b, x) => { const turn = x.exit > 0 ? 'right' : 'left', sd = x.stopD ?? b - 9; return { title: 'STOP: TCS exit onto Route de Dizy', at: sd, trig: Math.max(5, b - 75), end: b + 30,
         brief: 'STOP ahead, turn ' + turn + '. Fast cross traffic, the hedge blocks the view.',
-        make: StopScenario({ stopD: b - 9, boxD: b, turn, cross: [
+        make: StopScenario({ stopD: sd, boxD: b, turn, cross: [
           { path: 'tcs_L', from: 'left', kind: 'car', kmh: 76, t: 3.2 }, { path: 'tcs_R', from: 'right', kind: 'van', kmh: 70, t: 6.4 }, { path: 'tcs_L', from: 'left', kind: 'car', kmh: 80, t: 9.8 }] }) }; } },
-    { id: 'sarrazStop', path: 'sarraz_L', rel: -63, tol: 35, make: b => ({ title: 'STOP: end of the A1 exit ramp La Sarraz', at: b - 16, trig: b - 185, end: b + 40,
+    { id: 'sarrazStop', path: 'sarraz_L', rel: -63, tol: 35, make: (b, x) => ({ title: 'STOP: end of the A1 exit ramp La Sarraz', at: x.stopD ?? b - 12, trig: b - 185, end: b + 40,
         brief: 'STOP at the end of the ramp, turn left. 80 km/h traffic hidden by bushes.',
-        make: StopScenario({ stopD: b - 16, boxD: b + 15, turn: 'left', cross: [
+        make: StopScenario({ stopD: x.stopD ?? b - 12, boxD: b + 15, turn: 'left', cross: [
           { path: 'sarraz_L', from: 'left', kind: 'car', kmh: 80, t: 3.4, lane: 0 }, { path: 'sarraz_R', from: 'right', kind: 'truck', kmh: 72, t: 7, lane: 0 }, { path: 'sarraz_L', from: 'left', kind: 'van', kmh: 78, t: 10.5, lane: 0 }] }) }) },
     { id: 'dizy1', path: 'dizy1_R', rel: 83, tol: 35, make: b => ({ title: 'Dizy: priority to the right at Chemin du Mare', at: b, trig: b - 145, end: b + 26, brief: 'Unmarked junction in Dizy: a car may come out of the lane on the right.',
         make: YieldScenario({ boxD: b, hold: 7, path: 'dizy1_R', kind: 'car', kmh: 24, lead: 6, maxKmh: 22, look: 45, rule: PR_RULE, faultMsg: 'Priority to the right ignored', okMsg: 'let the car from the right go first' }) }) },
@@ -278,7 +278,8 @@
       for (const ps of passesOf(r, A.c)) { const d = ps.d; if (d < 20 || d > r._len - 40) continue; const hd = bearing(P(d - 15), P(d - 3)), rel = dAng(bearing(A.c, pIn), hd);
         if (Math.abs(dAng(rel, J.rel)) > J.tol) continue;
         if (J.ramp && distToPath(P(d - 150), A.pts) < 5) continue;   // already on that road: not joining it here
-        out.push({ ...J.make(d, { exit: dAng(bearing(P(d + 6), P(d + 22)), hd) }), id: J.id + '@' + Math.round(d) }); } }
+        const stp = (r.steps || []).find(q => q.stop && q.d > d - 40 && q.d < d + 6);   // the route's own STOP line position, if it has one here
+        out.push({ ...J.make(d, { stopD: stp ? stp.d : null, exit: dAng(bearing(P(d + 6), P(d + 22)), hd) }), id: J.id + '@' + Math.round(d) }); } }
     // any other STOP line on the route (no cross traffic modelled there): still judge the full stop and the looks
     for (const s of r.steps || []) if (s.stop && !near(s.d, 60)) out.push({ id: 'stop@' + Math.round(s.d), title: 'STOP: ' + (s.name || 'junction'), at: s.d, trig: Math.max(5, s.d - 90), end: s.d + 30, brief: 'STOP line ahead: full stop, look left and right.',
       make: StopScenario({ stopD: s.d, boxD: s.d + 6, turn: /left/.test(s.mod || '') ? 'left' : 'right', cross: [] }) });

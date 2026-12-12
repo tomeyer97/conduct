@@ -37,7 +37,10 @@
 // TRAFFIC.clear(tag?)            remove actors with that tag (no tag: everything, incl. ambient)
 // TRAFFIC.near(lon, lat, radiusM)  -> actors within radius (metres)
 // TRAFFIC.ambient(on?)           switch ambient traffic on/off (no arg: returns state). Key 'T' toggles it.
-// TRAFFIC.guard                  true: learner cannot drive through a solid actor ahead in its lane
+// TRAFFIC.guard                  true: learner cannot drive through a solid actor ahead in its lane (SIM.v is clamped so it
+//                                queues ~2 m + 0.7 s behind; route-path actors count when within 1.5 m of the learner's lane,
+//                                polyline-path actors when straight ahead within 25 m). Toasts a "too close" warning.
+// TRAFFIC.maxAmbient             cap on moving ambient actors (default 22).  TRAFFIC._tick(dt): test hook.
 // Behaviour: actors sit on the terrain, face along their path, slow for bends, keep an IDM gap to anything ahead on
 // their path (other actors, pedestrians crossing, the learner's car), never spawn inside the learner's car, and
 // freeze while SIM is paused.

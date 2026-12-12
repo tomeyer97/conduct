@@ -47,7 +47,8 @@
   /* the car: bonnet + dashboard edge seen from the driver's seat (left-hand drive: the bonnet's middle is right of the driver) */
   #car { position: absolute; left: 0; right: 0; bottom: 0; height: 21vh; z-index: 4; pointer-events: none; overflow: hidden; }
   #bonnet { position: absolute; left: -15%; width: 130%; bottom: 0; height: 100%; transition: opacity .15s; }
-  #cesium canvas { cursor: grab; }
+  #cesium canvas { cursor: pointer; }
+  #lookHint { left: 50%; top: 84px; transform: translateX(-50%); padding: 4px 12px; font-size: 12px; color: var(--muted); display: none; pointer-events: none; white-space: nowrap; }
   body.fly #car, body.fly #bend { display: none; }
   #look { position: absolute; top: 0; bottom: 0; width: 120px; z-index: 5; pointer-events: none; display: none; }
   #look.l { left: 0; background: linear-gradient(90deg, rgba(79,140,255,.45), transparent); display: block; }
@@ -69,17 +70,20 @@
 <div id="load"><div class="spin"></div><div id="loadMsg">Loading Switzerland in 3D (swisstopo terrain, buildings, trees, aerial imagery)…</div></div>
 <div id="mini" class="hud"></div>
 <div id="bend" class="hud"></div>
+<div id="lookHint" class="hud"></div>
 <div id="pills" class="hud"></div>
 <div id="top" class="hud"><div id="mrow"><span id="mIc"></span><span id="mDist"></span><span id="mTxt"></span></div></div>
 <div id="dash" class="hud"><div id="spd">0<small>km/h</small></div><div id="lim" style="display:none"></div></div>
 <div id="coach" class="hud"><div class="ck"><b id="cKeep"></b><small>km/h</small></div><div><div id="cDo"></div><div id="cLook"></div><div id="cAoi"></div></div></div>
-<div id="help" class="hud"><b>Drive</b>: hold <kbd>W</kbd> gas · <kbd>S</kbd> brake · <kbd>Space</kbd> autopilot<br><b>Look</b>: drag the mouse, <kbd>A</kbd>/<kbd>D</kbd>, <kbd>Q</kbd>/<kbd>E</kbd> full, <kbd>R</kbd> ahead<br><kbd>N</kbd>/<kbd>B</kbd> next/prev turn · <kbd>1</kbd>–<kbd>7</kbd> route · <kbd>F</kbd> fly/drive · <kbd>G</kbd> graphics · <kbd>H</kbd> hide this</div>
+<div id="help" class="hud"><b>Drive</b>: hold <kbd>W</kbd> gas · <kbd>S</kbd> brake · <kbd>Space</kbd> autopilot<br><b>Look</b>: click the view (mouse turns your head, <kbd>Esc</kbd> frees it), <kbd>A</kbd>/<kbd>D</kbd>, <kbd>Q</kbd>/<kbd>E</kbd> full, <kbd>R</kbd> ahead<br><kbd>N</kbd>/<kbd>B</kbd> next/prev turn · <kbd>1</kbd>–<kbd>7</kbd> route · <kbd>F</kbd> fly/drive · <kbd>G</kbd> graphics · <kbd>H</kbd> hide this</div>
 <div id="toast" class="hud"></div>
 <div id="look"></div>
 <script src="core.js"></script>
 <script src="signs.js"></script>
 <script src="traffic.js"></script>
 <script src="scenarios.js"></script>
+<script src="cockpit.js"></script>
+<script src="freedrive.js"></script>
 <script>SIM.start();</script>
 </body>
 </html>

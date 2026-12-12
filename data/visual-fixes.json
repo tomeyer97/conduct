@@ -119,5 +119,38 @@
   "lat": 46.574634,
   "lon": 6.540618,
   "src": "fable-part-4"
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 3680,
+  "kind": "speed",
+  "v": 50,
+  "text": "Chevilly entry sign: 50",
+  "sev": 2,
+  "lat": 46.641391,
+  "lon": 6.479891,
+  "src": "teardown-r6+fable-part-5"
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 3900,
+  "kind": "speed",
+  "v": 80,
+  "text": "Leaving Chevilly: 80",
+  "sev": 2,
+  "lat": 46.641496,
+  "lon": 6.478552,
+  "src": "teardown-r6+fable-part-5"
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 9760,
+  "kind": "speed",
+  "v": 50,
+  "text": "Cossonay entry: 50 before the roundabout",
+  "sev": 2,
+  "lat": 46.615138,
+  "lon": 6.499871,
+  "src": "teardown-r6+fable-part-5"
  }
 ]

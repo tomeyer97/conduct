@@ -396,6 +396,6 @@ body.fly #scen{display:none}`;
     },
     get list() { return list; }, get actors() { return [...actors]; }, get enabled() { return enabled; }, score, jumpTo: i => jumpTo(list[i]),
     // hooks for life.js: hold() = "something is deliberately holding the autopilot" (suppresses the un-stick helper); extra = fn() -> html appended to the panel; force = variant name for tests
-    hold() { holding = tNow; }, render: () => render(), extra: null, force: null,
+    hold() { holding = tNow; }, _tick: dt => tick(dt), render: () => render(), extra: null, force: null,
   };
 })();

@@ -79,7 +79,7 @@
     });
     const sc = viewer.scene, g = sc.globe;
     g.baseColor = C.Color.fromCssColorString('#7d8f6b');   // outside Switzerland (no imagery): hazy green instead of blue
-    g.depthTestAgainstTerrain = true; g.tileCacheSize = (navigator.deviceMemory || 8) >= 8 ? 500 : 250;   // teardown 3d-r1: 1200 blew past 1 GiB g.preloadSiblings = !Q.has('nops'); g.preloadAncestors = true;
+    g.depthTestAgainstTerrain = true; g.tileCacheSize = (navigator.deviceMemory || 8) >= 8 ? 500 : 250; g.preloadSiblings = !Q.has('nops'); g.preloadAncestors = true;   // tileCacheSize: teardown 3d-r1 (1200 blew past 1 GiB)
     g.enableLighting = false; g.showGroundAtmosphere = true;
     sc.fog.enabled = true; sc.fog.density = 0.00016; sc.fog.minimumBrightness = 0.35; sc.skyAtmosphere.show = true;
     sc.highDynamicRange = false;

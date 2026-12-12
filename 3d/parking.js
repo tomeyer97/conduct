@@ -1,21 +1,28 @@
 // Cossonay 3D Drive — parking manoeuvres (Vaud exam): parallel parking ("créneau") and reversing into a bay ("marche arrière en case").
 //
 // SPOTS
-//   parallel  one per route, on a straight 30/50 stretch around the middle of the route (no junction / zebra / bus stop within 40 m):
-//             2–3 parked cars at the right kerb with a gap of 6.6–7.3 m (1.5–1.65 car lengths), a raised grey kerb, pavement, parking strip.
+//   parallel  one per route, drawn at random from parking-spots.json ("parallel": straight 30/50 stretches without junction / zebra / bus stop
+//             within 45 m, checked offline against OSM: no building, wall, side road or driveway in the strip; village streets preferred;
+//             without the file: a heuristic). 2–3 parked cars at the right kerb with a gap of 6.6–7.3 m (1.5–1.65 car lengths), asphalt
+//             strip with a white edge line, a raised grey kerb and a pavement. The silver car is the one you pass first.
 //   bay       a row of 8 marked bays (2.5 × 5 m, white lines) with parked cars and free bays in the real TCS car park next to the
-//             driving track (OSM way 588909798, see parking-spots.json: cached Overpass answer + the row's position).
-// TRIGGER     the examiner asks for the créneau when you reach the spot (once per route) and for the bay when you are back at the TCS
-//             (route end; the car is put into the car-park aisle). On demand: Shift+P = créneau, Shift+B = bay (again = give up), or the
-//             buttons in the ⚙ settings panel. Backspace = start the exercise again · Space = demo (the autopilot parks) · Shift+T = top-down aid.
+//             driving track (OSM way 588909798; parking-spots.json "bayRows").
+// TRIGGER     the examiner asks for the créneau when you reach the spot (once per route) and for the bay when you have stopped at the end
+//             of the route (the car is put into the car-park aisle, afterwards back at the route end). On demand: Shift+P = créneau,
+//             Shift+B = bay (same key again = give up), or the buttons in the ⚙ settings panel.
+//             During an exercise: Space = demo (the autopilot parks; W / S = take over) · Backspace = again from the start · Shift+T = top-down aid.
 // DRIVING     the exercise switches to free steering (freedrive.js) in "parking precision" mode (FREEDRIVE.parking): slow wheel that stays
-//             where you leave it (full lock while standing), detent at straight ahead, creep throttle, reverse max 5 km/h, head turns ±175°.
+//             where you leave it (full lock while standing), short stop at straight ahead, creep throttle (max 12 km/h), reverse max 5 km/h,
+//             head turns ±175° (SIM.state.lookMax). The kerb and the parked cars are solid (the car is stopped and put back).
+//             Vehicles behind wait ~10 m back while you manoeuvre in the lane, oncoming ones wait while your nose is in their lane.
 // JUDGING     parallel: kerb 10–30 cm ideal (≤ 40 cm ok), ≤ 5° to the kerb, ≥ 30 cm to the cars in front / behind, ≤ 3 corrections (changes of
 //             direction after the first reverse), kerb contact (wheel at the kerb line; < 2 km/h = warning, else fault), contact with a car
-//             = éliminatoire, looking back while reversing (head ≥ 120° within 3 s; rear mirror counts 1.5 s), right signal before stopping.
-//             bay: 4 corners inside the lines (≥ 20 cm ideal), ≤ 5°, rear not over the back line, front ≤ 30 cm out, same corrections / looks.
-//             Then "C'est bon." and the EXIT: signal (left out of the créneau; the side you turn to out of the bay), mirror + shoulder check
-//             (créneau: head ≤ -100° within 4 s; bay: left and right), and a gap ≥ 3 s in the passing traffic ("Vous coupez la route !").
+//             = éliminatoire, looking back while reversing (head ≥ 120° within 3 s; rear mirror counts 1.5 s; > 2.5 m blind = fault),
+//             right signal before stopping. bay: 4 corners inside the lines (≥ 20 cm ideal), ≤ 5°, rear not over the back line, front
+//             ≤ 30 cm out, same corrections / looks. Standing still in a correct position for 1 s = "C'est bon.", then the EXIT is judged
+//             when the car leaves the place: signal (left out of the créneau; out of the bay the side you turn to), shoulder check
+//             (créneau: head ≤ -100° within 4 s; bay: left and right within 5 s), gap ≥ 3 s in the passing traffic ("Vous coupez la route !").
+//             Results: "Parking" block in the scenarios panel (Tab). French lines: ../data/examiner-lines.json, categories park_*.
 // API (window.PARKING): init(SIM) · start('parallel' | 'bay') · abort() · demo() · results · spots · offLane (traffic.js: the learner is
 //             out of its lane) · active · _tick(dt) / _state() (tests)
 (() => {
@@ -29,7 +36,7 @@
   const BW = 2.5, BD = 5;                     // bay width / depth
   const BAY_DEF = { name: 'TCS Cossonay car park', lon: 6.507418, lat: 46.621453, hdg: 17.1, n: 8 };   // fallback when parking-spots.json is missing
   const P = window.PARKING = { results: [], spots: { parallel: null, bay: null }, aid: false };
-  let par = null, bay = null, ex = null, PK = null, prevD = 0, bayDone = false, lastAutoT = -1e9, spotT = 0;
+  let CAND = null, par = null, bay = null, ex = null, PK = null, prevD = 0, bayDone = false, lastAutoT = -1e9, spotT = 0;
   const look = { back: -1e9, shL: -1e9, shR: -1e9, mL: -1e9, mR: -1e9 };
 
   // ---------------- local frame of a spot: x = metres along (street / aisle direction), y = metres to the right ----------------
@@ -85,6 +92,8 @@
   // candidates anywhere between 12 % and 88 % of the route; the ones deep inside a 30 / 50 zone (a village, not its edge) win, and one of those is drawn at random
   function pickParallel(r) { const c = [], slow = d => d > 0 && d < r._len && (SIM.limitAt(d, r) || 50) <= 50;
     for (let d = Math.max(200, r._len * 0.12); d < Math.min(r._len - 200, r._len * 0.88); d += 20) if (suitable(r, d)) { let depth = 0; while (depth < 400 && slow(d - depth - 20) && slow(d + depth + 20)) depth += 20; c.push({ d, depth }); }
+    // parking-spots.json: places checked offline against OSM (no building, wall, side road or driveway where the cars and the kerb go); houses nearby = a village street
+    const pre = ((CAND && CAND[r.id]) || []).filter(x => suitable(r, x.d)); if (pre.length) { const vil = pre.filter(x => x.houses >= 2), use = vil.length ? vil : pre; return use[(Math.random() * use.length) | 0].d; }
     if (!c.length) return null; const best = Math.max(...c.map(x => x.depth)), top = c.filter(x => x.depth >= Math.min(best, Math.max(140, best * 0.6)));
     return top[(Math.random() * top.length) | 0].d; }
   function makeBay(def) { const sp = frame('bay', def.lon, def.lat, def.hdg), n = sp.n = def.n || 8, x0 = sp.x0 = -n * BW / 2; sp.name = def.name;
@@ -116,7 +125,7 @@
   function place(sp, x, y, th = 0) { const car = carOf(), [lon, lat] = toLonLat(sp, x, y); car.lon = lon; car.lat = lat; car.h = ((sp.hdg + th) % 360 + 360) % 360; car.v = 0; car.steer = 0; car.gear = 'D'; S.v = 0; F._sync(); }
   function startPose(e) { const sp = e.sp; if (sp.type === 'bay') place(sp, sp.x0 - 16, -2.6, 0); else { S.d = Math.max(0, sp.d0 - 38); S.v = 0; F._snap(S.d); } }   // créneau: S.d jump = freedrive snaps into the lane there
   function fresh(e) { releaseHeld(e); Object.assign(e, { phase: 'approach', t0: now, corr: 0, dir: 0, reversed: false, faults: [], warns: [], blind: 0, blindFault: false, sigRight: false, stillT: 0, safe: null,
-      hitT: {}, touch: false, held: [], ap: null, res: null, lockSaid: false, nagT: -1e9, passT: 0, passers: [], judged: false, turnChecked: false, okT: 0 }); for (const k in look) look[k] = -1e9; return e; }
+      hitT: {}, touch: false, held: [], heldOnc: [], ap: null, res: null, lockSaid: false, nagT: -1e9, passT: 0, passers: [], judged: false, turnChecked: false, okT: 0 }); for (const k in look) look[k] = -1e9; return e; }
   function start(type, opt = {}) {
     if (ex) abort('restart'); const sp = type === 'bay' ? bay : par;
     if (!S.r || S.loading || S.paused || S.mode !== 'drive') return false;
@@ -191,11 +200,16 @@
   // créneau: the vehicles behind wait ~10 m back while you manoeuvre in the lane (they see the indicator and the reversing lights) and drive on once you are in the place
   function holdFollowers(e, L) { if (!T) return; const sp = e.sp, lane = SIM.laneAt(sp.d0, sp.r);
     if (P.offLane) { releaseHeld(e); return; }
+    const myD = sp.d0 + L.x, noseOut = L.th < -10 || Math.min(...corners(L).map(c => c[1])) < 0.6;   // the nose swings into the other lane: oncoming drivers wait for you (as they do for someone parking)
+    if (!noseOut && e.heldOnc.length) { for (const a of e.heldOnc) { a._pkHold = false; if (!a.removed) try { a.go(); } catch (err) {} } e.heldOnc.length = 0; }
+    if (noseOut) for (const a of T.actors) { if (a.removed || a._pkHold || a.kind === 'ped' || !a.P || a.P.route !== sp.r || a.P.dir >= 0 || typeof a.stopIn !== 'function') continue; const gap = a.d - myD - (a.hl || 2.2) - 3;
+      if (gap < -1 || gap > 90 || a.P.side > 0.5) continue; a.stopIn(Math.max(0, gap - 8)); a._pkHold = true; e.heldOnc.push(a); }
     for (const a of T.actors) { if (a.removed || a._pkHold || a.kind === 'ped' || !a.P || a.P.route !== sp.r || a.P.dir <= 0 || typeof a.stopIn !== 'function') continue; const q = a.lonlat, [ax, ay] = toLocal(sp, q[0], q[1]);
       if (ax > L.x - 2 || ax < L.x - 70 || Math.abs(ay - lane) > 1.6) continue; a.stopIn(Math.max(0, L.x - 13 - ax - (a.hl || 2.2))); a._pkHold = true; e.held.push(a); } }
-  function releaseHeld(e) { if (!e || !e.held) return; for (const a of e.held) { a._pkHold = false; if (!a.removed) try { a.go(); } catch (err) {} } e.held.length = 0; }
+  function releaseHeld(e) { if (!e || !e.held) return; for (const a of [...e.held, ...(e.heldOnc || [])]) { a._pkHold = false; if (!a.removed) try { a.go(); } catch (err) {} } e.held.length = 0; if (e.heldOnc) e.heldOnc.length = 0; }
   // seconds until an oncoming vehicle reaches the car (the nose swings into the other lane while you reverse in)
   function oncomingS(e, L) { let best = Infinity; if (!T) return best; const sp = e.sp; for (const a of T.actors) { if (a.removed || a.kind === 'ped' || !(a._v > 1)) continue; const q = a.lonlat, [ax, ay] = toLocal(sp, q[0], q[1]);
+      if (a.P && a.P.route === sp.r) { if (a.P.dir >= 0) continue; const g = a.d - (sp.d0 + L.x) - 4; if (g > -4 && g < 300) best = Math.min(best, Math.max(0, g) / a._v); continue; }
       if (a.hx * sp.sh + a.hy * sp.ch > -0.7 || ay > 1.2 || ay < -5 || ax < L.x - 4) continue; best = Math.min(best, (ax - L.x) / a._v); } return best; }
   function looks() { const l = S.look || 0; if (Math.abs(l) >= 120) look.back = now; if (l <= -100) look.shL = now; if (l >= 100) look.shR = now; if (l <= -35 && l > -100) look.mL = now; if (l >= 35 && l < 100) look.mR = now; }
   const rearMirror = () => { const CK = window.COCKPIT, t = CK && CK.lastGlance && CK.lastGlance.rear; return !!t && performance.now() - t < 1500; };
@@ -388,7 +402,7 @@
   P.init = async sim => { SIM = sim; S = SIM.state; C = SIM.Cesium; viewer = SIM.viewer; F = window.FREEDRIVE; T = window.TRAFFIC; if (!F || !F._car) { console.warn('parking: needs freedrive.js'); return; }
     makeHud(); hookPanel(); settingsRow();
     try { LINES = await (await fetch('../data/examiner-lines.json')).json(); } catch (e) { console.warn('parking: no examiner lines', e); }
-    let def = BAY_DEF; try { const j = await (await fetch('parking-spots.json')).json(); if (j && j.bayRows && j.bayRows[0]) def = j.bayRows[0]; } catch (e) {}
+    let def = BAY_DEF; try { const j = await (await fetch('parking-spots.json')).json(); if (j && j.bayRows && j.bayRows[0]) def = j.bayRows[0]; if (j && j.parallel) CAND = j.parallel; } catch (e) {}
     try { bay = P.spots.bay = makeBay(def); } catch (e) { console.warn('parking: bay', e); }
     SIM.onRoute(r => { if (ex) { cleanup(); ex = null; renderHud(true); } dropSpot(par); par = P.spots.parallel = null; bayDone = false; prevD = 0;
       try { const d0 = pickParallel(r); if (d0 != null) par = P.spots.parallel = makeParallel(r, d0); } catch (e) { console.warn('parking: parallel spot', e); }

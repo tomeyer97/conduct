@@ -116,12 +116,12 @@
   function place(sp, x, y, th = 0) { const car = carOf(), [lon, lat] = toLonLat(sp, x, y); car.lon = lon; car.lat = lat; car.h = ((sp.hdg + th) % 360 + 360) % 360; car.v = 0; car.steer = 0; car.gear = 'D'; S.v = 0; F._sync(); }
   function startPose(e) { const sp = e.sp; if (sp.type === 'bay') place(sp, sp.x0 - 16, -2.6, 0); else { S.d = Math.max(0, sp.d0 - 38); S.v = 0; F._snap(S.d); } }   // créneau: S.d jump = freedrive snaps into the lane there
   function fresh(e) { Object.assign(e, { phase: 'approach', t0: now, corr: 0, dir: 0, reversed: false, faults: [], warns: [], blind: 0, blindFault: false, sigRight: false, stillT: 0, safe: null,
-      hitT: {}, ap: null, res: null, lockSaid: false, nagT: -1e9, passT: 0, passers: [], judged: false, turnChecked: false, okT: 0 }); for (const k in look) look[k] = -1e9; return e; }
+      hitT: {}, touch: false, ap: null, res: null, lockSaid: false, nagT: -1e9, passT: 0, passers: [], judged: false, turnChecked: false, okT: 0 }); for (const k in look) look[k] = -1e9; return e; }
   function start(type, opt = {}) {
     if (ex) abort('restart'); const sp = type === 'bay' ? bay : par;
     if (!S.r || S.loading || S.paused || S.mode !== 'drive') return false;
     if (!sp) { SIM.toast(type === 'bay' ? '🅿 The parking bays are not ready yet' : '🅿 No straight village street for a créneau on this route: try another route', '', 3000); return false; }
-    const wasFree = F.active, wasAuto = !!S.auto || now - lastAutoT < 2.5, dPrev = S.d; spawnCars(sp); reground(sp);
+    const wasFree = F.active, wasAuto = !!S.auto || now - lastAutoT < 1.5, dPrev = S.d; spawnCars(sp); reground(sp);
     S.auto = false; if (opt.jump && type !== 'bay') { S.d = Math.max(0, sp.d0 - 45); S.v = 0; }
     if (!F.active) F.toggle(true); else if (opt.jump && type !== 'bay') F._snap(S.d); if (!F.active) return false;
     ex = fresh({ sp, type, wasFree, wasAuto, dPrev: type === 'bay' ? dPrev : null, auto: false, demand: !!opt.jump });
@@ -143,7 +143,7 @@
   function abort(why) { if (!ex) return; if (why !== 'restart') SIM.toast('🅿 Parking exercise stopped', '', 1800); finish('abandonné'); }
   function setAuto(on) { if (!ex) return; if (on) { ex.autoUsed = true; if (ex.phase !== 'approach' && ex.phase !== 'exit') { const a = ex.autoUsed; fresh(ex); ex.autoUsed = a; startPose(ex); }
       ex.auto = true; ex.ap = { k: ex.phase === 'exit' ? 6 : 0, t: 0 }; SIM.toast('🅿 Demo: watch the reference points, the looks and the signals · W / S = take over', 'ok', 3500); }
-    else { ex.auto = false; if (PK) PK.vCmd = PK.steerCmd = null; SIM.toast('🅿 Your turn', '', 1500); } renderHud(true); }
+    else { ex.auto = false; S.auto = false; if (PK) PK.vCmd = PK.steerCmd = null; SIM.toast('🅿 Your turn', '', 1500); } renderHud(true); }
 
   // ---------------- judging ----------------
   function evaluate(sp, L) { const cs = corners(L), xs = cs.map(c => c[0]), ys = cs.map(c => c[1]), E = { ok: false, in: false, why: null, cat: null };
@@ -165,9 +165,9 @@
     if (sp.type === 'parallel') { if (L.x > sp.x0 - 2 && L.x < sp.x1 + 2 && wheels(L).some(w => w[1] >= KERB)) hit = 'kerb'; }
     else if (corners(L).some(c => c[1] >= BD + 0.6)) hit = 'kerb';
     if (!hit) for (const c of sp.cars) if (Math.abs(c.x - L.x) < 6 && Math.abs(c.y - L.y) < 6 && sep(L, c) <= 0) { hit = 'car'; obst = c; break; }
-    if (!hit) { ex.safe = { lon: car.lon, lat: car.lat, h: car.h }; return; }
+    if (!hit) { ex.safe = { lon: car.lon, lat: car.lat, h: car.h }; if (ex.touch) { let free = true; for (const c of sp.cars) if (Math.abs(c.x - L.x) < 6 && Math.abs(c.y - L.y) < 6 && sep(L, c) < 0.12) free = false; if (free) ex.touch = false; } return; }
     const v = Math.abs(car.v); if (ex.safe) { car.lon = ex.safe.lon; car.lat = ex.safe.lat; car.h = ex.safe.h; } car.v = 0;
-    const key = hit + (obst ? sp.cars.indexOf(obst) : ''); if (now - (ex.hitT[key] ?? -1e9) < 4) return; ex.hitT[key] = now;
+    const key = hit + (obst ? sp.cars.indexOf(obst) : ''); if (hit === 'car') { if (ex.touch) return; ex.touch = true; } else { if (now - (ex.hitT[key] ?? -1e9) < 4) return; ex.hitT[key] = now; }
     if (ex.auto) { ex.ap = { k: 99, t: 0 }; }
     if (hit === 'car') note('fault', '💥 Contact avec une voiture : éliminatoire (you touched the parked car)', 'park_car_fault', 5000);
     else if (v < 2 / 3.6) note('warn', sp.type === 'bay' ? 'Bordure touchée au pas (kerb touched lightly)' : 'Trottoir touché au pas (wheel against the kerb, lightly)', 'park_kerb_warn');
@@ -253,7 +253,7 @@
 
   // ---------------- demo autopilot: textbook manoeuvres from reference points (dry steering, two arcs at full lock) ----------------
   const sig = s => { if (window.SIGNALS && S.signal !== s) SIGNALS.set(s); };
-  function follow(L, yRef, fwd = true) { const ra = axle(L), des = clamp((yRef - ra[1]) * 14, -22, 22); return clamp((des - L.th) / 10, -1, 1) * (fwd ? 1 : -1); }
+  function follow(L, yRef) { const ra = axle(L), des = clamp((yRef - ra[1]) * 9, -16, 16); return clamp((des - L.th) / 9, -1, 1); }
   const vTo = (dist, vmax) => dist <= 0.03 ? 0 : Math.min(vmax, Math.sqrt(2 * 0.7 * dist) + 0.08);
   function autopilot(e, L, dt) { const sp = e.sp, a = e.ap, car = carOf(), ra = axle(L), still = Math.abs(car.v) < 0.02, next = k => { a.k = k ?? a.k + 1; a.t = 0; }; a.t += dt;
     const set = (v, st) => { PK.vCmd = v; PK.steerCmd = st; };
@@ -262,7 +262,8 @@
     if (sp.type === 'parallel') { const g = sp.g, yF = KERB - 0.2 - 0.9, xF = -g + 0.42 + CAR.hl - CAR.ax;   // rear axle after the two arcs: 20 cm from the kerb, ~40 cm in front of the car behind
       switch (a.k) {
         case 0: { if (L.x > -30) sig('right'); const al = Math.acos(clamp(1 - (yF - ra[1]) / (2 * RMIN), -1, 1)), xs = xF + 2 * RMIN * Math.sin(al), dist = xs - ra[0];   // stop with the rear bumper level with the rear bumper of the car in front
-          set(vTo(dist, dist > 12 ? 5 : 2.2), follow(L, 2.1)); if (dist < 0.04 && still) { a.al = al * deg; next(); } break; }
+          const far = L.x < -20; S.auto = far;   // far from the spot: freedrive's own lane-following steering (the street may bend before the straight)
+          set(vTo(dist, far ? 5 : 2.2), far ? null : follow(L, 2.1)); if (dist < 0.04 && still) { a.al = al * deg; next(); } break; }
         case 1: set(0, 1); S.look = a.t < 0.8 ? -110 : a.t < 1.6 ? 125 : 155; if (a.t > 2 && car.steer > 0.985) { a.al = Math.acos(clamp(1 - (yF - ra[1]) / (2 * RMIN), -1, 1)) * deg; next(); } break;   // look around, full right lock
         case 2: S.look = 155; set(L.th < -a.al + 7 ? -0.28 : -0.8, 1); if (L.th <= -a.al + 0.15) next(); break;                          // reverse until ~45°…
         case 3: set(0, -1); S.look = a.t < 0.7 ? 25 : 155; if (still && car.steer < -0.985 && a.t > 0.9) next(); break;                    // …stop, full left lock (watch the front corner)

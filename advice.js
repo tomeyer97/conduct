@@ -1,0 +1,1 @@
+window.ADVICE = {"ranges":[],"pts":[]};

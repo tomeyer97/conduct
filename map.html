@@ -89,7 +89,7 @@
   // drive from here too: keys go to the trainer
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^[wsadqenbrmh1-9 +\-=?]$/i.test(e.key) || /^Arrow|^Home$|^End$/.test(e.key)) { e.preventDefault(); ch.postMessage({ type: 'key', key: e.key }); }
+    if (/^[wsadqenbrmhc1-9 +\-=?]$/i.test(e.key) || /^Arrow|^Home$|^End$/.test(e.key)) { e.preventDefault(); ch.postMessage({ type: 'key', key: e.key }); }
   });
   ch.postMessage({ type: 'hello' });
   setInterval(() => { if (!route) ch.postMessage({ type: 'hello' }); }, 1500);

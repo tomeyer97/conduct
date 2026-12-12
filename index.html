@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="routes.js"></script>
+<script src="advice.js"></script>
 <style>
   :root {
     --bg: #0f1115; --panel: #161920; --panel2: #1f232c; --line: #2a2f3a;
@@ -74,6 +75,15 @@
   .chip.s3 { border-left-color: var(--sev3); background: #3a1618; font-weight: 600; }
   .chip .cd { color: #fff; font-weight: 700; font-size: 12px; white-space: nowrap; min-width: 42px; }
 
+  #coach { position: absolute; bottom: 66px; left: 96px; right: calc(min(300px, 22vw) + 28px); max-width: 620px; z-index: 4;
+    display: flex; gap: 12px; align-items: center; background: rgba(15,17,21,.9); border: 1px solid var(--line); border-left: 4px solid #4f8cff;
+    border-radius: 12px; padding: 8px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #coach.s2 { border-left-color: var(--sev2); } #coach.s3 { border-left-color: var(--sev3); }
+  #coach.quiet { opacity: .8; } #coach.quiet #cLook, #coach.quiet #cAoi { display: none; }
+  #coach .ck { text-align: center; min-width: 56px; } #coach .ck b { display: block; font-size: 20px; line-height: 1.1; white-space: nowrap; }
+  #coach .ck small { color: var(--muted); font-size: 10px; }
+  #cDo { font-size: 14px; font-weight: 600; } #cLook { font-size: 13px; color: #c9d1dc; } #cLook:empty, #cAoi:empty { display: none; }
+  #cAoi { font-size: 12px; color: #ffc861; margin-top: 2px; }
   #look { position: absolute; top: 0; bottom: 52px; width: 160px; display: none; pointer-events: none; z-index: 3;
     font: 700 13px system-ui; color: #fff; align-items: flex-end; padding: 0 0 140px; }
   #look.l { left: 0; background: linear-gradient(90deg, rgba(79,140,255,.55), transparent); justify-content: flex-start; padding-left: 8px; }
@@ -139,6 +149,9 @@
     #map { width: 130px; height: 110px; right: 8px; bottom: 62px; }
     #map.big { width: calc(100% - 16px); height: calc(100% - 70px); }
     #hint { display: none; }
+    #mapBar { display: none; }
+    #coach { left: 66px; right: 146px; bottom: 60px; padding: 5px 8px; gap: 8px; } #coach .ck { min-width: 40px; } #coach .ck b { font-size: 15px; }
+    #cDo { font-size: 12px; } #cLook { font-size: 11px; } #cAoi { display: none; }
     #pills { gap: 4px; padding: 6px; } #pills button { height: 30px; }
     #map .leaflet-control-attribution { display: none; } #map.big .leaflet-control-attribution { display: block; }
     .touch-only { display: inline-block; }
@@ -166,6 +179,8 @@
     <div id="speed" title="Speed limit">–</div>
     <div id="speedNext"></div>
     <div id="banner"><div id="mrow"><div id="mIc"></div><div id="mDist"></div><div id="mTxt"></div></div><div id="mSub"></div><div id="chips"></div></div>
+    <div id="coach" style="display:none"><div class="ck"><b id="cKeep"></b><small>km/h</small></div>
+      <div class="ct"><div id="cDo"></div><div id="cLook"></div><div id="cAoi"></div></div></div>
     <div id="look"></div>
     <div id="hint" style="display:none">Click or press <b>W</b> to drive · drag or <b>A</b>/<b>D</b> to look around</div>
     <div id="map"><button id="mapClose">✕ Close map</button><div id="mapBar"><span id="mapGrip" draggable="true" title="Drag me off this window to open the map in its own window (e.g. on a second screen)">⠿ drag out</span><button id="mapPop" title="Open the map in its own window">⧉</button></div></div>
@@ -188,7 +203,7 @@
     <tr><td><kbd>W</kbd> / click</td><td>Drive forward (hold <kbd>W</kbd> to keep going)</td></tr>
     <tr><td><kbd>S</kbd></td><td>Back</td></tr>
     <tr><td><kbd>A</kbd> <kbd>D</kbd> / drag</td><td>Look left / right (<kbd>Q</kbd> <kbd>E</kbd> = fully, for checks at stops) · <kbd>R</kbd> look ahead again</td></tr>
-    <tr><td><kbd>N</kbd> <kbd>B</kbd></td><td>Next / previous turn · <kbd>Space</kbd> autoplay (<kbd>+</kbd> <kbd>−</kbd> speed) · <kbd>M</kbd> map · <kbd>1</kbd>–<kbd id="hN">7</kbd> route</td></tr>
+    <tr><td><kbd>N</kbd> <kbd>B</kbd></td><td>Next / previous turn · <kbd>Space</kbd> autoplay (<kbd>+</kbd> <kbd>−</kbd> speed) · <kbd>M</kbd> map · <kbd>C</kbd> coach on/off · <kbd>1</kbd>–<kbd id="hN">7</kbd> route</td></tr>
   </table>
   <div class="small">Red ring = speed limit. Red/amber notes under the instruction = stops, priority to the right, crossings, schools… coming up.
     Likely routes, not official ones; Street View can be a few years old, so trust the real signs.</div>
@@ -402,6 +417,28 @@
     let j = nearestIdx(d); if (S[j].d < d - 1 && j < S.length - 1) j++; moveTo(j); }
   function moveTo(j) { i = Math.max(0, Math.min(S.length - 1, j)); look = 0; follow = true; update(); }
 
+  // ---------- per-frame coaching (advice.js, keyed by position + heading) ----------
+  const ADV = window.ADVICE && window.ADVICE.pts && window.ADVICE.pts.length ? window.ADVICE : null, advGrid = new Map();
+  const gk = (la, lo) => `${Math.round(la * 1500)}:${Math.round(lo * 1000)}`;
+  if (ADV) for (const q of ADV.pts) { const k = gk(q[0], q[1]); if (!advGrid.has(k)) advGrid.set(k, []); advGrid.get(k).push(q); }
+  let coachOn = store.get('coach', true);
+  const AOI_IC = { crossing: '🚶', school: '🏫', bus: '🚌', junction: '⚠️', priority_right: '⚠️', stop: '🛑', give_way: '🔻', roundabout: '🔄',
+    cyclists: '🚲', parked: '🅿️', driveway: '↪', narrow: '↔', bend: '↪', sign: '🪧', motorway: '🛣', other: '•' };
+  function adviceAt(p, h) {
+    if (!ADV) return null; const a = Math.round(p[1] * 1500), b = Math.round(p[0] * 1000); let best = null, bd = 22;
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (const q of advGrid.get(`${a + x}:${b + y}`) || []) {
+      const dh = Math.abs(((q[2] - h) % 360 + 540) % 360 - 180); if (dh > 45) continue;
+      const dd = dist(p, [q[1], q[0]]) + dh / 6; if (dd < bd) { bd = dd; best = q; } }
+    return best ? ADV.ranges[best[3]] : null;
+  }
+  function renderCoach(s) {
+    const c = $('#coach'), a = coachOn ? adviceAt(s.p, s.h) : null;
+    if (!a) { c.style.display = 'none'; return; }
+    c.style.display = ''; c.className = (a.quiet ? 'quiet ' : '') + 's' + a.sev;
+    $('#cKeep').textContent = a.keep; $('#cDo').textContent = a.do; $('#cLook').textContent = a.look ? '👀 ' + a.look : '';
+    $('#cAoi').textContent = (a.aoi || []).map(x => `${AOI_IC[x.kind] || '•'} ${x.text}`).join('   ');
+  }
+
   let lastSpeed = null;
   function update() {
     const s = S[i]; showView(); store.set('pos:' + r.id, s.d);
@@ -457,8 +494,8 @@
     // bar
     $('#prog .fill').style.width = (100 * s.d / r._len) + '%';
     $('#pos').textContent = innerWidth < 500 ? `${(s.d / 1000).toFixed(1)}/${(r._len / 1000).toFixed(0)} km` : `${(s.d / 1000).toFixed(1)} / ${(r._len / 1000).toFixed(1)} km`;
-    $('#bPlay').textContent = playing ? '⏸ Pause' : '⏩ Auto'; $('#bPlay').classList.toggle('on', playing);
-    sendPos();
+    $('#bPlay').textContent = innerWidth < 500 ? (playing ? '⏸' : '⏩') : (playing ? '⏸ Pause' : '⏩ Auto'); $('#bPlay').classList.toggle('on', playing);
+    sendPos(); renderCoach(s);
     const lk = $('#look'); lk.style.display = look ? 'flex' : 'none'; lk.className = look < 0 ? 'l' : 'r';
     lk.textContent = look ? (look < 0 ? '◀ left · R = ahead' : 'R = ahead · right ▶') : '';
   }
@@ -518,6 +555,7 @@
       case 'q': case 'Q': lookBy(-90); break;
       case 'e': case 'E': lookBy(90); break;
       case 'r': case 'R': lookBy(0); break;
+      case 'c': case 'C': coachOn = !coachOn; store.set('coach', coachOn); update(); break;
       case 'n': case 'N': { const cur = S[i].d; let n = r.turns.findIndex(t => t.d > cur + 2);
         if (n >= 0 && approachPoint(n) <= cur + 2) n++;      // already at (or past) this turn's approach: next one
         if (n >= 0 && n < r.turns.length) jumpToTurn(n); break; }

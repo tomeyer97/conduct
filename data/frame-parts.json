@@ -1,0 +1,62 @@
+[
+ {
+  "part": 1,
+  "from": 0,
+  "to": 661,
+  "n": 662,
+  "routes": [
+   "L-A1-N"
+  ]
+ },
+ {
+  "part": 2,
+  "from": 662,
+  "to": 1323,
+  "n": 662,
+  "routes": [
+   "L-A1-N",
+   "R-A1-S"
+  ]
+ },
+ {
+  "part": 3,
+  "from": 1324,
+  "to": 1985,
+  "n": 662,
+  "routes": [
+   "R-A1-S"
+  ]
+ },
+ {
+  "part": 4,
+  "from": 1986,
+  "to": 2647,
+  "n": 662,
+  "routes": [
+   "R-A1-S",
+   "L-N-A1-S",
+   "L-A1-LSN"
+  ]
+ },
+ {
+  "part": 5,
+  "from": 2648,
+  "to": 3309,
+  "n": 662,
+  "routes": [
+   "L-A1-LSN",
+   "R-COUNTRY"
+  ]
+ },
+ {
+  "part": 6,
+  "from": 3310,
+  "to": 3971,
+  "n": 662,
+  "routes": [
+   "R-COUNTRY",
+   "L-DAILLENS",
+   "L-TOWN"
+  ]
+ }
+]

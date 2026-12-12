@@ -528,6 +528,17 @@
     if (Math.abs(d - AMB.lastD) > 60) {   // teleport (N/B keys, scenarios): drop ambient traffic that is now in the wrong place
       for (const a of actors) if (a.tag === 'ambient' && (a.static ? false : true)) a.remove(); AMB.lead = null; AMB.tOnc = 1.5; AMB.tLead = rnd(6, 20) / DN.k; AMB.queues.length = 0; for (const q of Z.qp || []) q.pass = false; }
     AMB.lastD = d;
+    // deadlock watchdog (user report: a car signalling left stopped before a junction in rush hour and never went):
+    // a vehicle standing still in front of the learner gets a real gap in the oncoming stream after 8 s, and is
+    // removed after 18 s, so the learner (on rails, unable to pass) is never trapped behind it
+    for (const a of actors) {
+      if (a.tag !== 'ambient' || a.removed || a.static || a.kind === 'ped' || a.kind === 'bike') continue;
+      const ahead = a.d != null ? a.d - d : null, blocking = ahead != null && ahead > 0 && ahead < 60 && a.P && a.P.route === r && a.P.dir > 0 && Math.abs((a.P.side ?? 1.6) - LRN.lane) < 1.5 && !a.pk;
+      if (blocking && (a.v || 0) < 0.3) a._stuckT = (a._stuckT || 0) + dt; else a._stuckT = 0;
+      if (a._stuckT > 8 && !a._nudged) { a._nudged = true; AMB.tOnc = Math.max(AMB.tOnc, 8); try { a.go(); } catch (e) {} }
+      if (a._stuckT > 18) { if (AMB.lead === a) AMB.lead = null; a.remove(); }
+      if (a._stuckT === 0) a._nudged = false;
+    }
     // despawn what is far away / long passed
     for (const a of actors) { if (a.tag !== 'ambient' || a.removed) continue; const dx = a.x - LRN.x, dy = a.y - LRN.y, f = dx * LRN.hx + dy * LRN.hy, dd = dx * dx + dy * dy;
       if (dd > 520 * 520 || (f < -170 && dd > 170 * 170)) { a.remove(); if (a.pk) a.pk.a = null; } }

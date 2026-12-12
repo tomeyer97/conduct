@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cossonay Route Trainer</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="routes.js"></script>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1f232c; --line: #2a2f3a;
+    --text: #e8eaed; --muted: #9aa3b2; --accent: #4f8cff; --accent2: #2f6be0;
+    --warn: #ffb020; --stop: #ff4d4f; --ok: #2ecc71;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  #app { display: grid; grid-template-columns: 340px 1fr; height: 100vh; }
+
+  /* Sidebar */
+  #side { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  #side h1 { font-size: 15px; margin: 0; padding: 14px 16px 4px; letter-spacing: .2px; }
+  #side .sub { color: var(--muted); font-size: 12px; padding: 0 16px 10px; }
+  .sectionTitle { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .8px; padding: 10px 16px 6px; }
+  #routes { padding: 0 8px; }
+  .route { display: flex; gap: 10px; padding: 8px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
+  .route:hover { background: var(--panel2); }
+  .route.active { background: var(--panel2); border-color: var(--accent); }
+  .route .k { flex: 0 0 22px; height: 22px; border-radius: 5px; background: var(--line); color: var(--text);
+    font-weight: 700; font-size: 12px; display: grid; place-items: center; }
+  .route.active .k { background: var(--accent); }
+  .route .n { font-weight: 600; font-size: 13px; }
+  .route .m { color: var(--muted); font-size: 12px; }
+  #note { color: var(--muted); font-size: 12px; padding: 4px 16px 0; }
+  #turns { flex: 1; overflow: auto; padding: 0 8px 12px; min-height: 0; }
+  .turn { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .turn:hover { background: var(--panel2); }
+  .turn.past { opacity: .45; }
+  .turn.next { background: #24324d; }
+  .turn .ic { flex: 0 0 26px; font-size: 18px; text-align: center; }
+  .turn .d { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
+
+  /* Main */
+  #main { position: relative; min-width: 0; }
+  #sv { position: absolute; inset: 0; background: #000; }
+  #sv iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; }
+  #sv iframe.show { opacity: 1; }
+  #sv.free iframe.show { pointer-events: auto; }
+  #shield { position: absolute; inset: 0; }
+  #sv.free + #shield { display: none; }
+
+  #banner { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); min-width: 420px; max-width: calc(100% - 380px);
+    background: rgba(15,17,21,.92); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px;
+    display: flex; gap: 14px; align-items: center; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+  #banner .big { font-size: 34px; width: 44px; text-align: center; }
+  #banner .dist { font-size: 22px; font-weight: 700; min-width: 70px; }
+  #banner .txt { font-size: 16px; font-weight: 600; }
+  #banner .tip { color: var(--warn); font-size: 12px; margin-top: 2px; }
+  #banner.soon { border-color: var(--warn); }
+  #banner.now { border-color: var(--stop); background: rgba(60,15,15,.94); }
+
+  #map { position: absolute; right: 14px; bottom: 64px; width: 330px; height: 260px; border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--line); box-shadow: 0 8px 30px rgba(0,0,0,.4); transition: all .2s; z-index: 5; }
+  #map.big { right: 14px; bottom: 64px; width: calc(100% - 28px); height: calc(100% - 190px); }
+  .me { width: 26px; height: 26px; }
+  .me div { width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent;
+    border-bottom: 22px solid #ff3b30; margin: 2px auto 0; filter: drop-shadow(0 0 2px #fff); transform-origin: 50% 60%; }
+  .mk { background: #fff; color: #111; border-radius: 9px; font: 700 10px/16px system-ui; text-align: center; border: 2px solid var(--accent2); }
+
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; height: 50px; background: rgba(15,17,21,.94); border-top: 1px solid var(--line);
+    display: flex; align-items: center; gap: 14px; padding: 0 14px; z-index: 6; }
+  #prog { flex: 1; height: 6px; background: var(--line); border-radius: 3px; position: relative; cursor: pointer; }
+  #prog i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 3px; }
+  .keys { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px;
+    font: 600 11px/18px ui-monospace, monospace; color: var(--text); }
+  .pill { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); white-space: nowrap; }
+  .pill.on { background: var(--ok); color: #000; border-color: var(--ok); }
+  #look { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 18px; font-weight: 700;
+    background: rgba(0,0,0,.6); padding: 6px 12px; border-radius: 8px; display: none; pointer-events: none; }
+  #help { position: absolute; inset: 0; background: rgba(0,0,0,.7); display: none; place-items: center; z-index: 20; }
+  #help.show { display: grid; }
+  #help .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 26px; max-width: 560px; }
+  #help table { border-collapse: collapse; width: 100%; }
+  #help td { padding: 4px 8px; vertical-align: top; }
+  #help h2 { margin: 0 0 10px; font-size: 18px; }
+  #help .small { color: var(--muted); font-size: 12px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <h1>🚗 Cossonay exam route trainer</h1>
+    <div class="sub">Start: Centre de mobilité TCS, Route de Dizy 4</div>
+    <div class="sectionTitle">Routes <span style="text-transform:none">(keys 1–9)</span></div>
+    <div id="routes"></div>
+    <div id="note"></div>
+    <div class="sectionTitle">Turn by turn <span style="text-transform:none">(click a turn to jump there)</span></div>
+    <div id="turns"></div>
+  </aside>
+  <main id="main">
+    <div id="sv"></div>
+    <div id="shield" title="Click here, then use the keyboard. Press F to drag the Street View yourself."></div>
+    <div id="banner"><div class="big" id="bIc">⬆</div><div class="dist" id="bDist"></div><div><div class="txt" id="bTxt"></div><div class="tip" id="bTip"></div></div></div>
+    <div id="look"></div>
+    <div id="map"></div>
+    <div id="bar">
+      <span class="pill" id="pPlay">⏸ paused</span>
+      <span class="pill" id="pStep">15 m/step</span>
+      <div id="prog"><i></i></div>
+      <span class="pill" id="pPos">0.0 / 0.0 km</span>
+      <span class="keys"><kbd>W</kbd><kbd>S</kbd> move · <kbd>A</kbd><kbd>D</kbd> look · <kbd>N</kbd> next turn · <kbd>Space</kbd> auto · <kbd>M</kbd> map · <kbd>?</kbd> help</span>
+    </div>
+    <div id="help"><div class="card">
+      <h2>Controls</h2>
+      <table>
+        <tr><td><kbd>W</kbd> / <kbd>↑</kbd></td><td>Drive forward one step (hold it to keep driving)</td></tr>
+        <tr><td><kbd>S</kbd> / <kbd>↓</kbd></td><td>Go back one step</td></tr>
+        <tr><td><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></td><td>Look left / right (45° per press). Resets when you move.</td></tr>
+        <tr><td><kbd>Q</kbd> <kbd>E</kbd></td><td>Look fully left / fully right (90°), for checks at stops and junctions</td></tr>
+        <tr><td><kbd>N</kbd> / <kbd>B</kbd></td><td>Jump to the approach of the next / previous turn</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>Autoplay on/off · <kbd>+</kbd> <kbd>−</kbd> autoplay speed</td></tr>
+        <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Smaller / larger steps (10–60 m). Use larger steps on the motorway.</td></tr>
+        <tr><td><kbd>1</kbd>…<kbd>9</kbd></td><td>Pick a route</td></tr>
+        <tr><td><kbd>M</kbd></td><td>Big map: view the whole route before you drive it</td></tr>
+        <tr><td><kbd>F</kbd></td><td>Free look: drag the Street View with the mouse. Press <kbd>F</kbd> or <kbd>Esc</kbd> to return.</td></tr>
+        <tr><td><kbd>Home</kbd></td><td>Restart the route</td></tr>
+      </table>
+      <div class="small">Routes are computed with OpenStreetMap (OSRM). They are <b>likely</b> routes, not official exam routes. Street View images can be a few years old, so trust the real signs on the day. Your position on each route is remembered.</div>
+      <div class="small">Press any key to close.</div>
+    </div></div>
+  </main>
+</div>
+
+<script>
+(() => {
+  const R = window.ROUTES || [];
+  const $ = s => document.querySelector(s);
+  const toRad = d => d * Math.PI / 180, toDeg = r => r * 180 / Math.PI;
+  const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+                  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+
+  function dist(a, b) { // [lon,lat]
+    const R0 = 6371000, dLat = toRad(b[1] - a[1]), dLon = toRad(b[0] - a[0]);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a[1])) * Math.cos(toRad(b[1])) * Math.sin(dLon / 2) ** 2;
+    return 2 * R0 * Math.asin(Math.sqrt(h));
+  }
+  function bearing(a, b) {
+    const y = Math.sin(toRad(b[0] - a[0])) * Math.cos(toRad(b[1]));
+    const x = Math.cos(toRad(a[1])) * Math.sin(toRad(b[1])) - Math.sin(toRad(a[1])) * Math.cos(toRad(b[1])) * Math.cos(toRad(b[0] - a[0]));
+    return (toDeg(Math.atan2(y, x)) + 360) % 360;
+  }
+
+  // ---------- Route preparation ----------
+  function prep(r) {
+    if (r._cum) return;
+    const L = r.line, cum = [0];
+    for (let i = 1; i < L.length; i++) cum.push(cum[i - 1] + dist(L[i - 1], L[i]));
+    r._cum = cum; r._len = cum[cum.length - 1];
+    // place each maneuver along the line (monotonic search so repeated places work)
+    let from = 0;
+    for (const s of r.steps) {
+      let best = -1, bd = Infinity, inRun = false;
+      for (let i = from; i < L.length; i++) {
+        const d = dist(L[i], s.loc);
+        if (d < bd) { bd = d; best = i; }
+        if (d < 25) inRun = true; else if (inRun) break;
+      }
+      s.d = best >= 0 ? cum[best] : 0; from = Math.max(from, best);
+    }
+  }
+  function pointAt(r, d) {
+    const L = r.line, c = r._cum;
+    d = Math.max(0, Math.min(d, r._len));
+    let lo = 0, hi = c.length - 1;
+    while (lo < hi - 1) { const m = (lo + hi) >> 1; if (c[m] <= d) lo = m; else hi = m; }
+    const seg = c[hi] - c[lo] || 1, t = (d - c[lo]) / seg;
+    return [L[lo][0] + (L[hi][0] - L[lo][0]) * t, L[lo][1] + (L[hi][1] - L[lo][1]) * t];
+  }
+  function samples(r, step) {
+    const out = [];
+    for (let d = 0; d < r._len; d += step) out.push(d);
+    out.push(r._len);
+    return out.map(d => {
+      const p = pointAt(r, d), ahead = pointAt(r, Math.min(d + 25, r._len));
+      const h = d + 25 <= r._len ? bearing(p, ahead) : bearing(pointAt(r, d - 25), p);
+      return { d, p, h };
+    });
+  }
+
+  // ---------- Maneuver text ----------
+  const ARROW = { left: '⬅', right: '➡', 'slight left': '↖', 'slight right': '↗', 'sharp left': '↩', 'sharp right': '↪', straight: '⬆', uturn: '⤺' };
+  function road(s) { return s.name || s.ref ? `${s.name || ''}${s.ref ? (s.name ? ' (' + s.ref + ')' : 'route ' + s.ref) : ''}` : ''; }
+  function describe(s, idx, r) {
+    const onto = road(s) ? ` onto ${road(s)}` : '';
+    const dir = s.mod.replace('slight ', 'slightly ').replace('sharp ', 'sharply ');
+    let ic = ARROW[s.mod] || '⬆', txt = '', tip = '';
+    switch (s.type) {
+      case 'depart': ic = '🚦'; txt = 'Leave the TCS car park'; tip = 'Mirrors, signal, check your blind spot, move off smoothly'; break;
+      case 'end of road': {
+        const first = r.steps.findIndex(x => x.type === 'end of road') === idx && s.d < 300;
+        ic = first ? '🛑' : ic;
+        txt = `${first ? 'STOP sign' : 'End of road'}: turn ${s.mod}${onto}`;
+        tip = first ? 'Stop completely at the line. Look left, right, left, then go.' : 'Give way. Signal early, look both ways.';
+        break; }
+      case 'roundabout': case 'rotary': case 'roundabout turn':
+        ic = '🔄';
+        txt = s.exit ? `Roundabout: take exit ${s.exit}${onto}` : `Roundabout: go ${s.mod}${onto}`;
+        tip = 'Give way to traffic already on the roundabout. Signal right before your exit.'; break;
+      case 'merge': ic = '🛣'; txt = `Join the motorway${s.ref ? ' ' + s.ref : ''}${s.dest ? ' → ' + s.dest : ''}`;
+        tip = 'Accelerate on the ramp, signal left, mirror and blind spot, then merge. Max 120 km/h.'; break;
+      case 'on ramp': ic = '🛣'; txt = `Motorway entrance${s.dest ? ' → ' + s.dest : ''}`; tip = 'Follow the signs for your direction'; break;
+      case 'off ramp': ic = '↗'; txt = `Take the exit${s.dest ? ': ' + s.dest : ''}`;
+        tip = 'Signal right early, change lane, then slow down on the exit lane, not on the motorway'; break;
+      case 'fork': txt = `Keep ${s.mod.replace('slight ', '')}${onto}${s.dest ? ' → ' + s.dest : ''}`; break;
+      case 'arrive': ic = '🏁'; txt = 'Back at the TCS. Park and finish'; tip = 'Signal, park carefully, handbrake'; break;
+      case 'continue': txt = s.mod === 'straight' ? `Continue straight${onto}` : `Keep ${dir}${onto}`; break;
+      default: txt = s.mod === 'straight' ? `Go straight${onto}` : `Turn ${dir}${onto}`;
+        if (/left/.test(s.mod)) tip = 'Signal, move to the left of your lane, give way to oncoming traffic';
+        else if (/right/.test(s.mod)) tip = 'Signal, check the blind spot for bikes, keep tight to the right';
+    }
+    return { ic, txt, tip };
+  }
+
+  // ---------- State ----------
+  const STEPS = [10, 15, 25, 40, 60];
+  let ri = Math.min(store.get('ri', 0), R.length - 1), r, S = [], i = 0, look = 0;
+  let stepM = store.get('stepM', 15), playing = false, playMs = store.get('playMs', 900), playT = null;
+
+  // ---------- Street View (pool of preloaded iframes) ----------
+  const sv = $('#sv'), pool = new Map();
+  const svUrl = (p, h) => `https://www.google.com/maps/embed?origin=mfe&pb=!6m7!1m6!2m2!1d${p[1].toFixed(6)}!2d${p[0].toFixed(6)}!3f${h.toFixed(1)}!4f-3!5f0.78`;
+  function frameFor(key, url) {
+    let f = pool.get(key);
+    if (!f) { f = document.createElement('iframe'); f.src = url; f.loading = 'eager'; f.referrerPolicy = 'no-referrer-when-downgrade';
+      f.allow = 'fullscreen'; sv.appendChild(f); pool.set(key, f); }
+    return f;
+  }
+  function showView() {
+    const s = S[i], h = (s.h + look + 360) % 360;
+    const key = `${ri}:${stepM}:${i}:${Math.round(h)}`;
+    const cur = frameFor(key, svUrl(s.p, h));
+    for (const f of pool.values()) f.classList.toggle('show', f === cur);
+    // preload ahead (and one behind), looking straight
+    const keep = new Set([key]);
+    for (const j of [i + 1, i + 2, i + 3, i - 1]) {
+      if (j < 0 || j >= S.length) continue;
+      const k = `${ri}:${stepM}:${j}:${Math.round(S[j].h)}`; keep.add(k); frameFor(k, svUrl(S[j].p, S[j].h));
+    }
+    for (const [k, f] of pool) if (!keep.has(k)) { f.remove(); pool.delete(k); }
+  }
+
+  // ---------- Map ----------
+  const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([46.622, 6.508], 14);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
+  const allLayer = L.layerGroup().addTo(map);
+  let routeLine, doneLine, markers = L.layerGroup().addTo(map);
+  const me = L.marker([46.62, 6.5], { icon: L.divIcon({ className: 'me', html: '<div></div>', iconSize: [26, 26] }), zIndexOffset: 1000 }).addTo(map);
+  R.forEach(rt => L.polyline(rt.line.map(c => [c[1], c[0]]), { color: '#8a94a6', weight: 2, opacity: .5 }).addTo(allLayer));
+  let bigMap = false, follow = true;
+  map.on('dragstart', () => follow = false);
+
+  // ---------- UI ----------
+  function renderRoutes() {
+    $('#routes').innerHTML = R.map((rt, k) => `<div class="route ${k === ri ? 'active' : ''}" data-k="${k}">
+      <div class="k">${k + 1}</div><div><div class="n">${rt.name}</div><div class="m">${rt.km} km · ~${rt.min} min</div></div></div>`).join('');
+    $('#routes').querySelectorAll('.route').forEach(el => el.onclick = () => selectRoute(+el.dataset.k));
+  }
+  function renderTurns() {
+    $('#turns').innerHTML = r.steps.map((s, k) => { const d = describe(s, k, r);
+      return `<div class="turn" data-k="${k}"><div class="ic">${d.ic}</div><div>${d.txt}</div><div class="d">${(s.d / 1000).toFixed(1)} km</div></div>`; }).join('');
+    $('#turns').querySelectorAll('.turn').forEach(el => el.onclick = () => jumpToStep(+el.dataset.k));
+  }
+
+  function selectRoute(k, keepPos) {
+    if (!R[k]) return;
+    ri = k; r = R[k]; prep(r); store.set('ri', ri);
+    S = samples(r, stepM);
+    const savedD = keepPos != null ? keepPos : store.get('pos:' + r.id, 0);
+    i = nearestIdx(savedD); look = 0;
+    renderRoutes(); renderTurns(); $('#note').textContent = r.note;
+    if (routeLine) map.removeLayer(routeLine); if (doneLine) map.removeLayer(doneLine);
+    const ll = r.line.map(c => [c[1], c[0]]);
+    routeLine = L.polyline(ll, { color: '#2f6be0', weight: 6, opacity: .9 }).addTo(map);
+    routeLine.on('click', e => { let best = 0, bd = Infinity;
+      S.forEach((s, j) => { const d = dist(s.p, [e.latlng.lng, e.latlng.lat]); if (d < bd) { bd = d; best = j; } }); go(best - i); });
+    doneLine = L.polyline([], { color: '#9aa3b2', weight: 6, opacity: .95 }).addTo(map);
+    markers.clearLayers();
+    r.steps.forEach((s, n) => { if (s.type === 'depart') return;
+      L.marker([s.loc[1], s.loc[0]], { icon: L.divIcon({ className: 'mk', html: n, iconSize: [18, 18] }) })
+        .on('click', () => jumpToStep(n)).addTo(markers); });
+    if (bigMap) map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+    follow = true; update();
+  }
+  function nearestIdx(d) { let b = 0; S.forEach((s, j) => { if (Math.abs(s.d - d) < Math.abs(S[b].d - d)) b = j; }); return b; }
+  function jumpToStep(n) { const s = r.steps[n]; if (!s) return; i = nearestIdx(Math.max(0, s.d - 3 * Math.max(stepM, 20))); look = 0; follow = true; update(); }
+
+  function update() {
+    const s = S[i];
+    showView();
+    store.set('pos:' + r.id, s.d);
+    // maneuver banner
+    const n = r.steps.findIndex(x => x.d > s.d + 2);
+    const ban = $('#banner');
+    if (n === -1) { $('#bIc').textContent = '🏁'; $('#bDist').textContent = ''; $('#bTxt').textContent = 'Route finished: press Home to restart'; $('#bTip').textContent = ''; ban.className = ''; }
+    else {
+      const st = r.steps[n], d = describe(st, n, r), m = st.d - s.d;
+      $('#bIc').textContent = d.ic;
+      $('#bDist').textContent = m < 1000 ? `${Math.round(m / 5) * 5} m` : `${(m / 1000).toFixed(1)} km`;
+      $('#bTxt').textContent = d.txt; $('#bTip').textContent = m < 200 ? d.tip : '';
+      ban.className = m < 40 ? 'now' : m < 150 ? 'soon' : '';
+    }
+    // turn list state
+    $('#turns').querySelectorAll('.turn').forEach((el, k) => {
+      el.classList.toggle('past', r.steps[k].d <= s.d + 2); el.classList.toggle('next', k === n); });
+    const nx = $('#turns .turn.next'); if (nx) nx.scrollIntoView({ block: 'nearest' });
+    // map
+    me.setLatLng([s.p[1], s.p[0]]);
+    const arrow = me.getElement()?.firstChild; if (arrow) arrow.style.transform = `rotate(${(s.h + look) % 360}deg)`;
+    const done = []; for (let j = 0; j < r.line.length && r._cum[j] <= s.d; j++) done.push([r.line[j][1], r.line[j][0]]);
+    done.push([s.p[1], s.p[0]]); doneLine.setLatLngs(done);
+    if (follow && !bigMap) map.setView([s.p[1], s.p[0]], Math.max(map.getZoom(), 15), { animate: false });
+    else if (follow && bigMap && !map.getBounds().pad(-0.1).contains([s.p[1], s.p[0]])) map.panTo([s.p[1], s.p[0]]);
+    // bar
+    $('#prog i').style.width = (100 * s.d / r._len) + '%';
+    $('#pPos').textContent = `${(s.d / 1000).toFixed(1)} / ${(r._len / 1000).toFixed(1)} km`;
+    $('#pStep').textContent = `${stepM} m/step`;
+    $('#pPlay').textContent = playing ? `▶ auto ${(1000 / playMs).toFixed(1)}/s` : '⏸ paused'; $('#pPlay').classList.toggle('on', playing);
+    const lk = $('#look'); lk.style.display = look ? 'block' : 'none';
+    lk.textContent = look ? (look < 0 ? `◀ looking left ${-look}°` : `looking right ${look}° ▶`) : '';
+  }
+
+  function go(delta) { const j = Math.max(0, Math.min(S.length - 1, i + delta)); if (j !== i || look) { i = j; look = 0; follow = true; update(); } }
+  function setStep(dir) {
+    const k = Math.max(0, Math.min(STEPS.length - 1, STEPS.indexOf(stepM) + dir));
+    if (STEPS[k] === stepM) return; const d = S[i].d; stepM = STEPS[k]; store.set('stepM', stepM);
+    S = samples(r, stepM); i = nearestIdx(d); update();
+  }
+  function setPlay(on) {
+    playing = on; clearInterval(playT);
+    if (on) playT = setInterval(() => { if (i >= S.length - 1) return setPlay(false); go(1); }, playMs);
+    update();
+  }
+  function toggleMap() { bigMap = !bigMap; $('#map').classList.toggle('big', bigMap);
+    setTimeout(() => { map.invalidateSize(); if (bigMap) map.fitBounds(routeLine.getBounds(), { padding: [30, 30] }); else { follow = true; update(); } }, 220); }
+  function setFree(on) { sv.classList.toggle('free', on); if (!on) window.focus(); }
+
+  $('#prog').onclick = e => { const rc = e.currentTarget.getBoundingClientRect(); i = nearestIdx(r._len * (e.clientX - rc.left) / rc.width); look = 0; follow = true; update(); };
+  $('#shield').onclick = () => window.focus();
+
+  let lastMove = 0;
+  window.addEventListener('keydown', e => {
+    if ($('#help').classList.contains('show')) { $('#help').classList.remove('show'); e.preventDefault(); return; }
+    const k = e.key;
+    const now = performance.now();
+    if (['w', 'W', 'ArrowUp', 's', 'S', 'ArrowDown'].includes(k)) { // throttle key-repeat so preloading keeps up
+      e.preventDefault(); if (e.repeat && now - lastMove < 160) return; lastMove = now;
+      go(/w|Up/i.test(k) ? 1 : -1); return;
+    }
+    switch (k) {
+      case 'a': case 'A': case 'ArrowLeft': look = Math.max(-180, look - 45); update(); break;
+      case 'd': case 'D': case 'ArrowRight': look = Math.min(180, look + 45); update(); break;
+      case 'q': case 'Q': look = -90; update(); break;
+      case 'e': case 'E': look = 90; update(); break;
+      case 'r': case 'R': look = 0; update(); break;
+      case 'n': case 'N': { const ap = 3 * Math.max(stepM, 20); let n = r.steps.findIndex(x => x.d > S[i].d + 2);
+        if (n >= 0 && r.steps[n].d - S[i].d <= ap + stepM) n++; while (n > 0 && n < r.steps.length && r.steps[n].d - r.steps[n - 1].d < 1) n++;
+        if (n >= 0 && n < r.steps.length) jumpToStep(n); break; }
+      case 'b': case 'B': { const ap = 3 * Math.max(stepM, 20); let n = r.steps.findIndex(x => x.d > S[i].d + 2);
+        if (n < 0) n = r.steps.length; n--; // the turn we last passed
+        if (n >= 0 && S[i].d - Math.max(0, r.steps[n].d - ap) < stepM * 1.5) n--; // already at its approach: go one more back
+        if (n >= 0) jumpToStep(n); else { i = 0; look = 0; update(); } break; }
+      case ' ': e.preventDefault(); setPlay(!playing); break;
+      case '+': case '=': playMs = Math.max(250, playMs - 150); store.set('playMs', playMs); setPlay(playing); break;
+      case '-': case '_': playMs = Math.min(3000, playMs + 150); store.set('playMs', playMs); setPlay(playing); break;
+      case '[': setStep(-1); break;
+      case ']': setStep(1); break;
+      case 'm': case 'M': toggleMap(); break;
+      case 'f': case 'F': setFree(!sv.classList.contains('free')); break;
+      case 'Escape': setFree(false); break;
+      case 'Home': i = 0; look = 0; update(); break;
+      case 'End': i = S.length - 1; update(); break;
+      case '?': case 'h': case 'H': $('#help').classList.add('show'); break;
+      default: if (/^[1-9]$/.test(k)) { setPlay(false); selectRoute(+k - 1); }
+    }
+  });
+  // If focus got stuck inside the Street View iframe (free look), a click on the page brings keys back.
+  window.addEventListener('blur', () => setTimeout(() => { if (!sv.classList.contains('free')) window.focus(); }, 0));
+
+  if (!R.length) { document.body.innerHTML = '<p style="padding:20px">routes.js missing: run <code>node build-routes.mjs</code></p>'; return; }
+  selectRoute(ri);
+  if (!store.get('seenHelp', false)) { $('#help').classList.add('show'); store.set('seenHelp', true); }
+})();
+</script>
+</body>
+</html>

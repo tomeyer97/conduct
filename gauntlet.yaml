@@ -1,0 +1,20 @@
+# Cossonay route trainer served as a static site (nginx), for UX teardowns.
+apiVersion: gauntlet.dev/v1
+kind: App
+metadata: { name: cossonay-route-trainer }
+spec:
+  mode: namespace
+  ttl: 4h
+  entrypoint: trainer
+  app:
+    type: services
+    services:
+      trainer:
+        image: localhost:15000/cossonay-route-trainer:dev
+        port: 8080
+        public: true
+        readinessPath: /
+build:
+  registry: localhost:15000
+  images:
+    trainer: { image: cossonay-route-trainer, service: trainer }

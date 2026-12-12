@@ -55,7 +55,7 @@
       const e = viewer.entities.add({ position: pos, orientation: C.Transforms.headingPitchRollQuaternion(pos, new C.HeadingPitchRoll((sp.hdg - 90) * rad, 0, 0)),
         box: { dimensions: new C.Cartesian3(len + 0.02, 0.15, 0.5), material: C.Color.fromCssColorString(css) } });
       sp.ents.push(e); sp.kerbs.push({ e, lon, lat }); } }
-  function reground(sp) { for (const k of sp.kerbs) { const g = SIM.groundAt(k.lon, k.lat, sp.r || null, sp.r ? sp.d0 : null); if (k.g == null || Math.abs(g - k.g) > 0.02) { k.g = g; k.e.position = C.Cartesian3.fromDegrees(k.lon, k.lat, g - 0.13); } } }
+  function reground(sp) { for (const k of sp.kerbs) { let g = SIM.groundAt(k.lon, k.lat, sp.r || null, sp.r ? sp.d0 : null); if (!sp.r && sp.h0 != null && viewer.scene.globe.getHeight(C.Cartographic.fromDegrees(k.lon, k.lat)) == null) g = sp.h0; if (k.g == null || Math.abs(g - k.g) > 0.02) { k.g = g; k.e.position = C.Cartesian3.fromDegrees(k.lon, k.lat, g - 0.13); } } }
   function spawnCars(sp) { if (!T) return; for (const c of sp.cars) { if (c.actor && !c.actor.removed) continue; const t = c.th * rad, fx = Math.cos(t) * 3, fy = Math.sin(t) * 3;
       try { c.actor = T.spawn({ kind: 'car', speed: 0, tag: 'parking', color: c.color, path: [toLonLat(sp, c.x - fx, c.y - fy), toLonLat(sp, c.x + fx, c.y + fy)], s0: 3 }); } catch (e) { console.warn('parking: spawn', e); } } }
   function dropSpot(sp) { if (!sp) return; for (const e of sp.ents) viewer.entities.remove(e); for (const c of sp.cars) if (c.actor) c.actor.remove(); sp.ents.length = 0; sp.kerbs.length = 0; }
@@ -65,12 +65,12 @@
   // parallel spot on route r around d0 (the middle of the gap)
   function makeParallel(r, d0) { const p = SIM.pointAt(d0, r), sp = frame('parallel', p[0], p[1], SIM.headingAt(d0, r));
     sp.r = r; sp.d0 = d0; sp.gap = +rnd(6.6, 7.3).toFixed(2); const g = sp.g = sp.gap / 2, mk = (x, color) => ({ x, y: PCY, th: 0, hl: 2.15, hw: 0.9, color });
-    sp.cars.push(mk(-(g + 2.15), '#6b7078'), mk(g + 2.15, col()));   // the grey car is the one you pass first ("après la voiture grise")
+    sp.cars.push(mk(-(g + 2.15), '#c9ccd1'), mk(g + 2.15, COLS[(Math.random() * 5) | 0]));   // the grey car is the one you pass first ("après la voiture grise")
     if (Math.random() < 0.6) sp.cars.push(Math.random() < 0.5 ? mk(g + 4.3 + 0.9 + 2.15, col()) : mk(-(g + 4.3 + 0.9 + 2.15), col()));
     const x0 = Math.min(...sp.cars.map(c => c.x)) - 5, x1 = Math.max(...sp.cars.map(c => c.x)) + 5; sp.x0 = x0; sp.x1 = x1;
-    quad(sp, x0, x1, STRIP, KERB, '#4b4e53', 1); quad(sp, x0, x1, STRIP - 0.06, STRIP + 0.06, '#e9e9e4', 2);   // parking strip + its white edge line
+    quad(sp, x0, x1, 2.5, KERB, '#4b4e53', 1); quad(sp, x0, x1, STRIP - 0.07, STRIP + 0.07, '#e9e9e4', 2);   // asphalt from the lane to the kerb (narrow lanes: the street widens here) + the white edge line of the parking strip
     quad(sp, x0, x1, KERB, KERB + 1.7, '#a8a7a0', 1); kerb(sp, x0, x1, KERB);                                   // pavement + raised kerb
-    for (const x of [-g - 4.6, -g - 0.15, g + 0.15, g + 4.6]) quad(sp, x - 0.05, x + 0.05, STRIP, STRIP + 0.9, '#e9e9e4', 2);   // short ticks between the places
+    for (const x of [-g - 4.6, -g - 0.15, g + 0.15, g + 4.6]) quad(sp, x - 0.07, x + 0.07, STRIP, STRIP + 1.1, '#e9e9e4', 2);   // short ticks between the places
     // ambient parked cars of traffic.js that would stand in the spot
     try { const Z = T && T._amb && T._amb.zones; if (Z && Z.parked) Z.parked = Z.parked.filter(q => { const hit = Math.abs(q.d - d0) < 45; if (hit && q.a) q.a.remove(); return !hit; }); } catch (e) {}
     return sp; }
@@ -82,16 +82,25 @@
     if ((r.labels || []).some(l => /crossing|junction|stop|give_way|bus|priority|roundabout|school|signals/.test(l.kind) && Math.abs(l.d - d) < 45)) return false;
     try { const W = window.ROADWORKS; if (W && W.zones && W.zones.some(z => d > (z.a ?? 1e9) - 150 && d < (z.limEnd ?? z.b ?? -1e9) + 60)) return false; } catch (e) {}
     return true; }
-  function pickParallel(r) { const c = []; for (const [a, b] of [[0.3, 0.7], [0.12, 0.88]]) { for (let d = r._len * a; d < r._len * b; d += 20) if (d > 200 && d < r._len - 200 && suitable(r, d)) c.push(d); if (c.length) break; }
-    return c.length ? c[(Math.random() * c.length) | 0] : null; }
+  // candidates anywhere between 12 % and 88 % of the route; the ones deep inside a 30 / 50 zone (a village, not its edge) win, and one of those is drawn at random
+  function pickParallel(r) { const c = [], slow = d => d > 0 && d < r._len && (SIM.limitAt(d, r) || 50) <= 50;
+    for (let d = Math.max(200, r._len * 0.12); d < Math.min(r._len - 200, r._len * 0.88); d += 20) if (suitable(r, d)) { let depth = 0; while (depth < 400 && slow(d - depth - 20) && slow(d + depth + 20)) depth += 20; c.push({ d, depth }); }
+    if (!c.length) return null; const best = Math.max(...c.map(x => x.depth)), top = c.filter(x => x.depth >= Math.min(best, Math.max(140, best * 0.6)));
+    return top[(Math.random() * top.length) | 0].d; }
   function makeBay(def) { const sp = frame('bay', def.lon, def.lat, def.hdg), n = sp.n = def.n || 8, x0 = sp.x0 = -n * BW / 2; sp.name = def.name;
     sp.free = 2 + ((Math.random() * (n - 4)) | 0); sp.xb = x0 + (sp.free + 0.5) * BW; sp.occ = [];
     for (let i = 0; i < n; i++) { const occ = i !== sp.free && (Math.abs(i - sp.free) === 1 || Math.random() < 0.65); sp.occ.push(occ);
       if (occ) sp.cars.push({ x: x0 + (i + 0.5) * BW + rnd(-0.1, 0.1), y: 2.5 + rnd(-0.15, 0.2), th: Math.random() < 0.5 ? 90 : -90, hl: 2.15, hw: 0.9, color: col(), bay: i }); }
     quad(sp, x0 - 9, -x0 + 9, -8.5, BD + 0.6, '#4b4e53', 1);
-    for (let i = 0; i <= n; i++) quad(sp, x0 + i * BW - 0.06, x0 + i * BW + 0.06, 0, BD, '#f1f1ec', 2);
-    quad(sp, x0, -x0, BD - 0.06, BD + 0.06, '#f1f1ec', 2); kerb(sp, x0 - 1, -x0 + 1, BD + 0.6);
+    for (let i = 0; i <= n; i++) quad(sp, x0 + i * BW - 0.075, x0 + i * BW + 0.075, 0, BD, '#f1f1ec', 2);
+    quad(sp, x0, -x0, BD - 0.075, BD + 0.075, '#f1f1ec', 2); kerb(sp, x0 - 1, -x0 + 1, BD + 0.6);
+    try { C.sampleTerrainMostDetailed(viewer.terrainProvider, [C.Cartographic.fromDegrees(sp.lon, sp.lat)]).then(a => { if (a[0] && a[0].height != null) sp.h0 = a[0].height; }).catch(() => {}); } catch (e) {}   // ground height for the first moments after the jump (tiles still loading)
     return sp; }
+  // bay: until the terrain tile under the car is loaded, core would put the camera at its 450 m fallback: give it the sampled height
+  let baseProv = null, wrapProv = null;
+  function wrapPose(on) { if (on) { if (wrapProv || !bay) return; baseProv = SIM.poseProvider; if (!baseProv) return;
+      wrapProv = dt => { const p = baseProv(dt); if (p && p.height == null && bay.h0 != null && viewer.scene.globe.getHeight(C.Cartographic.fromDegrees(p.lon, p.lat)) == null) p.height = bay.h0 + (S.eye || 1.22); return p; }; SIM.setPoseProvider(wrapProv); }
+    else { if (wrapProv && SIM.poseProvider === wrapProv) SIM.setPoseProvider(baseProv); wrapProv = baseProv = null; } }
 
   // ---------------- voice + toasts ----------------
   const said = {}; let lastSay = -1e9;
@@ -117,12 +126,12 @@
     if (!F.active) F.toggle(true); else if (opt.jump && type !== 'bay') F._snap(S.d); if (!F.active) return false;
     ex = fresh({ sp, type, wasFree, wasAuto, dPrev: type === 'bay' ? dPrev : null, auto: false, demand: !!opt.jump });
     PK = F.parking = { precise: type === 'bay', vCmd: null, steerCmd: null, after }; S.lookMax = 175;
-    if (type === 'bay') { startPose(ex); S.look = 0; }
+    if (type === 'bay') { startPose(ex); S.look = 0; wrapPose(true); }
     if (type === 'parallel') { sp.done = true; SIM.toast('🅿 Créneau: stop next to the car in FRONT of the gap, then reverse in · free steering: A / D wheel, S again = reverse · Space = demo', 'ok', 6500); say('park_parallel', true); }
     else { bayDone = true; SIM.toast('🅿 Marche arrière en case: reverse into the free bay on the right · A / D wheel, S again = reverse · Space = demo', 'ok', 6500); say('park_bay', true); }
     if (wasAuto || opt.demo) setAuto(true);
     renderHud(true); renderPanel(); return true; }
-  function cleanup() { if (PK) { PK.vCmd = PK.steerCmd = null; } if (F) F.parking = null; PK = null; S.lookMax = 0; if (T) for (const a of T.actors) if (a.tag === 'parkpass' && ex && ex.type === 'bay') a.remove(); }
+  function cleanup() { wrapPose(false); if (PK) { PK.vCmd = PK.steerCmd = null; } if (F) F.parking = null; PK = null; S.lookMax = 0; if (T) for (const a of T.actors) if (a.tag === 'parkpass' && ex && ex.type === 'bay') a.remove(); }
   function finish(label) { const e = ex; if (!e) return; const r = e.res || {}; cleanup(); ex = null;
     const row = { type: e.type, auto: e.autoUsed || false, ok: !!e.res && !e.faults.length, parked: !!e.res, label: label || '', corr: e.corr, kerb: r.kerb, ang: r.ang, margin: r.margin, time: Math.round((e.res ? e.res.t : now) - e.t0), faults: e.faults.slice(), warns: e.warns.slice() };
     P.results.push(row); if (P.results.length > 12) P.results.shift();

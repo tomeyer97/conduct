@@ -2,7 +2,7 @@
 apiVersion: gauntlet.dev/v1
 kind: Test
 metadata:
-  name: cossonay-trainer-teardown
+  name: cossonay-trainer-teardown-r2
   description: >-
     Merciless UX teardown of a Street View route trainer: declutter, intuitive UX, responsiveness and
     usefulness of the information, filed continuously, place by place.
@@ -18,20 +18,26 @@ spec:
     Maps Look Around, Google Earth) who is allergic to clutter and to information that doesn't help. Default
     answer to "should this be here?" is NO. Files problems the moment they see them.
   instructions: >-
-    THE APP (root of the `trainer` service). A single page. Left sidebar: a list of 7 likely exam routes (keys
-    1–7), a one-line route note, then a turn-by-turn list (click a turn to jump to its approach). Main area: a
-    Google Street View embed (iframe, no API key) of the current position, a maneuver banner at the top ("120 m ·
-    Roundabout: take exit 2 onto …" plus a driving tip in amber when close), a mini map (Leaflet + OpenStreetMap)
-    bottom right with the route, numbered maneuver markers and a red arrow for the car, and a bottom bar
-    (autoplay state, step size, progress bar, km position, key hints). Keys: W/↑ forward one step, S/↓ back,
-    A/D look left/right 45°, Q/E look 90°, R reset look, N/B next/previous turn approach, Space autoplay, +/−
-    autoplay speed, [ ] step size (10–60 m), M big map (route overview), F free look (mouse drags Street View;
-    F/Esc returns), Home restart, ? help. A help overlay shows on first visit. Position per route persists in
-    localStorage. Each step loads a new Street View iframe; the next 3 positions are preloaded in hidden
-    iframes to make W feel instant.
-    Read state from the DOM: #pPos (km position), #bTxt (next maneuver), #pStep, #pPlay, .route.active,
-    .turn.next. The routes are computed from OpenStreetMap and are LIKELY routes, not official ones: don't
-    file route accuracy unless something is obviously absurd (e.g. a U-turn, a detour through a car park).
+    THE APP (root of the `trainer` service), ROUND 2 — redesigned after a first teardown. Left sidebar: 7 numbered
+    route pills (keys 1–7), the route name, then a numbered turn list (numbers match the blue markers on the
+    map; under each turn, small icons for the hazards on the stretch before it; click a turn to jump to its
+    approach). Main area: Google Street View (iframe, no API key; clicking the road = drive forward), a Swiss
+    speed-limit roundel bottom-left (flashes on change, "30 in 120 m" warning above it), a banner at the top
+    with the next maneuver (icon, distance, text) and up to 2 heads-up chips for what's coming in the next
+    150 m: red = critical (STOP, priority to the right, dangerous junction), amber = important (give way,
+    crossing, lane choice, speed change), grey 💡 = driving tip. A mini map bottom-right (route, numbered
+    turns, red hazard icons, car arrow), Map button / M = whole route (✕ / Esc closes). Bottom bar: ◀ ▶,
+    ⏵ autoplay (pauses 2.5 s at every turn and STOP), a progress bar with turn ticks and red hazard dots,
+    km, Turns (phones), Map, ?. Keys: W/S drive, A/D look 45°, Q/E look 90°, N/B next/previous turn,
+    Space autoplay, + − speed, M map, Home/End. Touch: tap = forward, swipe left/right = look. Step size is
+    automatic (10 m near turns, 20 m normally, 60 m on the motorway).
+    THE LABELS are the core new feature: speed limits and point labels come from OpenStreetMap PLUS a
+    Street View review by AI agents that looked at the actual signs along each route (label texts written by
+    them). Judge their USEFULNESS and TIMING hard: right info at the right moment? too many (crossing spam)?
+    contradictions between the roundel, the chip and what Street View shows (e.g. roundel says 80 but a 60
+    sign is visible)? wrong turn direction in a label? You may compare with what you see in Street View.
+    Read state from the DOM: #pos (km), #mTxt (next maneuver), #mDist, #chips (heads-up), #speed (limit),
+    #pills .on (route), .turn.next.
 
     LENSES (all at once, everywhere):
     - DECLUTTER: what can be deleted, shortened, merged or hidden until needed (sidebar text, route names,
@@ -56,10 +62,12 @@ spec:
     - BUGS: console errors (browser_console), keys that don't work, wrong state after route switch, the help
       overlay, localStorage persistence after reload, End/Home, map click to jump.
 
-    HOW TO WORK. Start cold: first 10 seconds as the stressed learner, file what confuses you. Then drive route 1
-    from the start through the stop sign and first roundabout step by step (look left/right at the stop), then
-    jump with N through the rest, then try routes 2–7 briefly, the big map overview, free look, autoplay, step
-    sizes, and the resizes above. Screenshot after changes (Street View needs ~1–2 s to load). FILE A FINDING
+    HOW TO WORK. Start cold: first 10 seconds as the stressed learner, file what confuses you. Then drive route 2
+    (right at the stop, Dizy village with priority-to-the-right junctions, motorway entry at La Sarraz, exit
+    Cossonay) step by step through the first 2.5 km, look left/right at the STOP, then N through the rest;
+    then route 1 and route 5 more briefly, the map overview, autoplay, and the resizes above. Don't re-file
+    what's already fixed from round 1 (help ✕, Esc on map, numbered turns, phone layout, touch controls,
+    U-turns, route endings) unless it's still broken. Screenshot after changes (Street View needs ~1–2 s to load). FILE A FINDING
     IMMEDIATELY for each problem, before moving on. One problem per finding; quote exact text; name the element;
     give a concrete proposal (exact new copy, deletion, or layout/interaction change). Subtractive first.
     Severity: critical = can't practise; high = major friction or misleading info; medium = clear

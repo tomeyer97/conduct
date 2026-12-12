@@ -25,6 +25,9 @@
 //                  (Solid actors ahead in the learner's lane clamp the learner's speed so it never drives through
 //                   them; set TRAFFIC.guard = false to disable that globally.)
 //   spec.followLimits  number f: also obey the route speed limits × f (route paths only)
+//   spec.scale     model scale factor (e.g. 0.72 for a child)     spec.sampleTerrain  false => polyline path without a terrain query (uses loaded tiles)
+//   actor.face(deg|null)  pedestrians: turn the body to a compass heading (smoothly, ~140°/s); null = face along the path again
+//   actor.setPath(path, stopAt?)  replace the path from the actor's current spot (path[0] should be where it stands)
 //   spec.model     'car' | 'van' | 'bus' | 'lorry' | 'milktruck' | 'bike' | 'ped' to override the model
 // actor: { id, kind, tag,
 //          s (getter, metres along its path), v (m/s), lonlat ([lon,lat]), d (route metres for route paths, else null),
@@ -195,7 +198,7 @@
       m.errorEvent.addEventListener(e => console.warn('traffic model error', defName, e));
     }
     if (a.removed) { release(m); return; }
-    a.def = def; a.model = m; a.yc = Math.cos(def.yaw || 0); a.ys = Math.sin(def.yaw || 0);
+    a.def = def; a.model = m; m.scale = (def.scale || 1) * (a.scale || 1); a.yc = Math.cos(def.yaw || 0); a.ys = Math.sin(def.yaw || 0);
     if (def.url && a.tint) { m.color = C.Color.fromCssColorString(a.tint); m.colorBlendMode = C.ColorBlendMode.MIX; m.colorBlendAmount = 0.45; } else if (def.url) m.colorBlendAmount = 0;
     a.dirty = true;
   }
@@ -225,7 +228,7 @@
     return P;
   }
   const tmp4 = [0, 0, 0, 0];
-  function makePath(p, followLimits) {
+  function makePath(p, followLimits, noSample) {
     const xs = [], ys = [];
     if (Array.isArray(p)) {
       let px, py; for (const q of p) { const x = X(q[0]), y = Y(q[1]);
@@ -235,7 +238,7 @@
       const P = finishPath(xs, ys, {});
       // exact terrain heights for the path (independent of which tiles are loaded), like core does for the route
       const pos = []; for (let i = 0; i < P.n; i++) pos.push(new C.Cartographic((ORG[0] + P.x[i] / KX) * rad, (ORG[1] + P.y[i] / KY) * rad));
-      C.sampleTerrainMostDetailed(viewer.terrainProvider, pos).then(res => { if (res.every(c => c.height != null)) P.h = Float32Array.from(res, c => c.height); }).catch(() => {});
+      if (!noSample) C.sampleTerrainMostDetailed(viewer.terrainProvider, pos).then(res => { if (res.every(c => c.height != null)) P.h = Float32Array.from(res, c => c.height); }).catch(() => {});
       return P;
     }
     const r = p.route || SIM.route, len = routeCum(r)[r.line.length - 1];
@@ -268,7 +271,8 @@
       const pal = DEF_COLOR[this.defName] || (this.defName === 'ped' ? DEF_COLOR.pedbox : CAR_COLORS);
       this.tint = spec.color || null; this.color = spec.color || pal[(Math.random() * pal.length) | 0];
       const d0 = DEFS[this.defName]; this.hl = d0.len / 2; this.hw = d0.wid / 2; this.length = d0.len;
-      this.P = makePath(spec.path, spec.followLimits ? 1 : 0); this.limF = +spec.followLimits || 1; this.capF = 1;
+      this.noSample = spec.sampleTerrain === false; this.scale = +spec.scale || 1; this.faceH = null; this.dh = null;
+      this.P = makePath(spec.path, spec.followLimits ? 1 : 0, this.noSample); this.limF = +spec.followLimits || 1; this.capF = 1;
       this.cruise = spec.speed ?? K.v; this.acc = spec.accel || K.a; this.static = this.cruise === 0 && !spec.stopAt;
       this.delay = spec.startDelay || 0; this.onArrive = spec.onArrive; this.atEnd = spec.atEnd || (kind === 'ped' ? 'stop' : 'remove');
       this.solid = spec.solid ?? (kind !== 'ped');
@@ -288,6 +292,10 @@
     setSpeed(v) { this.cruise = Math.max(0, +v || 0); if (this.cruise > 0) this.static = false; return this; }
     stopIn(m) { this.hold = Math.min(this.P.len, this._s + Math.max(0, +m || 0)); this.held = false; this.static = false; return this; }
     go() { this.hold = null; this.held = false; this.delay = 0; if (this.waitT > 0 || this.waiting) { this.waitT = 0; this.waiting = false; this.si++; } return this; }
+    face(deg) { this.faceH = deg == null ? null : deg * rad; this.dirty = true; return this; }
+    get facing() { return this.dh == null ? this.heading : (this.dh / rad % 360 + 360) % 360; }
+    setPath(path, stopAt) { this.P = makePath(path, 0, this.noSample); this._s = 0; this.i = 0; this.arrived = false; this.hold = null; this.held = false; this.waiting = false; this.waitT = 0;
+      this.stops = (stopAt || []).map(o => ({ at: o.at, wait: o.wait })).sort((a, b) => a.at - b.at); this.si = 0; this.static = false; this._xy(); this.dirty = true; return this; }
     remove() { if (this.removed) return; this.removed = true; if (this.model) { release(this.model); this.model = null; } needCompact = true; }
     _xy() { const P = this.P; this.i = sample(P, this._s, this.i); this.x = sx; this.y = sy;
       const back = Math.max(0, this._s - Math.max(1, this.hl * 0.7)), fwd = Math.min(P.len, this._s + Math.max(1.2, this.hl * 0.7));
@@ -350,6 +358,10 @@
       const m = this.model; if (!m) return;
       if (this.blocked) { m.show = false; return; }
       const moving = this._v > 0.01; this.frame++;
+      if (this.kind === 'ped') {   // body heading follows the path (or face()) with a limited turn rate, so turns are visible
+        const tg = this.faceH != null ? this.faceH : Math.atan2(this.hx, this.hy); if (this.dh == null) this.dh = tg;
+        let df = (tg - this.dh) % (2 * Math.PI); if (df > Math.PI) df -= 2 * Math.PI; else if (df < -Math.PI) df += 2 * Math.PI;
+        if (Math.abs(df) > 0.005 && dt > 0) { this.dh += clamp(df, -2.4 * dt, 2.4 * dt); this.dirty = true; } }
       if (!moving && !this.dirty && this.frame % 45) return;   // standing actors: re-ground now and then (terrain LOD refines)
       const s1 = this._s;
       const lon = (ORG[0] + this.x / KX) * rad, lat = (ORG[1] + this.y / KY) * rad;
@@ -362,7 +374,8 @@
       this.lastS = s1; this.lastG = g;
       const cl = Math.cos(lat), sl = Math.sin(lat), co = Math.cos(lon), so = Math.sin(lon);
       const ux = cl * co, uy = cl * so, uz = sl, ex = -so, ey = co, nx = -sl * co, ny = -sl * so, nz = cl;
-      const hx = this.hx * this.yc - this.hy * this.ys, hy = this.hx * this.ys + this.hy * this.yc;   // model yaw offset
+      const bx = this.dh != null ? Math.sin(this.dh) : this.hx, by = this.dh != null ? Math.cos(this.dh) : this.hy;
+      const hx = bx * this.yc - by * this.ys, hy = bx * this.ys + by * this.yc;   // model yaw offset
       let fx = hx * ex + hy * nx, fy = hx * ey + hy * ny, fz = hy * nz;                               // forward (horizontal)
       const lx = -hy * ex + hx * nx, ly = -hy * ey + hx * ny, lz = hx * nz;                           // left
       const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);

@@ -7,6 +7,9 @@
   const toRad = d => d * Math.PI / 180, KMH = 1 / 3.6;
   const store = { get(k, d) { try { const v = localStorage.getItem('3d:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('3d:' + k, JSON.stringify(v)); } catch {} } };
 
+  // randomised variants: every approach draws what happens (none / one car / two cars / late car / ...). Uses LIFE's seeded RNG when present.
+  const RND = () => (window.LIFE && typeof LIFE.rand === 'function' ? LIFE.rand() : Math.random());
+  function pick(tbl) { const f = window.SCENARIOS && SCENARIOS.force; if (f && tbl.some(t => t[0] === f)) return f; let x = RND(); for (const [n, p] of tbl) { if (x < p) return n; x -= p; } return tbl[tbl.length - 1][0]; }
   // ---------------- geometry ----------------
   const dist = (a, b) => SIM.dist(a, b), bearing = (a, b) => SIM.bearing(a, b);
   function shift(p, hdg, m) { const e = toRad(hdg); return [p[0] + Math.sin(e) * m / (111320 * Math.cos(toRad(p[1]))), p[1] + Math.cos(e) * m / 110540]; }
@@ -75,11 +78,15 @@
   function StopScenario(o) { return ctx => {
     let armed = false, t0 = 0, stopped = false, stoppedFar = false, lookL = false, lookR = false, entered = false, pend = [], cross = [], autoT = 0, released = false, minV = 99, slowed = null;
     const lines = [o.stopD, ...(o.alt || [])], enterD = o.stopD + 3.5;
+    const variant = !o.cross.length ? 'empty' : pick([['traffic', 0.8], ['none', 0.2]]);   // which of the cross vehicles really come, and when, is random
+    let sel = variant === 'none' ? [] : o.cross.filter(() => RND() < 0.62).map(c => ({ ...c, t: Math.max(1.5, c.t + RND() * 3 - 1) }));
+    if (variant === 'traffic' && !sel.length) sel = [{ ...o.cross[0] }];
+    ctx.variant = variant === 'traffic' ? sel.length + ' vehicle' + (sel.length > 1 ? 's' : '') : variant;
     const judged = w => o.turn === 'left' || w.from === 'left';
     const threat = () => cross.find(w => !w.dead && judged(w) && w.rem() > -4 && w.rem() < Math.max(25, w.v * 4.5));
     return { tick(dt) {
       const d = SIM.d, v = SIM.v;
-      if (!armed && (d > o.stopD - 9 || (d > o.stopD - 25 && v < 2.5))) { armed = true; t0 = ctx.t; pend = o.cross.map(c => ({ ...c, at: t0 + c.t })); }
+      if (!armed && (d > o.stopD - 9 || (d > o.stopD - 25 && v < 2.5))) { armed = true; t0 = ctx.t; pend = sel.map(c => ({ ...c, at: t0 + c.t })); }
       for (const c of pend.slice()) { const sp = c.kmh * KMH, P = PATHS[c.path]; if (!P) { pend.splice(pend.indexOf(c), 1); continue; } const lead = Math.min(P.cs - 1, 190);
         if (ctx.t >= c.at - lead / sp) { pend.splice(pend.indexOf(c), 1); const w = ctx.through(c.path, { kind: c.kind, speed: sp, lead: Math.min(lead, Math.max(5, (c.at - ctx.t) * sp)), lane: c.lane }); if (w) { w.from = c.from; cross.push(w); } } }
       const inWin = lines.some(L => d >= L - 6 && d <= L + 1.5);
@@ -101,7 +108,7 @@
         else ctx.good('looked left and right');
         const w = threat();
         if (w) { ctx.fault(`Pulled out in front of a ${w.name} from the ${w.from} (${Math.max(0, Math.round(w.rem()))} m away at ${kmh(w.v)} km/h)`); if (w.rem() > 12) { w.setSpeed(Math.min(w.v, 4)); slowed = w; } }
-        else ctx.good('waited for a safe gap');
+        else ctx.good(sel.length ? 'waited for a safe gap' : 'road was empty this time (the full stop still counts)');
       }
       if (slowed && d > o.boxD + 9) { slowed.setSpeed(slowed.v0); slowed = null; }
       if (entered && S.auto && d < o.boxD + 5) SIM.v = Math.max(SIM.v, 2.5);
@@ -111,25 +118,32 @@
 
   // Give way to ONE vehicle that arrives at the same moment. o: boxD, hold (m before boxD), path, kind, kmh, lane, lead (s), nearS, maxKmh, fromTxt, faultMsg, okMsg, rule, look (deg, sign = side)
   function YieldScenario(o) { return ctx => {
-    const va = o.kmh * KMH, Ta = o.lead || 7, enterD = o.boxD - (o.hold ?? 6); let w = null, entered = false, looked = false, vEnter = 0, spedIn = false;
+    const va = o.kmh * KMH, Ta = o.lead || 7, enterD = o.boxD - (o.hold ?? 6); let ws = null, entered = false, looked = false, vEnter = 0, spedIn = false;
+    // random variant per approach: nobody / one vehicle / two in a row / one that arrives late
+    const variant = pick(o.rule === PR_RULE ? [['none', 0.45], ['one', 0.3], ['two', 0.13], ['late', 0.12]] : [['none', 0.3], ['one', 0.4], ['two', 0.18], ['late', 0.12]]);
+    const leads = variant === 'none' ? [] : variant === 'one' ? [Ta] : variant === 'two' ? [Ta, Ta + 2.8] : [Ta + 2.2];
+    ctx.variant = variant;
     return { tick() {
       const d = SIM.d, v = SIM.v, left = enterD - d;
-      if (!w && left <= Math.max(v, 4.5) * Ta + 2) w = ctx.through(o.path, { kind: o.kind, speed: va, lead: va * Ta, lane: o.lane, after: o.after });
-      if (!w) return d > o.boxD + 25;
-      const rem = w.rem(), pending = !w.dead && rem > -3;
+      if (!ws && left <= Math.max(v, 4.5) * Ta + 2) ws = leads.map((t, i) => ctx.through(o.path, { kind: i ? 'car' : o.kind, speed: va, lead: va * t, lane: o.lane, after: o.after })).filter(Boolean);
+      if (!ws) return d > o.boxD + 25;
+      const pend = ws.filter(w => !w.dead && w.rem() > -3).sort((a, b) => a.rem() - b.rem()), pending = pend.length > 0, w = pend[0], rem = w ? w.rem() : 0;
       if (o.look && left < 45 && left > -1 && (o.look > 0 ? SIM.look >= o.look : SIM.look <= o.look)) looked = true;
-      if (o.maxKmh && left < 6 && left > 0 && v * 3.6 > o.maxKmh + 3 && pending) spedIn = Math.max(spedIn || 0, v);
+      if (o.maxKmh && left < 6 && left > 0 && v * 3.6 > o.maxKmh + 3 && (pending || !ws.length)) spedIn = Math.max(spedIn || 0, v);
       if (S.auto && !entered && pending) { ctx.auto = true; capV(left < 1.2 ? 0 : brakeCap(left - 1, 2.5)); if (left < 40) S.look = o.look ? Math.sign(o.look) * 60 : 0; }
+      else if (S.auto && !entered && !ws.length && o.maxKmh && left < 30) { ctx.auto = true; capV(Math.max(o.maxKmh * KMH - 0.5, brakeCap(left, 2) + o.maxKmh * KMH - 0.5)); if (o.look) S.look = left > 1 ? Math.sign(o.look) * 60 : 0; }
       else if (S.auto && ctx.auto && S.look && !pending) S.look = 0;
       if (!entered && d >= enterD) { entered = true; vEnter = v;
         const thr = Math.max(o.nearM || 0, va * (o.nearS || 3.5));
         if (pending && rem < thr) { ctx.fault(o.faultMsg + ` (the ${w.name} was ${Math.max(0, Math.round(rem))} m from the junction)`); if (rem > 8) w.setSpeed(Math.min(va, 2)); }
-        else if (!pending) ctx.good(o.okMsg || 'gave way correctly');
+        else if (!ws.length) ctx.good('nobody came this time: junction was clear');
+        else if (!pending) ctx.good((o.okMsg || 'gave way correctly') + (ws.length > 1 ? ' (both vehicles)' : ''));
         else ctx.good('the ' + w.name + ' was still far enough away');
-        if (spedIn) ctx.fault(`Too fast into the junction (${kmh(spedIn)} km/h): approach at walking pace so that you can stop`);
+        if (spedIn && ws.length) ctx.fault(`Too fast into the junction (${kmh(spedIn)} km/h): approach at walking pace so that you can stop`);
+        else if (spedIn) ctx.note(`Nobody came this time, but you entered at ${kmh(spedIn)} km/h: too fast to stop if a vehicle had appeared (aim for ${o.maxKmh} km/h or less).`);
         if (o.look && !looked) ctx.note('Tip: turn your head ' + (o.look > 0 ? 'right (E)' : 'left (Q)') + ' before the junction; the examiner must see you look.');
       }
-      if (entered && w.v < va && !w.dead && (d > o.boxD + 8)) w.setSpeed(va);
+      if (entered && d > o.boxD + 8) for (const x of ws) if (!x.dead && x.v < va) x.setSpeed(va);
       return d > o.boxD + 25 && (!pending || d > o.boxD + 60);
     }, rule: o.rule };
   }; }
@@ -138,17 +152,24 @@
   function ZebraScenario(o) { return ctx => {
     const sgn = o.from === 'left' ? -1 : 1, a0 = sgn * (o.from === 'left' ? 6.5 : 5.2), a1 = -sgn * 6.5, sp = o.speed || 1.4, who = o.child ? 'child' : 'pedestrian';
     const tHit = Math.abs(a0 - 1.6) / sp;   // seconds until the pedestrian is in the middle of the learner's lane
-    let w = null, walking = false, crossed = false, stoppedFor = false;
+    let w = null, walking = false, crossed = false, stoppedFor = false, made = false, minV = 99;
+    const variant = pick(o.child ? [['cross', 0.6], ['stand', 0.25], ['none', 0.15]] : [['cross', 0.55], ['stand', 0.25], ['none', 0.2]]);   // crosses / stands nearby and does NOT cross / nobody
+    ctx.variant = variant;
     const lat = () => a0 + (a1 - a0) * Math.min(1, w.s / w.len);
-    const cleared = () => !w || w.dead || (o.from === 'left' ? lat() > lane(o.zd) + 2.2 : lat() < -0.6);
+    const cleared = () => !w || w.dead || variant !== 'cross' || (o.from === 'left' ? lat() > lane(o.zd) + 2.2 : lat() < -0.6);
     return { tick() {
       const d = SIM.d, v = SIM.v, left = o.zd - d;
-      if (!w) { const p = SIM.pointAt(o.zd), h = SIM.headingAt(o.zd) + 90; w = ctx.spawn({ kind: 'ped', pts: [shift(p, h, a0), shift(p, h, a1)], speed: 0, keep: true }); w.name = who; w.v = 0; try { w.a.setSpeed && w.a.setSpeed(0); } catch (e) {} }
-      if (!walking && left < 70 && (left / Math.max(v, 0.1) <= tHit + (o.child ? 0.5 : 0.8) || (left < 14 && v < 2.5))) { walking = true; w.setSpeed(sp); }
+      if (!made) { made = true; if (variant === 'none') return false; const p = SIM.pointAt(o.zd), h = SIM.headingAt(o.zd) + 90, q = shift(shift(p, h, a0 + sgn * 1.3), h - 90, -2.5);
+        w = ctx.spawn({ kind: 'ped', pts: variant === 'stand' ? [q, shift(q, h - 90, 0.4)] : [shift(p, h, a0), shift(p, h, a1)], speed: 0, keep: true }); w.name = who; w.v = 0; try { w.a.setSpeed && w.a.setSpeed(0); } catch (e) {} }
+      if (left > 0 && left < 30) minV = Math.min(minV, v);
+      if (variant === 'stand' && S.auto && left > 0 && left < 35) { ctx.auto = true; capV(Math.max(7, brakeCap(left - 12, 2) + 7)); }
+      if (variant === 'cross' && !walking && left < 70 && (left / Math.max(v, 0.1) <= tHit + (o.child ? 0.5 : 0.8) || (left < 14 && v < 2.5))) { walking = true; w.setSpeed(sp); }
       if (walking && !cleared() && v < 0.4 && left > 0.5 && left < 25) stoppedFor = true;
       if (S.auto && !cleared() && !crossed) { ctx.auto = true; capV(left < 3.2 ? 0 : brakeCap(left - 3, 3)); }
       if (!crossed && left < 1.5) { crossed = true;
         if (!cleared()) ctx.fault(walking ? `Drove over the zebra while the ${who} was crossing` : `Drove past a ${who} waiting at the zebra`);
+        else if (variant === 'none') ctx.good('nobody at the zebra this time');
+        else if (variant === 'stand') { if (minV * 3.6 <= 36) ctx.good(`the ${who} near the zebra did not cross: you had slowed to ${kmh(minV)} km/h, ready to stop`); else { ctx.good(`the ${who} near the zebra did not cross`); ctx.note(`A ${who} stood near the zebra and you passed at ${kmh(minV)} km/h: you cannot know whether they will cross. Lift off and cover the brake.`); } }
         else ctx.good(stoppedFor ? `stopped and let the ${who} cross` : `the ${who} had crossed before you arrived`); }
       return d > o.zd + 15;
     }, rule: 'Zebra (Swiss rule): pedestrians on the crossing or visibly about to step onto it have priority. Slow early, stop before the yellow stripes, wait until your half of the road is clear.' };
@@ -182,12 +203,13 @@
 
   // PostBus pulling out of a stop in town. o: stopD (bus stop position on the route)
   function BusScenario(o) { return ctx => {
-    let w = null, out = false, judged = false, tOut = 0; const vb = 30 * KMH;
+    let w = null, out = false, judged = false, tOut = 0; const vb = 30 * KMH, variant = pick([['pulls out', 0.65], ['stays', 0.35]]); ctx.variant = variant;
     const busD = () => o.stopD + (w ? w.s : 0);
     return { tick(dt) {
       const d = SIM.d, v = SIM.v;
       if (!w) { const pts = [...routePath(o.stopD, o.stopD + 14, 4.2), ...routePath(o.stopD + 22, Math.min(SIM.route._len, o.stopD + 700), 1.6, 6)]; w = ctx.spawn({ kind: 'bus', pts, speed: 0 }); w.v = 0; try { w.a.setSpeed && w.a.setSpeed(0); } catch (e) {} }
       const gapB = busD() - d;
+      if (variant === 'stays') { if (!judged && gapB < -12) { judged = true; ctx.good('the bus stayed at the stop this time'); } return judged; }
       if (!out && gapB < Math.max(42, v * 3.5)) { out = true; w.setSpeed(2); SIM.toast('🚌 The bus at the stop indicates left…', '', 2500); }
       if (out) { tOut += dt; if (tOut > 1.5 && w.v < vb && !judged) w.setSpeed(vb); }
       if (S.auto && out && gapB < 40 && gapB > -5) { ctx.auto = true; capV(Math.max(0, (w.a.v ?? w.v) + (gapB - 17) * 0.5)); }
@@ -200,18 +222,18 @@
 
   // Cyclist riding on the right just before the learner turns right. o: turnD
   function CyclistScenario(o) { return ctx => {
-    let w = null, judged = false, looked = false, passed = false, autoT = 0; const vb = 5, s0 = o.turnD - 78;
+    let w = null, judged = false, looked = false, passed = false, autoT = 0, made = false; const vb = 5, s0 = o.turnD - 78, variant = pick([['cyclist', 0.7], ['none', 0.3]]); ctx.variant = variant;
     const bikeD = () => s0 + (w ? w.s : 0);
     return { tick(dt) {
       const d = SIM.d, left = o.turnD - d;
-      if (!w) { w = ctx.spawn({ kind: 'bike', pts: routePath(s0, o.turnD + 45, 3.1, 3), speed: vb }); w.name = 'cyclist'; }
-      const gapB = bikeD() - d;
+      if (!made) { made = true; if (variant === 'cyclist') { w = ctx.spawn({ kind: 'bike', pts: routePath(s0, o.turnD + 45, 3.1, 3), speed: vb }); w.name = 'cyclist'; } }
+      const gapB = w ? bikeD() - d : 99;
       if (left < 32 && left > -2 && SIM.look >= 60) looked = true;
-      if (!passed && left < 45 && left > -4 && gapB < -1 && !w.dead) passed = true;
-      if (S.auto && !judged && !w.dead) { ctx.auto = true; if (gapB < 16 && gapB > -3) capV(Math.max(2.5, vb - 0.5 + (gapB - 9) * 0.4)); if (left < 22 && left > 6) { autoT += dt; S.look = autoT < 1.3 ? 90 : 0; } }
+      if (w && !passed && left < 45 && left > -4 && gapB < -1 && !w.dead) passed = true;
+      if (S.auto && !judged && (!w || !w.dead)) { ctx.auto = true; if (gapB < 16 && gapB > -3) capV(Math.max(2.5, vb - 0.5 + (gapB - 9) * 0.4)); if (left < 22 && left > 6) { autoT += dt; S.look = autoT < 1.3 ? 90 : 0; } }
       if (!judged && left < -3) { judged = true; if (S.auto) S.look = 0;
-        if (passed) ctx.fault('Overtook the cyclist just before turning right and cut across their path: stay behind and turn after them'); else ctx.good('stayed behind the cyclist');
-        if (!looked) ctx.fault('No shoulder check to the right (E) before turning right: a cyclist was beside you'); else ctx.good('right shoulder check done'); }
+        if (!w) ctx.good('no cyclist this time'); else if (passed) ctx.fault('Overtook the cyclist just before turning right and cut across their path: stay behind and turn after them'); else ctx.good('stayed behind the cyclist');
+        if (!looked) ctx.fault('No shoulder check to the right (E) before turning right' + (w ? ': a cyclist was beside you' : ' (there was no cyclist this time, but you must always check)')); else ctx.good('right shoulder check done'); }
       return d > o.turnD + 20;
     }, rule: 'Turning right: mirror, indicator, then a shoulder check to the right. Cyclists and mopeds on your right going straight on have priority; never overtake a cyclist shortly before you turn right.' };
   }; }
@@ -303,7 +325,7 @@
   function start(sc) { sc.st = 'active'; sc.ctx = mkCtx(sc); sc.run = sc.make(sc.ctx); SIM.toast('⚠ ' + sc.brief, '', 3200); render(); }
   function finish(sc, aborted) {
     const c = sc.ctx; sc.st = aborted ? 'idle' : 'done'; c.cleanup(aborted);
-    if (!aborted) { const ok = !c.faults.length; sc.res = { ok, faults: c.faults, goods: c.goods, auto: c.auto };
+    if (!aborted) { const ok = !c.faults.length; sc.res = { ok, faults: c.faults, goods: c.goods, auto: c.auto, variant: c.variant || '' };
       const head = c.auto ? (ok ? 'Autopilot shows the correct way: ' + (c.goods.join(', ') || 'done') : 'Autopilot: ' + c.faults.join('; ')) : ok ? 'Well done: ' + (c.goods.join(', ') || 'clean') + '.' : c.faults.join('. ') + '.';
       lastDebrief = { title: sc.title, ok, text: head, rule: sc.run.rule, notes: c.notes };
       SIM.toast((ok ? '✓ ' : '✗ ') + sc.title + ' — ' + head, ok ? 'ok' : 's3', ok ? 4500 : 7000); }
@@ -341,7 +363,7 @@
       return `<div class="scRow" data-i="${i}" title="Click to jump there"><b style="color:${col}">${ic}</b> ${esc(s.title)}${r && r.auto ? ' <i>(autopilot)</i>' : ''}${r && !r.ok ? `<div class="scWhy">${esc(r.faults[0])}</div>` : ''}</div>`; }).join('');
     const db = lastDebrief ? `<div class="scDb" style="border-left-color:${lastDebrief.ok ? '#2ecc71' : '#ff4d4f'}"><b>${esc(lastDebrief.title)}</b><br>${esc(lastDebrief.text)}<br><span>${esc(lastDebrief.rule)}</span>${lastDebrief.notes.map(n => '<br><em>' + esc(n) + '</em>').join('')}</div>` : '';
     el.innerHTML = `<div class="scHead"><b>Exam scenarios</b> <span>${enabled ? `${ok}/${done.length} passed${score.speeding ? ` · speeding ×${score.speeding}` : ''}` : 'OFF'}</span></div>` +
-      (enabled ? rows + db : '') + `<div class="scKeys"><kbd>P</kbd> ${enabled ? 'off' : 'on'} · <kbd>J</kbd> jump to next · look <kbd>Q</kbd>/<kbd>E</kbd></div>`;
+      (enabled ? rows + db : '') + (window.SCENARIOS && typeof SCENARIOS.extra === 'function' ? SCENARIOS.extra() : '') + `<div class="scKeys"><kbd>P</kbd> ${enabled ? 'off' : 'on'} · <kbd>J</kbd> jump to next · look <kbd>Q</kbd>/<kbd>E</kbd></div>`;
   }
   const jumpD = sc => Math.max(0, Math.min(sc.trig - 15, sc.at - 200));
   function jumpTo(sc) { if (S.paused) return; for (const s of list) if (s.st === 'active') finish(s, true); for (const w of [...actors]) w.remove();
@@ -373,5 +395,7 @@ body.fly #scen{display:none}`;
       makePanel(); SIM.onRoute(buildList); SIM.onTick(tick); addEventListener('keydown', onKey);
     },
     get list() { return list; }, get actors() { return [...actors]; }, get enabled() { return enabled; }, score, jumpTo: i => jumpTo(list[i]),
+    // hooks for life.js: hold() = "something is deliberately holding the autopilot" (suppresses the un-stick helper); extra = fn() -> html appended to the panel; force = variant name for tests
+    hold() { holding = tNow; }, render: () => render(), extra: null, force: null,
   };
 })();

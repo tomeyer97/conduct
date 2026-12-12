@@ -1,4 +1,4 @@
 # Cossonay route trainer (Street View) + 3D drive, as a static site (for Gauntlet UX teardowns)
 FROM nginxinc/nginx-unprivileged:1.27-alpine
-COPY index.html map.html routes.js advice.js /usr/share/nginx/html/
+COPY index.html map.html routes.js advice.js voice-fr.js /usr/share/nginx/html/
 COPY 3d/ /usr/share/nginx/html/3d/

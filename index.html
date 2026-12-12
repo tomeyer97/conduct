@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="routes.js"></script>
 <script src="advice.js"></script>
+<script src="voice-fr.js"></script>
 <style>
   :root {
     --bg: #0f1115; --panel: #161920; --panel2: #1f232c; --line: #2a2f3a;
@@ -69,7 +70,8 @@
   #mDist { font-size: 22px; font-weight: 800; white-space: nowrap; }
   #mTxt { font-size: 16px; font-weight: 600; flex: 1; min-width: 0; }
   #mSub { margin: 2px 0 0 48px; font-size: 13px; color: #c9d1dc; }
-  #mSub:empty { display: none; }
+  #mSub:empty, #frLine:empty { display: none; }
+  #frLine { margin: 3px 0 0 48px; font-size: 14px; font-style: italic; color: #9fd0ff; }
   #mSub.s3 { color: #ff8a8c; font-weight: 600; } #mSub.s2 { color: #ffc861; }
   #chips { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
   #chips:empty { display: none; }
@@ -182,7 +184,7 @@
     <div id="shield" title="Click to drive forward"></div>
     <div id="speed" title="Speed limit">–</div>
     <div id="speedNext"></div>
-    <div id="banner"><div id="mrow"><div id="mIc"></div><div id="mDist"></div><div id="mTxt"></div></div><div id="mSub"></div><div id="chips"></div></div>
+    <div id="banner"><div id="mrow"><div id="mIc"></div><div id="mDist"></div><div id="mTxt"></div></div><div id="mSub"></div><div id="frLine"></div><div id="chips"></div></div>
     <div id="coach" style="display:none"><div class="ck"><small>aim</small><b id="cKeep"></b><small>km/h</small></div>
       <div class="ct"><div id="cDo"></div><div id="cLook"></div><div id="cAoi"></div></div></div>
     <div id="look"></div>
@@ -207,7 +209,7 @@
     <tr><td><kbd>W</kbd> / click</td><td>Drive forward (hold <kbd>W</kbd> to keep going)</td></tr>
     <tr><td><kbd>S</kbd></td><td>Back</td></tr>
     <tr><td><kbd>A</kbd> <kbd>D</kbd> / drag</td><td>Look left / right (<kbd>Q</kbd> <kbd>E</kbd> = fully, for checks at stops) · <kbd>R</kbd> look ahead / reload a black view</td></tr>
-    <tr><td><kbd>N</kbd> <kbd>B</kbd></td><td>Next / previous turn · <kbd>Space</kbd> autoplay (<kbd>+</kbd> <kbd>−</kbd> speed) · <kbd>M</kbd> map · <kbd>C</kbd> coach on/off · <kbd>1</kbd>–<kbd id="hN">7</kbd> route</td></tr>
+    <tr><td><kbd>N</kbd> <kbd>B</kbd></td><td>Next / previous turn · <kbd>Space</kbd> autoplay (<kbd>+</kbd> <kbd>−</kbd> speed) · <kbd>M</kbd> map · <kbd>C</kbd> coach on/off · <kbd>K</kbd> French voice · <kbd>1</kbd>–<kbd id="hN">7</kbd> route</td></tr>
   </table>
   <div class="small">Red ring = speed limit. Red/amber notes under the instruction = stops, priority to the right, crossings, schools… coming up.
     Likely routes, not official ones; Street View can be a few years old, so trust the real signs.</div>
@@ -425,7 +427,7 @@
     return Math.max(0, s.d - approachOf(s), prev ? Math.min(prev.d + 8, s.d - 6) : 0); };
   function approachIdx(n) { const d = approachPoint(n); let j = nearestIdx(d); if (S[j].d < d - 1 && j < S.length - 1) j++; return j; }
   function jumpToTurn(n) { if (!r.turns[n]) return; moveTo(approachIdx(n)); }
-  function moveTo(j) { i = Math.max(0, Math.min(S.length - 1, j)); look = 0; follow = true; update(); }
+  function moveTo(j) { const nj = Math.max(0, Math.min(S.length - 1, j)); if (window.VOICE_FR && S[i] && Math.abs(S[nj].d - S[i].d) > 150) VOICE_FR.reset(S[nj].d, r.turns); i = nj; look = 0; follow = true; update(); }
 
   // ---------- per-frame coaching (advice.js, keyed by position + heading) ----------
   const ADV = window.ADVICE && window.ADVICE.pts && window.ADVICE.pts.length ? window.ADVICE : null, advGrid = new Map();
@@ -498,6 +500,7 @@
       const tip = tipFor(st);
       if (!chips.length && !cands.length && tip && m < (approachOf(st) + 60)) chips.push({ ic: '💡', t: tip, d: null, sev: 1 });
     }
+    if (window.VOICE_FR) { const fr = VOICE_FR.tick(r.id, r.turns, s.d, playing ? 45 : 35); $('#frLine').textContent = fr ? '🗣 « ' + fr + ' »' : ''; }
     $('#chips').innerHTML = chips.map(c => `<div class="chip s${c.sev}">${c.d != null ? `<span class="cd">${c.d < 5 ? 'now' : fmtD(c.d)}</span>` : ''}<span>${c.ic}</span><span>${esc(c.t)}</span></div>`).join('');
     // list
     $('#turns').querySelectorAll('.turn').forEach((el, k) => { el.classList.toggle('past', r.turns[k].d <= s.d + 2); el.classList.toggle('next', k === n); });
@@ -572,6 +575,7 @@
       case 'q': case 'Q': lookBy(-90); break;
       case 'e': case 'E': lookBy(90); break;
       case 'r': case 'R': if (look) lookBy(0); else reloadView(); break;
+      case 'k': case 'K': if (window.VOICE_FR) toast(VOICE_FR.toggle() ? 'Voix française: activée (K)' : 'Voix française: coupée (K)'); break;
       case 'c': case 'C': coachOn = !coachOn; store.set('coach', coachOn); update(); break;
       case 'n': case 'N': { let n = r.turns.findIndex((t, k2) => approachIdx(k2) > i);
         if (n >= 0 && n < r.turns.length) jumpToTurn(n); break; }

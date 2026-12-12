@@ -41,8 +41,12 @@
   /* ---------- main ---------- */
   #main { position: relative; min-width: 0; overflow: hidden; }
   #sv { position: absolute; inset: 0; background: #000; }
-  #sv iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; }
+  #sv iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; transition: opacity .22s ease; }
   #sv iframe.show { opacity: 1; }
+  #spin { position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; z-index: 2;
+    border: 3px solid rgba(255,255,255,.25); border-top-color: #fff; animation: spin .8s linear infinite; display: none; pointer-events: none; }
+  #spin.on { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   #shield { position: absolute; inset: 0 0 52px 0; cursor: pointer; }
 
   #speed { position: absolute; bottom: 70px; left: 14px; width: 64px; height: 64px; border-radius: 50%; background: #fff; border: 7px solid #e3141b;
@@ -83,6 +87,11 @@
     border-bottom: 22px solid #ff3b30; margin: 2px auto 0; filter: drop-shadow(0 0 2px #fff); transform-origin: 50% 60%; }
   .mk { background: #2f6be0; color: #fff; border-radius: 50%; font: 700 10px/18px system-ui; text-align: center; border: 1px solid #fff; }
   .leaflet-control-attribution { font-size: 9px !important; line-height: 1.2; }
+  #mapBar { position: absolute; top: 6px; left: 6px; z-index: 1000; display: flex; gap: 4px; }
+  #mapGrip { background: rgba(15,17,21,.85); color: #e8eaed; font: 600 11px/24px system-ui; padding: 0 8px; border-radius: 6px; cursor: grab; user-select: none; }
+  #mapPop { height: 24px; padding: 0 7px; font-size: 13px; background: rgba(15,17,21,.85); }
+  #map.big #mapBar { top: 10px; left: 10px; }
+  #map.dragging { outline: 2px dashed #4f8cff; opacity: .7; }
   .hzm { font-size: 13px; line-height: 16px; text-align: center; filter: drop-shadow(0 0 1px #000); }
 
   #bar { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; background: rgba(15,17,21,.96); border-top: 1px solid var(--line);
@@ -149,13 +158,14 @@
   </aside>
   <main id="main">
     <div id="sv"></div>
+    <div id="spin"></div>
     <div id="shield" title="Click to drive forward"></div>
     <div id="speed" title="Speed limit">–</div>
     <div id="speedNext"></div>
     <div id="banner"><div id="mrow"><div id="mIc"></div><div id="mDist"></div><div id="mTxt"></div></div><div id="chips"></div></div>
     <div id="look"></div>
     <div id="hint" style="display:none">Click or press <b>W</b> to drive · drag or <b>A</b>/<b>D</b> to look around</div>
-    <div id="map"><button id="mapClose">✕ Close map</button></div>
+    <div id="map"><button id="mapClose">✕ Close map</button><div id="mapBar"><span id="mapGrip" draggable="true" title="Drag me off this window to open the map in its own window (e.g. on a second screen)">⠿ drag out</span><button id="mapPop" title="Open the map in its own window">⧉</button></div></div>
     <div id="bar">
       <button id="bBack" title="Back (S)">◀</button>
       <button id="bFwd" title="Forward (W)">▶</button>
@@ -300,14 +310,27 @@
   const svUrl = (p, h) => `https://www.google.com/maps/embed?origin=mfe&pb=!6m7!1m6!2m2!1d${p[1].toFixed(6)}!2d${p[0].toFixed(6)}!3f${h.toFixed(1)}!4f-3!5f0.78`;
   function frameFor(key, url) {
     let f = pool.get(key);
-    if (!f) { if (++made > 220) { store.set('pos:' + r.id, S[i].d); store.set('resume', { look, playing }); location.reload(); } f = document.createElement('iframe'); f.onload = () => { f.dataset.ok = 1; }; f.src = url; f.tabIndex = -1; f.title = 'Street View'; sv.appendChild(f); pool.set(key, f); }
+    if (!f) { if (++made > 220) { store.set('pos:' + r.id, S[i].d); store.set('resume', { look, playing }); location.reload(); } f = document.createElement('iframe'); f.onload = () => setTimeout(() => { f.dataset.ok = 1; if (f === want) swapTo(f); }, 450); f.src = url; f.tabIndex = -1; f.title = 'Street View'; sv.appendChild(f); pool.set(key, f); }
     return f;
   }
+  // Double-buffered: the picture on screen stays until the next one has loaded and painted, then crossfades (no black flash).
+  let shown = null, want = null, z = 1, giveUp = null;
+  function swapTo(f) {
+    if (f === shown) return;
+    clearTimeout(giveUp); $('#spin').classList.remove('on');
+    f.style.zIndex = ++z; f.classList.add('show');
+    const old = shown; shown = f;
+    if (old) setTimeout(() => { if (old !== shown) old.classList.remove('show'); prune(); }, 260); else prune();
+  }
+  function prune() { for (const [k, f] of pool) if (!keepKeys.has(k) && f !== shown && f !== want) { f.remove(); pool.delete(k); } }
+  let keepKeys = new Set();
   function showView() {
     const s = S[i], h = (s.h + look + 360) % 360, key = `${ri}:${i}:${Math.round(h)}`;
-    const cur = frameFor(key, svUrl(s.p, h)); const keep = new Set([key]);
-    for (const j of [i + 1, i + 2]) { if (j >= S.length) continue; const k = `${ri}:${j}:${Math.round(S[j].h)}`; keep.add(k); frameFor(k, svUrl(S[j].p, S[j].h)); }
-    for (const [k, f] of pool) { if (!keep.has(k)) { f.remove(); pool.delete(k); } else f.classList.toggle('show', f === cur); }
+    const cur = frameFor(key, svUrl(s.p, h)); keepKeys = new Set([key]); want = cur;
+    for (const j of [i + 1, i + 2]) { if (j >= S.length) continue; const k = `${ri}:${j}:${Math.round(S[j].h)}`; keepKeys.add(k); frameFor(k, svUrl(S[j].p, S[j].h)); }
+    if (cur.dataset.ok || !shown) { swapTo(cur); return; }
+    $('#spin').classList.add('on'); prune();
+    clearTimeout(giveUp); giveUp = setTimeout(() => { if (want === cur) swapTo(cur); }, 4000);   // never wait forever
   }
 
   // ---------- map ----------
@@ -345,7 +368,7 @@
   function selectRoute(k, keepD) {
     if (!R[k]) return;
     ri = k; r = R[k]; prep(r); store.set('ri', ri);
-    for (const f of pool.values()) f.remove(); pool.clear();
+    for (const f of pool.values()) f.remove(); pool.clear(); shown = null; want = null;
     S = samples(r); i = nearestIdx(keepD ?? store.get('pos:' + r.id, 0)); look = 0;
     $('#pills').querySelectorAll('button').forEach((b, j) => { b.classList.toggle('on', j === k); b.setAttribute('aria-selected', j === k); });
     $('#rname').innerHTML = `<b>${esc(r.name)}</b><span>${(r._len / 1000).toFixed(1)} km · ~${r.min} min · ${r.turns.length} turns</span>`;
@@ -360,7 +383,7 @@
     r.turns.forEach((s, n) => L.marker([s.loc[1], s.loc[0]], { icon: L.divIcon({ className: 'mk', html: n + 1, iconSize: [18, 18] }), zIndexOffset: 500 })
       .on('click', () => { jumpToTurn(n); setBig(false); }).addTo(marks));
     if (bigMap) map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
-    follow = true; lastSpeed = null; update();
+    follow = true; lastSpeed = null; update(); sendRoute(); sendPos();
   }
   const nearestIdx = d => { let b = 0; for (let j = 0; j < S.length; j++) if (Math.abs(S[j].d - d) < Math.abs(S[b].d - d)) b = j; return b; };
   const approachPoint = n => { const s = r.turns[n], prev = r.turns[n - 1];   // never before the previous turn
@@ -423,6 +446,7 @@
     $('#prog .fill').style.width = (100 * s.d / r._len) + '%';
     $('#pos').textContent = innerWidth < 500 ? `${(s.d / 1000).toFixed(1)}/${(r._len / 1000).toFixed(0)} km` : `${(s.d / 1000).toFixed(1)} / ${(r._len / 1000).toFixed(1)} km`;
     $('#bPlay').textContent = playing ? '⏸' : '⏵'; $('#bPlay').classList.toggle('on', playing);
+    sendPos();
     const lk = $('#look'); lk.style.display = look ? 'flex' : 'none'; lk.className = look < 0 ? 'l' : 'r';
     lk.textContent = look ? (look < 0 ? '◀ left' : 'right ▶') : '';
   }
@@ -432,7 +456,7 @@
   function setPlay(on) { playing = on; clearTimeout(playT); if (on) tick(); update(); }
   function tick() {   // autoplay: one step per playMs, but stop 2.5 s at the line before every turn and at STOPs
     if (!playing) return; if (i >= S.length - 1) return setPlay(false);
-    const cur = sv.querySelector('iframe.show');   // never outrun Street View: wait (max 4 s) until the current view has loaded
+    const cur = want;   // never outrun Street View: wait (max 4 s) until the current view has loaded
     if (cur && !cur.dataset.ok && (tick.waited = (tick.waited || 0) + 1) < 20) { playT = setTimeout(tick, 200); return; }
     tick.waited = 0; go(1); const d = S[i].d, nt = nextTurn(r, d - 0.5);
     const atLine = (nt && nt.d - d <= 6) || r.labels.some(l => l.sev >= 3 && l.d - d >= 0 && l.d - d < 8);
@@ -463,7 +487,7 @@
     if (Math.abs(dx) > 40) { e.preventDefault(); lookBy(look + (dx < 0 ? 60 : -60)); } }, { passive: false });
 
   let lastMove = 0;
-  window.addEventListener('keydown', e => {
+  function onKey(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (help.classList.contains('show')) { if (e.key === 'Tab') return; closeHelp(); if (!/^[wWsSadADqQeEnNbB ]$|^Arrow/.test(e.key)) { e.preventDefault(); return; } }
     const k = e.key, now = performance.now();
@@ -491,9 +515,47 @@
       case '?': case 'h': case 'H': help.classList.add('show'); break;
       default: if (/^[1-9]$/.test(k) && +k <= R.length) { setPlay(false); selectRoute(+k - 1); }
     }
-  });
-  // keep keyboard focus on the page (Google's iframe must never swallow keys)
-  window.addEventListener('blur', () => setTimeout(() => window.focus(), 0));
+  }
+  window.addEventListener('keydown', onKey);
+  // keep keyboard focus on the page (Google's iframe must never swallow keys) — but never steal it from the map window
+  window.addEventListener('blur', () => setTimeout(() => { if (document.activeElement?.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } }, 0));
+
+  // ---------- detachable map: drag the grip off the page (or ⧉) → own window, e.g. on a second screen ----------
+  const ch = 'BroadcastChannel' in window ? new BroadcastChannel('cossonay-trainer') : null;
+  let detached = false;
+  function setDetached(on) { detached = on; $('#map').style.display = on ? 'none' : ''; $('#bMap').style.display = on ? 'none' : '';
+    if (on) { setBig(false); sendRoute(); sendPos(); } else setTimeout(() => { map.invalidateSize(); follow = true; update(); }, 50); }
+  function popOut(x, y) {
+    const w = Math.min(1100, screen.availWidth), h = Math.min(800, screen.availHeight);
+    const pos = x != null ? `,left=${Math.max(0, x - 120)},top=${Math.max(0, y - 30)}` : '';
+    const win = window.open('map.html', 'cossonay-map', `popup,width=${w},height=${h}${pos}`);
+    if (!win) { alert('The browser blocked the map window: allow pop-ups for this page.'); return; }
+    setDetached(true);
+  }
+  function sendRoute() { if (!ch || !detached) return;
+    ch.postMessage({ type: 'route', id: r.id, name: r.name, line: r.line.map(c => [c[1], c[0]]),
+      turns: r.turns.map((t, k) => ({ n: k + 1, lat: t.loc[1], lng: t.loc[0], text: describe(t, r).txt })),
+      hazards: r.labels.filter(l => l.sev >= 3).map(l => { const p = pointAt(r, l.d); return { lat: p[1], lng: p[0], ic: ICON[l.kind] || '⚠️', text: l.text }; }) }); }
+  function sendPos() { if (!ch || !detached) return;
+    const s = S[i]; let doneIdx = 0; while (doneIdx < r.line.length - 1 && r._cum[doneIdx + 1] <= s.d) doneIdx++;
+    ch.postMessage({ type: 'pos', route: r.id, lat: s.p[1], lng: s.p[0], h: (s.h + look) % 360, doneIdx,
+      next: r.turns.findIndex(x => x.d > s.d + 2), ic: $('#mIc').textContent, dist: $('#mDist').textContent, txt: $('#mTxt').textContent, speed: $('#speed').textContent }); }
+  if (ch) ch.onmessage = ({ data: m }) => {
+    if (m.type === 'hello') { if (!detached) setDetached(true); else { sendRoute(); sendPos(); } }
+    else if (m.type === 'dock') setDetached(false);
+    else if (m.type === 'jumpTurn') jumpToTurn(m.n);
+    else if (m.type === 'jumpTo') { let b = 0, bd = Infinity; S.forEach((s, j) => { const dd = dist(s.p, [m.lng, m.lat]); if (dd < bd) { bd = dd; b = j; } }); moveTo(b); }
+    else if (m.type === 'key') onKey({ key: m.key, repeat: false, preventDefault() {} });
+  };
+  L.DomEvent.disableClickPropagation($('#mapBar')); L.DomEvent.disableScrollPropagation($('#mapBar'));
+  ['mousedown', 'touchstart', 'pointerdown'].forEach(ev => $('#mapBar').addEventListener(ev, e => e.stopPropagation()));
+  const grip = $('#mapGrip');
+  grip.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', 'map'); e.dataTransfer.effectAllowed = 'move'; $('#map').classList.add('dragging'); });
+  grip.addEventListener('dragend', e => { $('#map').classList.remove('dragging');
+    const out = e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth || e.clientY >= innerHeight;
+    if (out) popOut(e.screenX, e.screenY); });
+  $('#mapPop').onclick = e => { e.stopPropagation(); popOut(); };
+  ch && ch.postMessage({ type: 'main-hello' });   // after a reload, a map window that is still open re-attaches
 
   selectRoute(ri);
   { const rs = store.get('resume', null); if (rs) { store.set('resume', null); hintGone = true; $('#hint').style.display = 'none'; if (rs.look) lookBy(rs.look); if (rs.playing) setPlay(true); } }

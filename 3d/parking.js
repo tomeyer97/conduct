@@ -105,7 +105,7 @@
   // ---------------- start / stop ----------------
   const carOf = () => F._car;
   function place(sp, x, y, th = 0) { const car = carOf(), [lon, lat] = toLonLat(sp, x, y); car.lon = lon; car.lat = lat; car.h = ((sp.hdg + th) % 360 + 360) % 360; car.v = 0; car.steer = 0; car.gear = 'D'; S.v = 0; F._sync(); }
-  function startPose(e) { const sp = e.sp; if (sp.type === 'bay') place(sp, sp.x0 - 16, -2.6, 0); else { S.d = Math.max(0, sp.d0 - 38); S.v = 0; } }   // créneau: S.d jump = freedrive snaps into the lane there
+  function startPose(e) { const sp = e.sp; if (sp.type === 'bay') place(sp, sp.x0 - 16, -2.6, 0); else { S.d = Math.max(0, sp.d0 - 38); S.v = 0; F._snap(S.d); } }   // créneau: S.d jump = freedrive snaps into the lane there
   function fresh(e) { Object.assign(e, { phase: 'approach', t0: now, corr: 0, dir: 0, reversed: false, faults: [], warns: [], blind: 0, blindFault: false, sigRight: false, stillT: 0, safe: null,
       hitT: {}, ap: null, res: null, lockSaid: false, nagT: -1e9, passT: 0, passers: [], judged: false, turnChecked: false, okT: 0 }); for (const k in look) look[k] = -1e9; return e; }
   function start(type, opt = {}) {
@@ -114,7 +114,7 @@
     if (!sp) { SIM.toast(type === 'bay' ? '🅿 The parking bays are not ready yet' : '🅿 No straight village street for a créneau on this route: try another route', '', 3000); return false; }
     const wasFree = F.active, wasAuto = !!S.auto || now - lastAutoT < 2.5, dPrev = S.d; spawnCars(sp); reground(sp);
     S.auto = false; if (opt.jump && type !== 'bay') { S.d = Math.max(0, sp.d0 - 45); S.v = 0; }
-    if (!F.active) F.toggle(true); if (!F.active) return false;
+    if (!F.active) F.toggle(true); else if (opt.jump && type !== 'bay') F._snap(S.d); if (!F.active) return false;
     ex = fresh({ sp, type, wasFree, wasAuto, dPrev: type === 'bay' ? dPrev : null, auto: false, demand: !!opt.jump });
     PK = F.parking = { precise: type === 'bay', vCmd: null, steerCmd: null, after }; S.lookMax = 175;
     if (type === 'bay') { startPose(ex); S.look = 0; }
@@ -127,7 +127,7 @@
     const row = { type: e.type, auto: e.autoUsed || false, ok: !!e.res && !e.faults.length, parked: !!e.res, label: label || '', corr: e.corr, kerb: r.kerb, ang: r.ang, margin: r.margin, time: Math.round((e.res ? e.res.t : now) - e.t0), faults: e.faults.slice(), warns: e.warns.slice() };
     P.results.push(row); if (P.results.length > 12) P.results.shift();
     if (e.auto || e.wasAuto) { S.look = 0; if (window.SIGNALS) SIGNALS.set(null); }
-    if (e.dPrev != null) { if (F.active && !e.wasFree) F.toggle(false); S.d = e.dPrev; S.v = 0; S.look = 0; }   // bay: back to where you were on the route
+    if (e.dPrev != null) { S.d = e.dPrev; S.v = 0; S.look = 0; if (F.active) { if (e.wasFree) F._snap(S.d); else F.toggle(false); } }   // bay: back to where you were on the route
     else if (F.active && !e.wasFree) F.toggle(false);
     if (e.wasAuto && e.dPrev == null) S.auto = true;
     renderHud(true); renderPanel(); return row; }
@@ -180,6 +180,7 @@
   const rearMirror = () => { const CK = window.COCKPIT, t = CK && CK.lastGlance && CK.lastGlance.rear; return !!t && performance.now() - t < 1500; };
 
   function tickEx(dt) { const e = ex, sp = e.sp, car = carOf(), L = poseOf(sp, car), v = car.v, sp0 = Math.abs(v); e.L = L;
+    if (Math.hypot(L.x, L.y) > 170) { abort(); return; }   // jumped away (N / B / J / map click)
     looks(); if (e.auto && (S.keys.w || S.keys.s)) setAuto(false);
     if (S.signal === 'right' && e.phase === 'approach') e.sigRight = true;
     const dir = v > 0.12 ? 1 : v < -0.12 ? -1 : 0, near = sp.type === 'parallel' ? L.x > -sp.g - 4 : L.x > sp.xb - 9;
@@ -249,7 +250,7 @@
     const set = (v, st) => { PK.vCmd = v; PK.steerCmd = st; };
     if (a.k === 99) { set(0, 0); if (a.t > 1.5) setAuto(false); return; }
     if (e.phase === 'exit' && (a.k < 6 || a.k === 50)) next(6);
-    if (sp.type === 'parallel') { const g = sp.g, yF = KERB - 0.2 - 0.9, xF = -g + 0.35 + CAR.hl - CAR.ax;   // rear axle after the two arcs: 20 cm from the kerb, 35 cm in front of the car behind
+    if (sp.type === 'parallel') { const g = sp.g, yF = KERB - 0.2 - 0.9, xF = -g + 0.42 + CAR.hl - CAR.ax;   // rear axle after the two arcs: 20 cm from the kerb, ~40 cm in front of the car behind
       switch (a.k) {
         case 0: { if (L.x > -30) sig('right'); const al = Math.acos(clamp(1 - (yF - ra[1]) / (2 * RMIN), -1, 1)), xs = xF + 2 * RMIN * Math.sin(al), dist = xs - ra[0];   // stop with the rear bumper level with the rear bumper of the car in front
           set(vTo(dist, dist > 12 ? 5 : 2.2), follow(L, 2.1)); if (dist < 0.04 && still) { a.al = al * deg; next(); } break; }
@@ -257,7 +258,7 @@
         case 2: S.look = 155; set(L.th < -a.al + 7 ? -0.28 : -0.8, 1); if (L.th <= -a.al + 0.15) next(); break;                          // reverse until ~45°…
         case 3: set(0, -1); S.look = a.t < 0.7 ? 25 : 155; if (still && car.steer < -0.985 && a.t > 0.9) next(); break;                    // …stop, full left lock (watch the front corner)
         case 4: S.look = 155; set(L.th > -7 ? -0.25 : -0.7, -1); if (L.th >= -0.25) next(); break;                                          // reverse until parallel
-        case 5: S.look = a.t < 0.6 ? 155 : 0; if (a.t < 1.4) set(0, 0); else set(vTo(-L.x, 0.6), clamp(-L.th / 6, -0.4, 0.4)); break;   // straighten the wheels, move up to the middle
+        case 5: S.look = a.t < 0.6 ? 155 : 0; if (a.t < 0.8) set(0, 0); else set(vTo(-L.x, 0.6), clamp(-L.th / 6, -0.4, 0.4)); break;   // straighten the wheels, move up to the middle
         case 6: sig('left'); S.look = 150; { const dist = L.x - (-g + 0.35 + CAR.hl); set(a.t < 1.5 ? 0 : -vTo(dist, 0.5), 0); if (a.t > 1.5 && dist < 0.04 && still) next(); } break;   // leave: back up first
         case 7: set(0, -1); S.look = a.t < 0.9 ? -50 : -115; if (a.t > 1.9 && car.steer < -0.985 && gapS(e, L) > 5.5) next(); break;       // signal left, mirror, shoulder, wait for a gap
         case 8: S.look = a.t < 0.5 ? -115 : a.t < 1.2 ? -45 : 0; if (L.th > -27 && !a.out) set(1.1, -1); else { a.out = true; const lane = SIM.laneAt(sp.d0, sp.r) + 0.3, des = -clamp((L.y - lane) * 22, -8, 30); set(2.2, clamp((des - L.th) / 10, -1, 1)); } break;
@@ -298,7 +299,7 @@
 #park b{color:#e8eaed}#park .pkBar{position:relative;width:150px;height:12px;border-radius:6px;background:#2b3038}#park .pkBar i{position:absolute;top:-3px;bottom:-3px;width:2px;left:50%;margin-left:-1px;background:#9aa3b2}
 #park .pkBar u{position:absolute;top:1px;bottom:1px;width:10px;margin-left:-5px;border-radius:4px;background:#ffb020}#park .pkBar.lock u{background:#ff4d4f}#park .pkBar.zero u{background:#2ecc71}
 #park .pkAng{min-width:150px;text-align:center;font-variant-numeric:tabular-nums}body.fly #park,body.fly #parkAid{display:none!important}
-#parkAid{position:absolute;right:12px;bottom:44px;z-index:10;display:none;background:rgba(15,17,21,.92);border:1px solid #2a2f3a;border-radius:12px;padding:6px;pointer-events:none;color:#9aa3b2;font:600 11px system-ui;text-align:center}
+#parkAid{position:absolute;right:12px;top:52px;z-index:10;display:none;background:rgba(15,17,21,.92);border:1px solid #2a2f3a;border-radius:12px;padding:6px;pointer-events:none;color:#9aa3b2;font:600 11px system-ui;text-align:center}
 #parkAid canvas{display:block;width:230px;height:230px}#setPanel .seg button[data-park]{flex:1 1 auto}`;
     document.head.appendChild(css);
     hudEl = document.createElement('div'); hudEl.id = 'park'; hudEl.innerHTML = '<div id="pkTxt"></div><div><div class="pkBar" id="pkBar"><i></i><u id="pkDot"></u></div><div class="pkAng" id="pkAng"></div></div><div id="pkR"></div>'; document.body.appendChild(hudEl);
@@ -358,7 +359,7 @@
     offLane: { get: () => { if (!ex || !F || !F.active) return false; if (ex.type === 'bay') return true; const L = poseOf(ex.sp, F._car); return Math.min(...corners(L).map(c => c[1])) > STRIP - 0.5; } },
   });
   P.start = (type, opt) => start(type, { jump: true, ...(opt || {}) }); P.abort = () => abort(); P.demo = () => setAuto(true);
-  P._tick = dt => tick(dt); P._state = () => ex ? { phase: ex.phase, type: ex.type, auto: ex.auto, ap: ex.ap && ex.ap.k, corr: ex.corr, faults: ex.faults.slice(), warns: ex.warns.slice(), L: poseOf(ex.sp, F._car), E: evaluate(ex.sp, poseOf(ex.sp, F._car)), steer: F._car.steer, gear: F._car.gear, gap: ex.sp.gap, xb: ex.sp.xb, now } : null;
+  P._tick = dt => tick(dt); P._state = () => ex ? { phase: ex.phase, type: ex.type, auto: ex.auto, ap: ex.ap && ex.ap.k, corr: ex.corr, faults: ex.faults.slice(), warns: ex.warns.slice(), L: poseOf(ex.sp, F._car), E: evaluate(ex.sp, poseOf(ex.sp, F._car)), steer: F._car.steer, gear: F._car.gear, gap: ex.sp.gap, xb: ex.sp.xb, now, gapS: gapS(ex, poseOf(ex.sp, F._car)) } : null;
   P._place = (x, y, th) => { if (ex) { place(ex.sp, x, y, th); ex.safe = null; } };
   P.init = async sim => { SIM = sim; S = SIM.state; C = SIM.Cesium; viewer = SIM.viewer; F = window.FREEDRIVE; T = window.TRAFFIC; if (!F || !F._car) { console.warn('parking: needs freedrive.js'); return; }
     makeHud(); hookPanel(); settingsRow();

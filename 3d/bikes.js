@@ -156,7 +156,7 @@
     if (E) { E.bikes = E.bikes.filter(a => !a.removed); if (!E.bikes.length || E.bikes[0].d - d > 110 || (!E.passed && d - E.bikes[E.bikes.length - 1].d > 30 && E.st === 'behind')) E = null; }
     if (!E) { E = findEncounter(d); if (!E) return; }
     const e = E; e.bikes.sort((a, b) => a.d - b.d);
-    const first = e.bikes[e.bikes.length - 1], last = e.bikes[0]; e.rearB = last.d - BHL; e.frontB = first.d + BHL; e.vb = first._v;
+    const first = e.bikes[e.bikes.length - 1], last = e.bikes[0]; e.rearB = last.d - BHL; e.frontB = first.d + BHL; e.vb = first._v; e.vRear = last._v;
     const front = d + CAR.front, rear = d - CAR.rear;
     // lateral air between the car and the nearest cyclist of the group (car on the left of them, as it should be)
     let clr = Infinity, bs = Infinity; for (const a of e.bikes) { const s = bikeSide(a); bs = Math.min(bs, s); clr = Math.min(clr, (s - BHW) - (side + CAR.hw)); }
@@ -259,7 +259,7 @@
     if (!S.auto || !e) { if (ap.phase !== 'none') { if (S.auto && ap.phase !== 'follow') sig(null); ap.phase = 'none'; ap.target = null; } return; }
     const SC = window.SCENARIOS; ap.t += dt;
     // close in on the cyclist gently (1.5 m/s²) and sit 3.5 m + 0.8 s behind it (about 8 m): the traffic guard (2.2 m + 0.7 s, hard braking, "too close") is never needed
-    if (e.st === 'behind' && !e.out) { const g = e.rearB - (d + CAR.front), want = 3.5 + 0.8 * e.vb, allow = g >= want ? e.vb + Math.sqrt(3 * (g - want)) : Math.max(0, e.vb - 0.6 * (want - g)) /* closer than that (the cyclist slowed on a climb): fall back a little */; if (SIM.v > allow) SIM.v = Math.max(allow, SIM.v - 3 * dt); }
+    if (e.st === 'behind' && !e.out) { const g = e.rearB - (d + CAR.front), vr = Math.min(e.vb, e.vRear ?? e.vb), want = 3.5 + 0.8 * vr, allow = g >= want ? vr + Math.sqrt(3 * (g - want)) : Math.max(0, vr - 0.6 * (want - g)) /* closer than that (the cyclist slowed on a climb): fall back a little */; if (SIM.v > allow) SIM.v = Math.max(allow, SIM.v - 8 * dt); }
     const go = p => { ap.phase = p; ap.t = 0; };
     switch (ap.phase) {
       case 'none': if (e.st === 'behind' && e.rearB - (d + CAR.front) < 30) go('follow'); break;

@@ -205,7 +205,7 @@
         const side = z.near ? 4.9 : 6.2, from = z.near ? z.a + 14 : z.a + 24, a = T.spawn({ kind: 'ped', human: { hivis: true }, path: { route: r, from, to: z.b - (z.near ? 17 : 8), side }, speed: 1.1, tag: 'works', solid: false, atEnd: 'stop' });
         z.workers.push({ a, mode: 'follow', d: from, side, judged: false }); z.actors.push(a); } catch (e) { console.warn('roadworks mobile', e); }
     }
-    if (z.type === 'flagman') for (const far of [false, true]) { try { const d = far ? z.far - 2 : z.line + 2, side = far ? -3.7 : 3.7, p = LL(d, side), q = LL(d + (far ? 1 : -1), side);
+    if (z.type === 'flagman') for (const far of [false, true]) { try { const d = far ? z.far - 5 : z.line + 5, side = far ? -3.7 : 3.7, p = LL(d, side), q = LL(d + (far ? 1 : -1), side);
       const a = T.spawn({ kind: 'ped', human: { hivis: true }, path: [p, q], speed: 0, tag: 'works', solid: false }); z.actors.push(a); z.workers.push({ a, mode: 'flag', d, side: far ? -3.7 : 3.7, far, judged: true }); } catch (e) { console.warn('roadworks flagman', e); } }
     void sg; void mid;
   }
@@ -230,8 +230,8 @@
       if (z.len > 70) add(z.a + z.len * 0.85, two ? -2.1 : 5.3, (mb, fr) => heap(mb, fr));
       void k0;
     }
-    if (z.type === 'lights') { add(z.line + 0.8, 3.9, (mb, fr) => { lightStand(mb, fr); z.headN = fr; }); add(z.far - 0.8, -3.9, (mb, fr) => { lightStand(mb, fr); z.headF = fr; }, 180); }
-    if (z.type === 'flagman') { add(z.line + 1.75, 3.42, (mb, fr) => { z.padN = c3(fr, 0, 0, 2.2); mb.beam(fr, [0, 0, 1.45], [0, 0, 2.0], 0.03, 'white'); }); add(z.far - 1.75, -3.42, (mb, fr) => { z.padF = c3(fr, 0, 0, 2.2); mb.beam(fr, [0, 0, 1.45], [0, 0, 2.0], 0.03, 'white'); }); }
+    if (z.type === 'lights') { add(z.line + 4, 3.9, (mb, fr) => { lightStand(mb, fr); z.headN = fr; }); add(z.far - 4, -3.9, (mb, fr) => { lightStand(mb, fr); z.headF = fr; }, 180); }
+    if (z.type === 'flagman') { add(z.line + 4.75, 3.42, (mb, fr) => { z.padN = c3(fr, 0, 0, 2.2); mb.beam(fr, [0, 0, 1.45], [0, 0, 2.0], 0.03, 'white'); }); add(z.far - 4.75, -3.42, (mb, fr) => { z.padF = c3(fr, 0, 0, 2.2); mb.beam(fr, [0, 0, 1.45], [0, 0, 2.0], 0.03, 'white'); }); }
     // exact terrain heights under every prop (the loaded tiles are still coarse when the zone is 600 m away)
     const cart = items.map(it => { it.ll = LL(it.d, it.side); return C.Cartographic.fromDegrees(it.ll[0], it.ll[1]); });
     try { await Promise.race([C.sampleTerrainMostDetailed(viewer.terrainProvider, cart), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 9000))]); } catch (e) { console.warn('roadworks: terrain sampling failed, using the road heights', e); }

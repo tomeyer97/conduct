@@ -249,7 +249,7 @@ body.fly #free{display:none}`;
   F.toggle = on => { if (on == null) on = !active; if (on) enter(); else leave(); return active; };
   F.reset = reset;
   // parking: hooks for parking.js — the live car object (lon, lat, h, v, steer, gear), "I moved the car / S.d on purpose" and (tests) one physics step without rendering
-  F._car = car; F._sync = () => { expD = S.d; outV = Math.abs(car.v); car.d = S.d; }; F._pose = dt => pose(dt);
+  F._car = car; F._sync = () => { expD = S.d; outV = Math.abs(car.v); car.d = S.d; }; F._pose = dt => pose(dt); F._snap = d => { if (active) snapToRails(d, 0); };
   F.init = async sim => {
     SIM = sim; S = SIM.state; makeHud(); render();
     // capture phase on window: runs before core's key handlers, so A / D can be taken over while free steering is on

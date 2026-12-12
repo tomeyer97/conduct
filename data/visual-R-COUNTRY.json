@@ -1,0 +1,540 @@
+[
+ {
+  "route": "R-COUNTRY",
+  "d": 88,
+  "lat": 46.620857,
+  "lon": 6.50556,
+  "kind": "stop",
+  "text": "STOP at end of Ch. du Grand-Verney: full stop, look left-right, turn right",
+  "sev": 3
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 1500,
+  "lat": 46.631767,
+  "lon": 6.497221,
+  "kind": "hazard",
+  "text": "Right-hand bend with side road on the left before Dizy: slow down",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 1620,
+  "lat": 46.632654,
+  "lon": 6.496436,
+  "kind": "hazard",
+  "text": "Narrow village street in Dizy, houses close to road: moderate speed",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 1680,
+  "lat": 46.63316,
+  "lon": 6.496162,
+  "kind": "give_way",
+  "text": "Give-way sign '80 m' ahead: roundabout in Dizy, reduce speed",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 1755,
+  "lat": 46.63378,
+  "lon": 6.495776,
+  "kind": "roundabout",
+  "text": "Small Dizy roundabout: give way to traffic on it, go straight (exit 2)",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 2900,
+  "lat": 46.63887,
+  "lon": 6.485455,
+  "kind": "hazard",
+  "text": "Sharp left bend, farm track joining on the left: slow down",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 3720,
+  "lat": 46.641749,
+  "lon": 6.47985,
+  "kind": "hazard",
+  "text": "Narrow lane, no centre line, entering Chevilly: keep right, watch oncoming",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 3798,
+  "lat": 46.642196,
+  "lon": 6.479146,
+  "kind": "junction",
+  "text": "Chevilly crossroads: turn left to La Chaux; check left, right and oncoming",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 6435,
+  "lat": 46.61952,
+  "lon": 6.470945,
+  "kind": "speed",
+  "v": 50,
+  "text": "50 sign at La Chaux entry: slow to 50 km/h",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 6505,
+  "lat": 46.618964,
+  "lon": 6.470516,
+  "kind": "give_way",
+  "text": "Give way (triangles + sign) at end of road: turn left, yield both ways",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 6846,
+  "lat": 46.616242,
+  "lon": 6.471874,
+  "kind": "junction",
+  "text": "La Chaux centre: turn left, then immediately right into Rue des Paquis",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 6945,
+  "lat": 46.615946,
+  "lon": 6.472679,
+  "kind": "hazard",
+  "text": "Playground right beside the road: watch for children",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 6960,
+  "lat": 46.615824,
+  "lon": 6.472722,
+  "kind": "give_way",
+  "text": "Give way at end of Rue des Paquis: turn left onto main road",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 7420,
+  "lat": 46.615331,
+  "lon": 6.476826,
+  "kind": "hazard",
+  "text": "Leaving La Chaux: tractors and motorbikes common on this open road",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 8600,
+  "lat": 46.613927,
+  "lon": 6.485678,
+  "kind": "hazard",
+  "text": "Forest section, shaded bends: yellow edge lines mark cycle lanes, watch cyclists",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 9820,
+  "lat": 46.615118,
+  "lon": 6.499979,
+  "kind": "note",
+  "text": "Entering Cossonay (new buildings): speed sign on right, slow down",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 9845,
+  "lat": 46.615056,
+  "lon": 6.500294,
+  "kind": "give_way",
+  "text": "Give-way sign ahead: roundabout at Cossonay west, slow down early",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 9941,
+  "lat": 46.614819,
+  "lon": 6.501502,
+  "kind": "roundabout",
+  "text": "Roundabout: give way to traffic on it, go straight (2nd exit)",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 10155,
+  "lat": 46.614313,
+  "lon": 6.504071,
+  "kind": "give_way",
+  "text": "Give-way sign ahead before the Rte d'Aubonne junction: slow, look both ways",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 10185,
+  "lat": 46.614239,
+  "lon": 6.504448,
+  "kind": "junction",
+  "text": "Turn sharp right into Rte d'Aubonne: tight corner, wall blocks view",
+  "sev": 3
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 10330,
+  "lat": 46.613495,
+  "lon": 6.503788,
+  "kind": "school",
+  "text": "Children warning sign: Collège des Chavannes, watch for pupils crossing",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 10700,
+  "lat": 46.610403,
+  "lon": 6.502333,
+  "kind": "junction",
+  "text": "Side road from left yields (triangles); crossing just ahead, be ready",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 11915,
+  "lat": 46.602497,
+  "lon": 6.491452,
+  "kind": "sign",
+  "text": "Yellow diamond: you are on the priority road through Senarclens",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 11920,
+  "lat": 46.602474,
+  "lon": 6.491396,
+  "kind": "speed",
+  "v": 50,
+  "text": "Senarclens entry sign with 50: slow to 50 km/h",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 12150,
+  "lat": 46.600967,
+  "lon": 6.489469,
+  "kind": "hazard",
+  "text": "Village bend in Senarclens, walls close to road: keep right, slow",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 12350,
+  "lat": 46.600408,
+  "lon": 6.487036,
+  "kind": "junction",
+  "text": "Senarclens centre: road bends, turn right after the crossing",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 12362,
+  "lat": 46.600352,
+  "lon": 6.486903,
+  "kind": "crossing",
+  "text": "Zebra crossing at the junction: check for pedestrians before turning",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 12369,
+  "lat": 46.600316,
+  "lon": 6.486828,
+  "kind": "stop",
+  "text": "STOP sign in Senarclens centre: full stop, look both ways, turn right",
+  "sev": 3
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 12500,
+  "lat": 46.600021,
+  "lon": 6.487766,
+  "kind": "hazard",
+  "text": "Rte de Gollion: narrow street between walls, slow, watch oncoming",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 13000,
+  "lat": 46.598072,
+  "lon": 6.493634,
+  "kind": "junction",
+  "text": "Crossroads leaving Senarclens: side road from left has STOP, watch it",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 13100,
+  "lat": 46.597832,
+  "lon": 6.494893,
+  "kind": "hazard",
+  "text": "Narrow country lane without centre line: keep right, slow for oncoming",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 14200,
+  "lat": 46.590698,
+  "lon": 6.503162,
+  "kind": "hazard",
+  "text": "Single-track farm road to Gollion: slow down, give room to oncoming",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 14880,
+  "lat": 46.585471,
+  "lon": 6.505616,
+  "kind": "priority_right",
+  "text": "Unmarked junction entering Gollion: priority to the right, look right first",
+  "sev": 3
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 14901,
+  "lat": 46.585393,
+  "lon": 6.505864,
+  "kind": "junction",
+  "text": "End of road: turn left into narrow Gollion street, parked vans",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 15050,
+  "lat": 46.585589,
+  "lon": 6.507559,
+  "kind": "hazard",
+  "text": "Narrow Rue du Village: farm exits and side lanes, slow, cover brake",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 15240,
+  "lat": 46.586513,
+  "lon": 6.509628,
+  "kind": "give_way",
+  "text": "Give way onto Route de Morges: sharp right turn, check left carefully",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 15287,
+  "lat": 46.586829,
+  "lon": 6.510011,
+  "kind": "junction",
+  "text": "Turn left into Rue de Mussel: give way to oncoming traffic first",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 15360,
+  "lat": 46.586339,
+  "lon": 6.510436,
+  "kind": "hazard",
+  "text": "Rue de Mussel: narrow, parked cars, buses use it, keep slow",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 15440,
+  "lat": 46.585975,
+  "lon": 6.51134,
+  "kind": "junction",
+  "text": "Blind junction between old walls: creep forward, look both ways, turn left",
+  "sev": 3
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 16000,
+  "lat": 46.588978,
+  "lon": 6.51666,
+  "kind": "hazard",
+  "text": "Country road: farm machinery and tracks joining from the right",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 16500,
+  "lat": 46.590952,
+  "lon": 6.522466,
+  "kind": "note",
+  "text": "Solid centre line: no overtaking on this stretch",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 17000,
+  "lat": 46.594287,
+  "lon": 6.526247,
+  "kind": "hazard",
+  "text": "Hamlet En Crausaz: narrow road between barns, slow down",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 17420,
+  "lat": 46.59799,
+  "lon": 6.526872,
+  "kind": "speed",
+  "v": 50,
+  "text": "Signs ahead entering Penthalaz: 50 km/h, industrial area",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 17800,
+  "lat": 46.60097,
+  "lon": 6.52483,
+  "kind": "hazard",
+  "text": "Pedestrians and parked vans beside the station area: be ready to stop",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 18300,
+  "lat": 46.605163,
+  "lon": 6.523065,
+  "kind": "hazard",
+  "text": "Dark underpass under the railway: lights on if needed, keep right",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 18440,
+  "lat": 46.606398,
+  "lon": 6.523023,
+  "kind": "crossing",
+  "text": "Zebra crossing right before the roundabout: pedestrians first, then give way",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 18460,
+  "lat": 46.606568,
+  "lon": 6.522937,
+  "kind": "roundabout",
+  "text": "Penthalaz roundabout (Coop): give way to traffic on it, take Cossonay exit",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 19200,
+  "lat": 46.604536,
+  "lon": 6.521633,
+  "kind": "hazard",
+  "text": "Climb to Cossonay through woods: roadworks/barriers possible on the right",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 20250,
+  "lat": 46.611496,
+  "lon": 6.512644,
+  "kind": "speed",
+  "v": 50,
+  "text": "Entering Cossonay: 50 km/h",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 20598,
+  "lat": 46.6134,
+  "lon": 6.509152,
+  "kind": "roundabout",
+  "text": "Mini roundabout in Cossonay: give way to traffic already on it",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 20660,
+  "lat": 46.613608,
+  "lon": 6.508399,
+  "kind": "speed",
+  "v": 30,
+  "text": "'30' painted on road: 30 zone in Cossonay centre",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 20680,
+  "lat": 46.6137,
+  "lon": 6.508176,
+  "kind": "crossing",
+  "text": "Zebra crossing with many pedestrians in the old town",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 20703,
+  "lat": 46.613786,
+  "lon": 6.507902,
+  "kind": "junction",
+  "text": "Turn right into Grand'Rue at the mini roundabout: give way, watch pedestrians",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 20950,
+  "lat": 46.615649,
+  "lon": 6.507415,
+  "kind": "crossing",
+  "text": "Zebra crossing on Grand'Rue: buses come up this street",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 21100,
+  "lat": 46.616981,
+  "lon": 6.50771,
+  "kind": "speed",
+  "v": 50,
+  "text": "'50' painted on road after Grand'Rue: back to 50 km/h",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 21185,
+  "lat": 46.617666,
+  "lon": 6.508194,
+  "kind": "give_way",
+  "text": "Give-way '100 m' and roundabout sign: cyclists on the right edge",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 21236,
+  "lat": 46.618106,
+  "lon": 6.508372,
+  "kind": "roundabout",
+  "text": "Roundabout: give way, take exit to Route de Dizy",
+  "sev": 2
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 21361,
+  "lat": 46.618807,
+  "lon": 6.507965,
+  "kind": "speed",
+  "v": 80,
+  "text": "Out of town on Route de Dizy: 80 general limit, narrow road",
+  "sev": 1
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 21623,
+  "lat": 46.620274,
+  "lon": 6.505765,
+  "kind": "junction",
+  "text": "Turn into Ch. du Grand-Verney to the TCS: signal, check oncoming",
+  "sev": 2
+ }
+]

@@ -1,0 +1,643 @@
+[
+ {
+  "route": "L-A1-LSN",
+  "d": 88,
+  "lat": 46.620857,
+  "lon": 6.50556,
+  "kind": "stop",
+  "text": "STOP at end of Ch. du Grand-Verney: full stop, look both ways, turn left",
+  "sev": 3
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 440,
+  "lat": 46.618773,
+  "lon": 6.508146,
+  "kind": "speed",
+  "v": 50,
+  "text": "Cossonay town sign with 50: slow to 50 km/h",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 454,
+  "lat": 46.618718,
+  "lon": 6.50831,
+  "kind": "roundabout",
+  "text": "Roundabout: give way to traffic on it, take 1st exit right",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 600,
+  "lat": 46.617473,
+  "lon": 6.50804,
+  "kind": "hazard",
+  "text": "Yellow-edged cycle lanes and wall on the left bend: watch cyclists",
+  "sev": 1
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 760,
+  "lat": 46.616101,
+  "lon": 6.507481,
+  "kind": "speed",
+  "v": 30,
+  "text": "'30' painted on road: 30 zone through Cossonay centre",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 800,
+  "lat": 46.615743,
+  "lon": 6.507425,
+  "kind": "crossing",
+  "text": "Several zebra crossings in Grand Rue: pedestrians everywhere, be ready to stop",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 988,
+  "lat": 46.614077,
+  "lon": 6.507155,
+  "kind": "junction",
+  "text": "Turn left at the mini roundabout: give way, watch pedestrians",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 1090,
+  "lat": 46.613658,
+  "lon": 6.508284,
+  "kind": "roundabout",
+  "text": "Mini roundabout with give-way triangles: yield to traffic already on it",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 1300,
+  "lat": 46.61272,
+  "lon": 6.510643,
+  "kind": "speed",
+  "v": 50,
+  "text": "'50' painted on road: end of 30 zone, downhill to Penthalaz",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 2000,
+  "lat": 46.607984,
+  "lon": 6.51642,
+  "kind": "hazard",
+  "text": "Downhill bends with construction site on the right: keep speed down",
+  "sev": 1
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 3200,
+  "lat": 46.60649,
+  "lon": 6.522151,
+  "kind": "hazard",
+  "text": "Penthalaz: busy road, parked cars and lorries, keep distance",
+  "sev": 1
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 3470,
+  "lat": 46.607016,
+  "lon": 6.524674,
+  "kind": "give_way",
+  "text": "Give way + crossing before roundabout: pedestrians first, then yield",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 4060,
+  "lat": 46.603676,
+  "lon": 6.529994,
+  "kind": "speed",
+  "v": 80,
+  "text": "End-of-50 sign leaving Penthalaz: 80 km/h general limit",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 4100,
+  "lat": 46.603465,
+  "lon": 6.530414,
+  "kind": "junction",
+  "text": "Side road from right yields; left-turn lane on left, stay in your lane",
+  "sev": 1
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 5050,
+  "lat": 46.605157,
+  "lon": 6.540262,
+  "kind": "roundabout",
+  "text": "Roundabout: give way, go straight (2nd exit) towards motorway",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 5960,
+  "lat": 46.600057,
+  "lon": 6.548789,
+  "kind": "lane",
+  "text": "Two lanes before roundabout: use right lane (straight/right) for A1 entry",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 6013,
+  "lat": 46.599647,
+  "lon": 6.54914,
+  "kind": "roundabout",
+  "text": "Motorway roundabout: give way, exit towards A1 Lausanne",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 6320,
+  "lat": 46.598165,
+  "lon": 6.552405,
+  "kind": "motorway",
+  "text": "Take entry ramp on the right; red no-entry signs are the other ramp",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 6550,
+  "lat": 46.596243,
+  "lon": 6.55336,
+  "kind": "motorway",
+  "text": "Ramp signal ahead: if lit red, stop and wait for green",
+  "sev": 3
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 6600,
+  "lat": 46.5958,
+  "lon": 6.553474,
+  "kind": "motorway",
+  "text": "Yield sign on ramp: check mirror and blind spot, give way to motorway traffic",
+  "sev": 3
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 6700,
+  "lat": 46.594908,
+  "lon": 6.553637,
+  "kind": "motorway",
+  "text": "Acceleration lane: speed up to traffic speed, indicate left, merge",
+  "sev": 3
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 6850,
+  "lat": 46.593564,
+  "lon": 6.553796,
+  "kind": "motorway",
+  "text": "On A1/A9: max 120, keep right lane, cancel indicator",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 8500,
+  "lat": 46.578782,
+  "lon": 6.555645,
+  "kind": "sign",
+  "text": "Overhead signs: stay right for 'Lausanne', A1 continues",
+  "sev": 1
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 9530,
+  "lat": 46.56961,
+  "lon": 6.557512,
+  "kind": "motorway",
+  "text": "Villars-Ste-Croix junction gantry: check lane signals, keep right lanes",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 9750,
+  "lat": 46.567657,
+  "lon": 6.557978,
+  "kind": "motorway",
+  "text": "Lane diverges on right here: stay in your lane, don't follow it",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 10380,
+  "lat": 46.56215,
+  "lon": 6.55987,
+  "kind": "motorway",
+  "text": "Hatched area on right: traffic merges in, keep steady speed",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 10520,
+  "lat": 46.560956,
+  "lon": 6.560449,
+  "kind": "speed",
+  "v": 100,
+  "text": "100 signs both sides: reduce to 100 km/h",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 10850,
+  "lat": 46.558236,
+  "lon": 6.562173,
+  "kind": "sign",
+  "text": "Blue sign 'Lausanne-Crissier / Renens 300 m': move to right lane now",
+  "sev": 3
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 11150,
+  "lat": 46.555846,
+  "lon": 6.563992,
+  "kind": "motorway",
+  "text": "Indicate right early, check blind spot before exit lane",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 11350,
+  "lat": 46.554255,
+  "lon": 6.565204,
+  "kind": "motorway",
+  "text": "Exit 'Lausanne-Crissier': brake only once in the exit lane",
+  "sev": 3
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 11420,
+  "lat": 46.553671,
+  "lon": 6.565546,
+  "kind": "speed",
+  "v": 60,
+  "text": "60 sign on exit ramp: slow down from 100 to 60",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 11550,
+  "lat": 46.552599,
+  "lon": 6.565278,
+  "kind": "hazard",
+  "text": "Ramp curves right with queues ahead: watch for stopped traffic",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 11640,
+  "lat": 46.551829,
+  "lon": 6.565243,
+  "kind": "give_way",
+  "text": "Give-way '100 m' sign: end of ramp, prepare to yield",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 11700,
+  "lat": 46.551339,
+  "lon": 6.565569,
+  "kind": "lane",
+  "text": "Ramp splits: keep right lane for 'Renens-Centre / Bussigny'",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 11740,
+  "lat": 46.550991,
+  "lon": 6.565604,
+  "kind": "give_way",
+  "text": "Give way joining Route de Crissier: construction barriers, look left",
+  "sev": 3
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 11800,
+  "lat": 46.550602,
+  "lon": 6.565073,
+  "kind": "lane",
+  "text": "Get in right lane to turn right into Route de Buyère",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 11861,
+  "lat": 46.550227,
+  "lon": 6.564492,
+  "kind": "crossing",
+  "text": "Right-turn slip lane: zebra then give-way triangle, yield to pedestrians",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 12420,
+  "lat": 46.554027,
+  "lon": 6.562035,
+  "kind": "hazard",
+  "text": "Bussigny industrial area: trucks turning, wide junctions, stay alert",
+  "sev": 1
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 13000,
+  "lat": 46.558918,
+  "lon": 6.563622,
+  "kind": "hazard",
+  "text": "Traffic island with keep-right bollard: stay right",
+  "sev": 1
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 13200,
+  "lat": 46.56047,
+  "lon": 6.564944,
+  "kind": "give_way",
+  "text": "Give-way '50 m' + roundabout sign: slow down",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 13224,
+  "lat": 46.560659,
+  "lon": 6.565093,
+  "kind": "roundabout",
+  "text": "Roundabout: give way, take 3rd exit following 'Sullens' sign",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 14000,
+  "lat": 46.565242,
+  "lon": 6.559333,
+  "kind": "give_way",
+  "text": "'Cossonay' roundabout sign, give way 150 m: keep right of island",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 14060,
+  "lat": 46.565781,
+  "lon": 6.559327,
+  "kind": "hazard",
+  "text": "Cycle lane on the right after the roundabout: check before moving right",
+  "sev": 1
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 14076,
+  "lat": 46.565925,
+  "lon": 6.559334,
+  "kind": "roundabout",
+  "text": "Roundabout: give way, go straight (2nd exit) towards Cossonay",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 14826,
+  "lat": 46.570691,
+  "lon": 6.553303,
+  "kind": "roundabout",
+  "text": "Roundabout: give way, 2nd exit, then road out of town (80)",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 14900,
+  "lat": 46.571206,
+  "lon": 6.552801,
+  "kind": "sign",
+  "text": "Follow 'Vufflens-la-Ville' sign; give-way junction ahead",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 15300,
+  "lat": 46.572126,
+  "lon": 6.548046,
+  "kind": "hazard",
+  "text": "Narrow farm road to Vufflens, no centre line: keep right",
+  "sev": 1
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 16150,
+  "lat": 46.576175,
+  "lon": 6.539614,
+  "kind": "hazard",
+  "text": "Vufflens Grand-Rue: narrow, walls and parked cars, slow down",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 16400,
+  "lat": 46.5784,
+  "lon": 6.539354,
+  "kind": "hazard",
+  "text": "Steep-descent warning sign: use low gear, control speed",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 16520,
+  "lat": 46.579465,
+  "lon": 6.539583,
+  "kind": "school",
+  "text": "'ECOLE' painted on road, school here: watch for children",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 16553,
+  "lat": 46.579757,
+  "lon": 6.539659,
+  "kind": "junction",
+  "text": "Turn left into Route du Moulinet: check oncoming, watch pedestrians",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 17500,
+  "lat": 46.585628,
+  "lon": 6.53206,
+  "kind": "hazard",
+  "text": "Single-track lane through fields and forest: slow, pull aside for oncoming",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 19084,
+  "lat": 46.596851,
+  "lon": 6.52766,
+  "kind": "junction",
+  "text": "Blind exit from forest lane onto Rte de Crausaz: creep out, yield, turn right",
+  "sev": 3
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 19242,
+  "lat": 46.59799,
+  "lon": 6.526872,
+  "kind": "speed",
+  "v": 50,
+  "text": "Signs ahead entering Penthalaz: 50 km/h, industrial area",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 19622,
+  "lat": 46.60097,
+  "lon": 6.52483,
+  "kind": "hazard",
+  "text": "Pedestrians and parked vans beside the station area: be ready to stop",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 20122,
+  "lat": 46.605163,
+  "lon": 6.523065,
+  "kind": "hazard",
+  "text": "Dark underpass under the railway: lights on if needed, keep right",
+  "sev": 1
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 20262,
+  "lat": 46.606398,
+  "lon": 6.523023,
+  "kind": "crossing",
+  "text": "Zebra crossing right before the roundabout: pedestrians first, then give way",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 20282,
+  "lat": 46.606568,
+  "lon": 6.522937,
+  "kind": "roundabout",
+  "text": "Penthalaz roundabout (Coop): give way to traffic on it, take Cossonay exit",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 21022,
+  "lat": 46.604536,
+  "lon": 6.521633,
+  "kind": "hazard",
+  "text": "Climb to Cossonay through woods: roadworks/barriers possible on the right",
+  "sev": 1
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 22072,
+  "lat": 46.611496,
+  "lon": 6.512644,
+  "kind": "speed",
+  "v": 50,
+  "text": "Entering Cossonay: 50 km/h",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 22420,
+  "lat": 46.6134,
+  "lon": 6.509152,
+  "kind": "roundabout",
+  "text": "Mini roundabout in Cossonay: give way to traffic already on it",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 22482,
+  "lat": 46.613608,
+  "lon": 6.508399,
+  "kind": "speed",
+  "v": 30,
+  "text": "'30' painted on road: 30 zone in Cossonay centre",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 22502,
+  "lat": 46.6137,
+  "lon": 6.508176,
+  "kind": "crossing",
+  "text": "Zebra crossing with many pedestrians in the old town",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 22525,
+  "lat": 46.613786,
+  "lon": 6.507902,
+  "kind": "junction",
+  "text": "Turn right into Grand'Rue at the mini roundabout: give way, watch pedestrians",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 22772,
+  "lat": 46.615649,
+  "lon": 6.507415,
+  "kind": "crossing",
+  "text": "Zebra crossing on Grand'Rue: buses come up this street",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 22922,
+  "lat": 46.616981,
+  "lon": 6.50771,
+  "kind": "speed",
+  "v": 50,
+  "text": "'50' painted on road after Grand'Rue: back to 50 km/h",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 23007,
+  "lat": 46.617666,
+  "lon": 6.508194,
+  "kind": "give_way",
+  "text": "Give-way '100 m' and roundabout sign: cyclists on the right edge",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 23058,
+  "lat": 46.618106,
+  "lon": 6.508372,
+  "kind": "roundabout",
+  "text": "Roundabout: give way, take exit to Route de Dizy",
+  "sev": 2
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 23183,
+  "lat": 46.618807,
+  "lon": 6.507965,
+  "kind": "speed",
+  "v": 80,
+  "text": "Out of town on Route de Dizy: 80 general limit, narrow road",
+  "sev": 1
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 23445,
+  "lat": 46.620274,
+  "lon": 6.505765,
+  "kind": "junction",
+  "text": "Turn into Ch. du Grand-Verney to the TCS: signal, check oncoming",
+  "sev": 2
+ }
+]

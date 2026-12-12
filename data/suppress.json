@@ -1,0 +1,14 @@
+[
+ {
+  "lat": 46.6183148,
+  "lon": 6.5084546,
+  "kind": "stop",
+  "why": "OSM node 14029932414 (direction=backward) guards a side road; route 9 approach to the Route de Dizy roundabout has no STOP (Street View check)"
+ },
+ {
+  "lat": 46.6142485,
+  "lon": 6.5045964,
+  "kind": "stop",
+  "why": "OSM node 12148117802: Street View shows a give-way sign on the R-COUNTRY approach, not a STOP"
+ }
+]

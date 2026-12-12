@@ -1,0 +1,572 @@
+[
+ {
+  "route": "L-DAILLENS",
+  "d": 13,
+  "kind": "note",
+  "text": "Leave TCS: turn right onto Ch. du Grand-Verney, keep right",
+  "sev": 1,
+  "lat": 46.620719,
+  "lon": 6.506513
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 80,
+  "kind": "lane",
+  "text": "STOP line painted ahead; keep right of the traffic island",
+  "sev": 1,
+  "lat": 46.620861,
+  "lon": 6.505662
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 94,
+  "kind": "stop",
+  "text": "STOP at Route de Dizy: wheels fully stopped, look left-right-left, turn left",
+  "sev": 3,
+  "lat": 46.620833,
+  "lon": 6.505489
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 130,
+  "kind": "hazard",
+  "text": "Bus depot and garden centre exits on the left: vehicles may pull out",
+  "sev": 1,
+  "lat": 46.620553,
+  "lon": 6.505594
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 430,
+  "kind": "speed",
+  "v": 50,
+  "text": "'Cossonay' town sign with 50 sign: slow to 50 before roundabout",
+  "sev": 2,
+  "lat": 46.6188,
+  "lon": 6.508021
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 454,
+  "kind": "roundabout",
+  "text": "Roundabout: give way to traffic on it, 1st exit, indicate right",
+  "sev": 2,
+  "lat": 46.618718,
+  "lon": 6.50831
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 530,
+  "kind": "hazard",
+  "text": "Uphill bend between walls, view limited; keep right, bus route",
+  "sev": 1,
+  "lat": 46.618057,
+  "lon": 6.508363
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 740,
+  "kind": "crossing",
+  "text": "Zebra right after the side road/car park on the left: watch pedestrians",
+  "sev": 2,
+  "lat": 46.616279,
+  "lon": 6.507513
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 800,
+  "kind": "hazard",
+  "text": "Old town: parked cars on left, many zebras, pedestrians; go slowly",
+  "sev": 2,
+  "lat": 46.615743,
+  "lon": 6.507425
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 860,
+  "kind": "junction",
+  "text": "Side street and square on the left: watch cars and bikes emerging",
+  "sev": 1,
+  "lat": 46.615205,
+  "lon": 6.507374
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 975,
+  "kind": "crossing",
+  "text": "Zebra at the corner right before the mini-roundabout",
+  "sev": 2,
+  "lat": 46.614183,
+  "lon": 6.507227
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 988,
+  "kind": "roundabout",
+  "text": "Mini-roundabout: give way to traffic on it, turn left (Rue des Etangs)",
+  "sev": 2,
+  "lat": 46.614077,
+  "lon": 6.507155
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 1094,
+  "kind": "roundabout",
+  "text": "Mini-roundabout: give way, go straight on into Route de Lausanne",
+  "sev": 2,
+  "lat": 46.613637,
+  "lon": 6.508326
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 1100,
+  "kind": "crossing",
+  "text": "Zebra just after the mini-roundabout exit",
+  "sev": 2,
+  "lat": 46.61361,
+  "lon": 6.508393
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 1200,
+  "kind": "hazard",
+  "text": "Downhill between stone walls, side exits on right: keep right, control speed",
+  "sev": 1,
+  "lat": 46.61325,
+  "lon": 6.509591
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 1460,
+  "kind": "note",
+  "text": "Leaving Cossonay: priority-road sign, rural limit 80 after town-end sign",
+  "sev": 2,
+  "lat": 46.611886,
+  "lon": 6.512312
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 2700,
+  "kind": "hazard",
+  "text": "Long downhill bends towards Penthalaz: keep right, watch oncoming trucks",
+  "sev": 1,
+  "lat": 46.603441,
+  "lon": 6.522474
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 3070,
+  "kind": "note",
+  "text": "Entering Penthalaz (mill buildings): back to 50 km/h",
+  "sev": 2,
+  "lat": 46.605399,
+  "lon": 6.522099
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 3120,
+  "kind": "sign",
+  "text": "Roundabout ahead in 100 m: follow 'Lausanne'",
+  "sev": 2,
+  "lat": 46.605838,
+  "lon": 6.521961
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 3160,
+  "kind": "hazard",
+  "text": "Under the footbridge: road bends, trucks from the mill",
+  "sev": 1,
+  "lat": 46.606192,
+  "lon": 6.521885
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 3240,
+  "kind": "junction",
+  "text": "Penthalaz junction: give way as marked, keep right towards Lausanne",
+  "sev": 2,
+  "lat": 46.606612,
+  "lon": 6.522639
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 3290,
+  "kind": "crossing",
+  "text": "Zebras on both sides by the Coop/Venoge centre: watch pedestrians",
+  "sev": 2,
+  "lat": 46.606767,
+  "lon": 6.52286
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 3340,
+  "kind": "sign",
+  "text": "Follow green motorway / 'Lausanne' signs straight on over the bridge",
+  "sev": 1,
+  "lat": 46.606694,
+  "lon": 6.523041
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 3470,
+  "kind": "crossing",
+  "text": "Zebra immediately before the roundabout: stop for pedestrians first",
+  "sev": 2,
+  "lat": 46.607016,
+  "lon": 6.524674
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 3491,
+  "kind": "roundabout",
+  "text": "Roundabout: give way to the left, 1st exit Route de Lausanne, indicate right",
+  "sev": 2,
+  "lat": 46.607023,
+  "lon": 6.524939
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 3600,
+  "kind": "junction",
+  "text": "Side roads with give-way on both sides: you have priority, stay alert",
+  "sev": 1,
+  "lat": 46.606238,
+  "lon": 6.525581
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 3930,
+  "kind": "hazard",
+  "text": "Bus stops on both sides: buses pulling out, pedestrians crossing",
+  "sev": 1,
+  "lat": 46.604432,
+  "lon": 6.528721
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 4088,
+  "kind": "junction",
+  "text": "Junction to Penthaz on the right: stay straight on main road 9",
+  "sev": 1,
+  "lat": 46.603516,
+  "lon": 6.530276
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 4150,
+  "kind": "hazard",
+  "text": "Hatched median and bends after junction: stay in lane, limit 80 outside town",
+  "sev": 1,
+  "lat": 46.603312,
+  "lon": 6.531026
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 4905,
+  "kind": "sign",
+  "text": "Blue roundabout sign: Daillens is the 3rd exit (left)",
+  "sev": 2,
+  "lat": 46.605605,
+  "lon": 6.538479
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 5050,
+  "kind": "give_way",
+  "text": "Give-way at roundabout entry: yield to traffic coming from the left",
+  "sev": 2,
+  "lat": 46.605157,
+  "lon": 6.540262
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 5073,
+  "kind": "roundabout",
+  "text": "Roundabout: 3rd exit 'Daillens'; signal right only after passing 2nd exit",
+  "sev": 2,
+  "lat": 46.605043,
+  "lon": 6.540509
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 5200,
+  "kind": "hazard",
+  "text": "Long straight rural road: limit 80, farm vehicles, keep right",
+  "sev": 1,
+  "lat": 46.605648,
+  "lon": 6.541293
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 6400,
+  "kind": "hazard",
+  "text": "Narrower road with dip and bend before Daillens: no overtaking",
+  "sev": 1,
+  "lat": 46.615402,
+  "lon": 6.547865
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 6728,
+  "kind": "speed",
+  "v": 50,
+  "text": "'Daillens' town sign with 50: slow down before the village",
+  "sev": 2,
+  "lat": 46.618328,
+  "lon": 6.548134
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 6738,
+  "kind": "junction",
+  "text": "Turn right into village; side road with give-way marks, warning triangle",
+  "sev": 2,
+  "lat": 46.618418,
+  "lon": 6.548125
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 6800,
+  "kind": "hazard",
+  "text": "Village street, no centre line: watch pedestrians, parked cars, school nearby",
+  "sev": 2,
+  "lat": 46.618879,
+  "lon": 6.54841
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 6990,
+  "kind": "sign",
+  "text": "Direction signs 'Cossonay / Lausanne' at village junction",
+  "sev": 1,
+  "lat": 46.620166,
+  "lon": 6.548871
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 7017,
+  "kind": "give_way",
+  "text": "Give way at Rue Jean-Villard-Gilles, then continue left",
+  "sev": 2,
+  "lat": 46.620285,
+  "lon": 6.548563
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 7035,
+  "kind": "school",
+  "text": "Collège de Daillens: children around, zebra just ahead",
+  "sev": 2,
+  "lat": 46.620369,
+  "lon": 6.548362
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 7060,
+  "kind": "crossing",
+  "text": "Yellow zebra by the flower tubs: stop for pedestrians waiting",
+  "sev": 2,
+  "lat": 46.620285,
+  "lon": 6.548158
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 7136,
+  "kind": "priority_right",
+  "text": "Crossroads warning sign: no priority here, give way to the right; turn right",
+  "sev": 3,
+  "lat": 46.61973,
+  "lon": 6.547577
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 7200,
+  "kind": "junction",
+  "text": "Side road on left in Daillens centre: watch cars and farm vehicles",
+  "sev": 1,
+  "lat": 46.619549,
+  "lon": 6.546864
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 7380,
+  "kind": "hazard",
+  "text": "Leaving Daillens: narrow bend, give-way side road; 80 after village",
+  "sev": 1,
+  "lat": 46.618555,
+  "lon": 6.545274
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 8000,
+  "kind": "hazard",
+  "text": "Narrow farm road: no centre line, keep right for oncoming traffic",
+  "sev": 2,
+  "lat": 46.617357,
+  "lon": 6.539242
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 8740,
+  "kind": "note",
+  "text": "Entering Penthalaz village: 50 km/h, bend with traffic island",
+  "sev": 2,
+  "lat": 46.61477,
+  "lon": 6.53199
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 8850,
+  "kind": "hazard",
+  "text": "Chicane-like island at village entry: keep right of the bollard",
+  "sev": 2,
+  "lat": 46.614885,
+  "lon": 6.530562
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 8960,
+  "kind": "hazard",
+  "text": "Narrow street between old houses: blind bend, slow",
+  "sev": 2,
+  "lat": 46.614412,
+  "lon": 6.529336
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 9015,
+  "kind": "crossing",
+  "text": "Yellow zebra just before the right turn: check pedestrians",
+  "sev": 2,
+  "lat": 46.614112,
+  "lon": 6.528776
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 9038,
+  "kind": "junction",
+  "text": "Turn right into Route de Lussery by the bus shelter: tight, blind corner",
+  "sev": 3,
+  "lat": 46.613997,
+  "lon": 6.528528
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 9080,
+  "kind": "hazard",
+  "text": "Narrow Route de Lussery between houses: slow, oncoming cars",
+  "sev": 2,
+  "lat": 46.614072,
+  "lon": 6.52822
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 9420,
+  "kind": "hazard",
+  "text": "Roadworks barrier narrows road: give way to oncoming if needed",
+  "sev": 1,
+  "lat": 46.61704,
+  "lon": 6.527946
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 9966,
+  "kind": "junction",
+  "text": "Fork: keep left onto Chemin de Lussery",
+  "sev": 1,
+  "lat": 46.621346,
+  "lon": 6.530802
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 10900,
+  "kind": "hazard",
+  "text": "Sharp bend with guardrail: slow down before, keep right",
+  "sev": 2,
+  "lat": 46.625466,
+  "lon": 6.522913
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 11450,
+  "kind": "sign",
+  "text": "Crossroads warning sign: priority to the right at Lussery-Villars junction ahead",
+  "sev": 3,
+  "lat": 46.62975,
+  "lon": 6.525451
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 11517,
+  "kind": "priority_right",
+  "text": "Blind junction behind stone wall: give way to traffic from the right",
+  "sev": 3,
+  "lat": 46.6303,
+  "lon": 6.525232
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 12471,
+  "kind": "hazard",
+  "text": "Narrow lane 'Beauregard': single-track width, slow for oncoming cars",
+  "sev": 2,
+  "lat": 46.625772,
+  "lon": 6.51536
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 13067,
+  "kind": "give_way",
+  "text": "End of Beauregard: give way to Route de la Sarraz traffic (80)",
+  "sev": 3,
+  "lat": 46.622171,
+  "lon": 6.510141
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 13271,
+  "kind": "speed",
+  "v": 50,
+  "text": "Cossonay town sign ahead: back to 50 before roundabout",
+  "sev": 2,
+  "lat": 46.620792,
+  "lon": 6.508816
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 13427,
+  "kind": "roundabout",
+  "text": "Roundabout: give way, 1st exit onto Route de Dizy, indicate right",
+  "sev": 2,
+  "lat": 46.619402,
+  "lon": 6.50854
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 13671,
+  "kind": "note",
+  "text": "Leaving Cossonay on Route de Dizy: speed sign on right, check new limit",
+  "sev": 1,
+  "lat": 46.619308,
+  "lon": 6.506338
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 13786,
+  "kind": "junction",
+  "text": "Turn right into Ch. du Grand-Verney: slow, indicate, check cyclists",
+  "sev": 2,
+  "lat": 46.620266,
+  "lon": 6.50577
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 13871,
+  "kind": "note",
+  "text": "Turn left into TCS: buses from depot opposite, check oncoming",
+  "sev": 1,
+  "lat": 46.62086,
+  "lon": 6.505667
+ }
+]

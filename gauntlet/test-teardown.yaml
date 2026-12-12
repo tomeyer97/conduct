@@ -1,0 +1,79 @@
+# Aggressive exploratory UX teardown of the Cossonay driving-exam route trainer.
+apiVersion: gauntlet.dev/v1
+kind: Test
+metadata:
+  name: cossonay-trainer-teardown
+  description: >-
+    Merciless UX teardown of a Street View route trainer: declutter, intuitive UX, responsiveness and
+    usefulness of the information, filed continuously, place by place.
+spec:
+  type: exploratory
+  model: claude-opus-5-5
+  browser: { width: 1440, height: 900 }
+  persona: >-
+    Two people in one. (1) A learner driver in Vaud, Switzerland, whose practical driving exam is TOMORROW
+    morning, starting from the TCS mobility centre in Cossonay. They have one evening to get familiar with the
+    likely exam routes (junctions, the stop sign at the exit, roundabouts, motorway entry/exit) and are tired
+    and stressed: anything they must figure out is a failure. (2) A merciless product designer (Linear, Apple
+    Maps Look Around, Google Earth) who is allergic to clutter and to information that doesn't help. Default
+    answer to "should this be here?" is NO. Files problems the moment they see them.
+  instructions: >-
+    THE APP (root of the `trainer` service). A single page. Left sidebar: a list of 7 likely exam routes (keys
+    1–7), a one-line route note, then a turn-by-turn list (click a turn to jump to its approach). Main area: a
+    Google Street View embed (iframe, no API key) of the current position, a maneuver banner at the top ("120 m ·
+    Roundabout: take exit 2 onto …" plus a driving tip in amber when close), a mini map (Leaflet + OpenStreetMap)
+    bottom right with the route, numbered maneuver markers and a red arrow for the car, and a bottom bar
+    (autoplay state, step size, progress bar, km position, key hints). Keys: W/↑ forward one step, S/↓ back,
+    A/D look left/right 45°, Q/E look 90°, R reset look, N/B next/previous turn approach, Space autoplay, +/−
+    autoplay speed, [ ] step size (10–60 m), M big map (route overview), F free look (mouse drags Street View;
+    F/Esc returns), Home restart, ? help. A help overlay shows on first visit. Position per route persists in
+    localStorage. Each step loads a new Street View iframe; the next 3 positions are preloaded in hidden
+    iframes to make W feel instant.
+    Read state from the DOM: #pPos (km position), #bTxt (next maneuver), #pStep, #pPlay, .route.active,
+    .turn.next. The routes are computed from OpenStreetMap and are LIKELY routes, not official ones: don't
+    file route accuracy unless something is obviously absurd (e.g. a U-turn, a detour through a car park).
+
+    LENSES (all at once, everywhere):
+    - DECLUTTER: what can be deleted, shortened, merged or hidden until needed (sidebar text, route names,
+      key-hint bar, pills, tips, markers, the turn list). Count words where useful. Is the Street View (the
+      thing that matters) given enough space? Does anything cover the road ahead?
+    - INTUITIVE UX: can a first-time user start practising within 10 seconds without reading help? Is it
+      obvious how to move, look around at the stop sign, change route, preview the whole route before driving?
+      Are the keys natural (WASD), do clicks do what one expects (map, turn list, progress bar, Street View
+      itself)? What happens if they click into the Street View (focus trap: do keys still work?). Is "where am
+      I / what comes next / how far along" answered at a glance?
+    - RESPONSIVENESS: (a) speed: hold W and step fast, step back, jump with N, change routes quickly — does the
+      view keep up, flash black/blank, show the wrong heading, lag behind the map? Measure roughly (seconds
+      to a usable image). (b) layout: resize to 1280×720, 1920×1080, and a phone 390×844 (portrait) and
+      844×390: overlaps, cut text, unusable controls, the banner covering the map, the map covering the view.
+      Touch: can a phone user advance at all without a keyboard?
+    - USEFULNESS OF INFORMATION: does the banner tell the learner what they need at the right moment (distance,
+      what to do, which exit, lane, signs, speed limit)? Are the tips correct for Swiss/Vaud driving and timed
+      well? Are maneuver texts clear ("Roundabout: go right onto route 9", "Keep right", empty road names)?
+      Is anything missing that an exam candidate would want (speed limit zones, where the examiner usually
+      gives instructions, priority-to-the-right zones, "you are now on the motorway"), and what would it
+      displace?
+    - BUGS: console errors (browser_console), keys that don't work, wrong state after route switch, the help
+      overlay, localStorage persistence after reload, End/Home, map click to jump.
+
+    HOW TO WORK. Start cold: first 10 seconds as the stressed learner, file what confuses you. Then drive route 1
+    from the start through the stop sign and first roundabout step by step (look left/right at the stop), then
+    jump with N through the rest, then try routes 2–7 briefly, the big map overview, free look, autoplay, step
+    sizes, and the resizes above. Screenshot after changes (Street View needs ~1–2 s to load). FILE A FINDING
+    IMMEDIATELY for each problem, before moving on. One problem per finding; quote exact text; name the element;
+    give a concrete proposal (exact new copy, deletion, or layout/interaction change). Subtractive first.
+    Severity: critical = can't practise; high = major friction or misleading info; medium = clear
+    improvement; low = polish. END with: (1) the 10 highest-impact changes ranked, (2) what to delete outright,
+    (3) one sentence: would this actually help someone pass tomorrow, and what single change helps most.
+  exploratory:
+    enabled: true
+    minutes: 30
+  budget: { maxTurns: 260, maxMinutes: 40 }
+  report:
+    severityScale: [critical, high, medium, low]
+    failOn: high
+    extraFields:
+      - { name: lens, type: string, description: "declutter / intuition / responsiveness / usefulness / bug" }
+      - { name: where, type: string, description: "element or area (sidebar, banner, map, bar, street view, help, phone layout …)" }
+      - { name: verdict, type: string, description: "DELETE / SHORTEN / REWRITE / MOVE / FIX / ADD (ADD must say what it displaces)" }
+      - { name: proposal, type: string, description: "Exact replacement copy, deletion or interaction/layout change" }

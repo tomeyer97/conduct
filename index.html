@@ -74,7 +74,7 @@
   .chip.s3 { border-left-color: var(--sev3); background: #3a1618; font-weight: 600; }
   .chip .cd { color: #fff; font-weight: 700; font-size: 12px; white-space: nowrap; min-width: 42px; }
 
-  #look { position: absolute; top: 0; bottom: 52px; width: 90px; display: none; pointer-events: none; z-index: 3;
+  #look { position: absolute; top: 0; bottom: 52px; width: 160px; display: none; pointer-events: none; z-index: 3;
     font: 700 13px system-ui; color: #fff; align-items: flex-end; padding: 0 0 140px; }
   #look.l { left: 0; background: linear-gradient(90deg, rgba(79,140,255,.55), transparent); justify-content: flex-start; padding-left: 8px; }
   #look.r { right: 0; background: linear-gradient(270deg, rgba(79,140,255,.55), transparent); justify-content: flex-end; padding-right: 8px; }
@@ -187,8 +187,8 @@
   <table>
     <tr><td><kbd>W</kbd> / click</td><td>Drive forward (hold <kbd>W</kbd> to keep going)</td></tr>
     <tr><td><kbd>S</kbd></td><td>Back</td></tr>
-    <tr><td><kbd>A</kbd> <kbd>D</kbd> / drag</td><td>Look left / right (<kbd>Q</kbd> <kbd>E</kbd> = fully, for checks at stops)</td></tr>
-    <tr><td><kbd>N</kbd> <kbd>B</kbd></td><td>Next / previous turn · <kbd>Space</kbd> autoplay · <kbd>M</kbd> map · <kbd>1</kbd>–<kbd id="hN">7</kbd> route</td></tr>
+    <tr><td><kbd>A</kbd> <kbd>D</kbd> / drag</td><td>Look left / right (<kbd>Q</kbd> <kbd>E</kbd> = fully, for checks at stops) · <kbd>R</kbd> look ahead again</td></tr>
+    <tr><td><kbd>N</kbd> <kbd>B</kbd></td><td>Next / previous turn · <kbd>Space</kbd> autoplay (<kbd>+</kbd> <kbd>−</kbd> speed) · <kbd>M</kbd> map · <kbd>1</kbd>–<kbd id="hN">7</kbd> route</td></tr>
   </table>
   <div class="small">Red ring = speed limit. Red/amber notes under the instruction = stops, priority to the right, crossings, schools… coming up.
     Likely routes, not official ones; Street View can be a few years old, so trust the real signs.</div>
@@ -460,7 +460,7 @@
     $('#bPlay').textContent = playing ? '⏸ Pause' : '⏩ Auto'; $('#bPlay').classList.toggle('on', playing);
     sendPos();
     const lk = $('#look'); lk.style.display = look ? 'flex' : 'none'; lk.className = look < 0 ? 'l' : 'r';
-    lk.textContent = look ? (look < 0 ? '◀ left' : 'right ▶') : '';
+    lk.textContent = look ? (look < 0 ? '◀ left · R = ahead' : 'R = ahead · right ▶') : '';
   }
 
   let hintGone = false;
@@ -472,6 +472,12 @@
     if (cur && !cur.dataset.ok && (tick.waited = (tick.waited || 0) + 1) < 20) { playT = setTimeout(tick, 200); return; }
     tick.waited = 0; go(1); const d = S[i].d, nt = nextTurn(r, d - 0.5);
     const atLine = (nt && nt.d - d <= 6) || r.labels.some(l => l.sev >= 3 && l.d - d >= 0 && l.d - d < 8);
+    const stopLine = nt && nt.d - d <= 6 && (nt.stop || nt.type === 'end of road');
+    if (stopLine) {   // show the check you must do: left, right, left, then go
+      const seq = [-90, 90, -90, 0]; let q = 0;
+      const step = () => { if (!playing) return; if (q < seq.length) { lookBy(seq[q++]); playT = setTimeout(step, 1100); } else playT = setTimeout(tick, 300); };
+      playT = setTimeout(step, 600); return;
+    }
     playT = setTimeout(tick, atLine ? 2500 : playMs);
   }
   function setBig(on) { if (on === bigMap) return; bigMap = on; $('#map').classList.toggle('big', on);

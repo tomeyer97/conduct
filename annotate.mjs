@@ -175,14 +175,14 @@ for (const r of routes) {
     if (near && l.kind !== 'level_crossing' && l.kind !== 'school') labels.splice(k, 1);
   }
   // drop turn advice that contradicts what this route actually does at the nearest turn (labels shared from routes that turn elsewhere)
-  const dirOf = t => /\bturn(ing)? left|\bleft into|\bleft onto/i.test(t) ? 'left' : /\bturn(ing)? right|\bright into|\bright onto/i.test(t) ? 'right' : /\bgo straight|\bstraight on|\bstraight \(/i.test(t) ? 'straight' : null;
+  const dirOf = t => /\bturn(ing)?( sharp| slight(ly)?)? left|\bleft into|\bleft onto/i.test(t) ? 'left' : /\bturn(ing)?( sharp| slight(ly)?)? right|\bright into|\bright onto/i.test(t) ? 'right' : /\bgo straight|\bstraight on|\bstraight \(/i.test(t) ? 'straight' : null;
   for (let k = labels.length - 1; k >= 0; k--) {
     const l = labels[k], want = dirOf(l.text); if (!want) continue;
     const st = r.steps.filter(x => x.type !== 'depart' && Math.abs(x.d - l.d) < 60).sort((a, b) => Math.abs(a.d - l.d) - Math.abs(b.d - l.d))[0];
     if (!st) continue;
     const has = /left/.test(st.mod) ? 'left' : /right/.test(st.mod) ? 'right' : 'straight';
-    const ex = st.exit && /roundabout|rotary/.test(st.type);   // roundabout advice speaks in exits; skip unless it clearly contradicts
-    if (!ex && has !== want) labels.splice(k, 1);
+    const ex = st.exit && /roundabout|rotary/.test(st.type);   // at a roundabout, 'turn left/right into X' (not exit wording) is another route's junction
+    if (ex ? /\bturn(ing)?( sharp| slight(ly)?)? (left|right)\b/i.test(l.text) && !/roundabout|exit/i.test(l.text) : has !== want) labels.splice(k, 1);
   }
   // motorway direction advice must match where THIS route joins the A1 (Yverdon = north, Lausanne = south)
   const merges = r.steps.filter(x => x.type === 'merge' && /A1/.test(x.ref || ''));

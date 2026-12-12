@@ -3,15 +3,24 @@
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 const here = new URL('..', import.meta.url).pathname;
 const { frames } = JSON.parse(readFileSync(here + 'data/frames.json'));
-const ranges = [], pts = []; let bad = 0;
+const ranges = [], pts = []; let bad = 0, clamped = 0;
+// the coach must never advise above the limit the roundel shows (limit of the frame's route at its distance)
+const R = JSON.parse((s => s.slice(s.indexOf('['), s.lastIndexOf(']') + 1))(readFileSync(here + 'routes.js', 'utf8')));
+const limitAt = fr => { const r = R.find(x => x.id === fr.route); let v = null; for (const s of r?.speed || []) if (s.d <= fr.d + 5) v = s.v; return v; };
+function clampKeep(keep, lim) {
+  if (!lim) return keep; const nums = String(keep).match(/\d+/g); if (!nums) return keep;
+  const hi = Math.max(...nums.map(Number)); if (hi <= lim) return keep;
+  clamped++; return `${Math.max(lim - 10, 0)}–${lim}`;
+}
 for (const f of readdirSync(here + 'data/advice').filter(f => /^part-\d+\.json$/.test(f)).sort()) {
   let A; try { A = JSON.parse(readFileSync(here + 'data/advice/' + f)); } catch (e) { console.error('skip', f, e.message); bad++; continue; }
   for (const a of A) {
     if (!(a.from <= a.to) || !a.keep) continue;
     const k = ranges.length;
-    ranges.push({ keep: String(a.keep).replace(/\s*km\/h/i, ''), do: a.do || '', look: a.look || '', aoi: (a.aoi || []).slice(0, 2), sev: a.sev || 1, quiet: !!a.quiet });
+    const lim = Math.min(...[...Array(a.to - a.from + 1)].map((_, j) => frames[a.from + j]).filter(Boolean).map(limitAt).filter(Boolean), 999);
+    ranges.push({ keep: clampKeep(String(a.keep).replace(/\s*km\/h/i, ''), lim < 999 ? lim : null), do: a.do || '', look: a.look || '', aoi: (a.aoi || []).slice(0, 2), sev: a.sev || 1, quiet: !!a.quiet });
     for (let i = a.from; i <= a.to; i++) { const fr = frames[i]; if (fr) pts.push([fr.lat, fr.lon, fr.h, k]); }
   }
 }
 writeFileSync(here + 'advice.js', 'window.ADVICE = ' + JSON.stringify({ ranges, pts }) + ';\n');
-console.log(`advice.js: ${ranges.length} ranges, ${pts.length}/${frames.length} frames covered${bad ? `, ${bad} unreadable part files` : ''}`);
+console.log(`advice.js: ${ranges.length} ranges, ${pts.length}/${frames.length} frames covered, ${clamped} keep values clamped to the limit${bad ? `, ${bad} unreadable part files` : ''}`);

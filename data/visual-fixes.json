@@ -1,0 +1,57 @@
+[
+ {
+  "route": "R-A1-S",
+  "d": 1560,
+  "kind": "speed",
+  "v": 50,
+  "text": "Entering Dizy: village limit 50",
+  "sev": 2,
+  "lat": 46.632146,
+  "lon": 6.496701,
+  "src": "lead-review"
+ },
+ {
+  "route": "R-A1-S",
+  "d": 1926,
+  "kind": "speed",
+  "v": 30,
+  "text": "Village lanes: 30 zone, very slow (inferred)",
+  "sev": 2,
+  "lat": 46.634927,
+  "lon": 6.494484,
+  "src": "lead-review"
+ },
+ {
+  "route": "R-A1-S",
+  "d": 2330,
+  "kind": "speed",
+  "v": 50,
+  "text": "Back on Route de Cossonay in Dizy: 50",
+  "sev": 2,
+  "lat": 46.633854,
+  "lon": 6.495611,
+  "src": "lead-review"
+ },
+ {
+  "route": "R-A1-S",
+  "d": 2620,
+  "kind": "speed",
+  "v": 80,
+  "text": "Leaving Dizy: 80 again (no sign readable, inferred)",
+  "sev": 2,
+  "lat": 46.631711,
+  "lon": 6.497426,
+  "src": "lead-review"
+ },
+ {
+  "route": "L-A1-N",
+  "d": 135,
+  "kind": "speed",
+  "v": 60,
+  "text": "60 sign just after the stop (towards Cossonay)",
+  "sev": 2,
+  "lat": 46.620512,
+  "lon": 6.505619,
+  "src": "lead-review"
+ }
+]

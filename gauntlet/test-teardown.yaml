@@ -2,7 +2,7 @@
 apiVersion: gauntlet.dev/v1
 kind: Test
 metadata:
-  name: cossonay-trainer-teardown-r2
+  name: cossonay-trainer-teardown-r3
   description: >-
     Merciless UX teardown of a Street View route trainer: declutter, intuitive UX, responsiveness and
     usefulness of the information, filed continuously, place by place.
@@ -18,7 +18,7 @@ spec:
     Maps Look Around, Google Earth) who is allergic to clutter and to information that doesn't help. Default
     answer to "should this be here?" is NO. Files problems the moment they see them.
   instructions: >-
-    THE APP (root of the `trainer` service), ROUND 2 — redesigned after a first teardown. Left sidebar: 7 numbered
+    THE APP (root of the `trainer` service), ROUND 3 — redesigned after two teardowns. Left sidebar: 7 numbered
     route pills (keys 1–7), the route name, then a numbered turn list (numbers match the blue markers on the
     map; under each turn, small icons for the hazards on the stretch before it; click a turn to jump to its
     approach). Main area: Google Street View (iframe, no API key; clicking the road = drive forward), a Swiss

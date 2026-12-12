@@ -64,7 +64,7 @@ function nodeKind(t) {
     case 'bus_stop': return ['bus', `Bus stop${t.name ? ' ' + t.name : ''}: a bus pulling out has priority in town`, 1];
     case 'crossing': {
       if (t.crossing === 'traffic_signals') return ['crossing', 'Pedestrian crossing with lights', 1];
-      return ['crossing', 'Pedestrian crossing: pedestrians waiting have priority, be ready to stop', 2];
+      return ['crossing', 'Zebra crossing: stop for waiting pedestrians', 1];
     }
   }
   if (t.traffic_calming) return ['calming', ({ bump: 'Speed bump', hump: 'Speed hump', table: 'Raised table', island: 'Traffic island: keep right', chicane: 'Chicane: give way to oncoming traffic as signed', choker: 'Road narrows', mini_bumps: 'Speed bumps' })[t.traffic_calming] || 'Traffic calming', 1];
@@ -153,11 +153,33 @@ for (const r of routes) {
           if (angDiff(hdg(r, p.d - 30, p.d), hdg(src, sp.d - 30, sp.d)) > 45) continue;
           if (angDiff(hdg(r, p.d, p.d + 40), hdg(src, sp.d, sp.d + 40)) > 45) continue;
         }
-        labels.push({ d: Math.round(p.d), kind: v.kind, text: v.text, sev: v.sev ?? 2, src: 'visual', v: v.v });
+        const lab = { d: Math.round(p.d), kind: v.kind, text: v.text, sev: v.sev ?? 2, src: 'visual', v: v.v };
+        if (v.kind === 'speed' && sp && src !== r) {   // a shared limit only holds until the two routes part ways
+          let t = 0; while (t < 8000 && Math.hypot(...((a, b) => [a[0] - b[0], a[1] - b[1]])(ptAt(r, p.d + t), ptAt(src, sp.d + t))) < 30) t += 20;
+          lab.until = Math.round(p.d + t);
+        }
+        labels.push(lab);
       }
     } else if (v.route === r.id) labels.push({ d: Math.round(v.d), kind: v.kind, text: v.text, sev: v.sev ?? 2, src: 'visual', v: v.v });
   }
 
+  // Street View labels are specific; generic OSM labels next to them are noise
+  const vis = labels.filter(l => l.src === 'visual');
+  for (let k = labels.length - 1; k >= 0; k--) {
+    const l = labels[k]; if (l.src !== 'osm') continue;
+    const near = vis.some(v => Math.abs(v.d - l.d) < (l.kind === 'give_way' || l.kind === 'stop' ? 60 : 30));
+    if (near && l.kind !== 'level_crossing' && l.kind !== 'school') labels.splice(k, 1);
+  }
+  // drop turn advice that contradicts what this route actually does at the nearest turn (labels shared from routes that turn elsewhere)
+  const dirOf = t => /\bturn(ing)? left|\bleft into|\bleft onto/i.test(t) ? 'left' : /\bturn(ing)? right|\bright into|\bright onto/i.test(t) ? 'right' : /\bgo straight|\bstraight on|\bstraight \(/i.test(t) ? 'straight' : null;
+  for (let k = labels.length - 1; k >= 0; k--) {
+    const l = labels[k], want = dirOf(l.text); if (!want) continue;
+    const st = r.steps.filter(x => x.type !== 'depart' && Math.abs(x.d - l.d) < 60).sort((a, b) => Math.abs(a.d - l.d) - Math.abs(b.d - l.d))[0];
+    if (!st) continue;
+    const has = /left/.test(st.mod) ? 'left' : /right/.test(st.mod) ? 'right' : 'straight';
+    const ex = st.exit && /roundabout|rotary/.test(st.type);   // roundabout advice speaks in exits; skip unless it clearly contradicts
+    if (!ex && has !== want) labels.splice(k, 1);
+  }
   // de-duplicate same kind within 40 m (keep the highest severity / visual first)
   labels.sort((a, b) => a.d - b.d);
   const out = [];
@@ -171,7 +193,10 @@ for (const r of routes) {
   const seen = out.filter(l => l.kind === 'speed' && l.v);
   if (seen.length) {
     const osm = r.speed.filter(s => !seen.some(l => Math.abs(l.d - s.d) < 150));
-    const merged = [...osm, ...seen.map(l => ({ d: l.d, v: l.v, seen: true }))].sort((a, b) => a.d - b.d);
+    const osmAt = d => { let v = null; for (const x of r.speed) if (x.d <= d) v = x.v; return v; };
+    const ends = seen.filter(l => l.until != null && l.until < len && !seen.some(o => o.d > l.d && o.d <= l.until))
+      .map(l => ({ d: l.until, v: osmAt(l.until) })).filter(x => x.v != null);
+    const merged = [...osm, ...ends, ...seen.map(l => ({ d: l.d, v: l.v, seen: true }))].sort((a, b) => a.d - b.d);
     r.speed = merged.filter((s, k) => k === 0 || s.v !== merged[k - 1].v);
   }
   r.labels = out.filter(l => l.kind !== 'speed');   // speed is shown by the roundel, not as a label
@@ -189,6 +214,16 @@ function nearJunction(r, i) {
   return angDiff(brg(a, b), brg(b, c)) > 25;
 }
 
-for (const r of routes) { delete r._xy; delete r._cum; }
+// short names: what you do at the TCS stop, then the gist
+const NAMES = {
+  'L-A1-N': 'Stop → left · A1 to La Sarraz, back on route 9',
+  'R-A1-S': 'Stop → right · Dizy, A1 from La Sarraz to Cossonay',
+  'L-N-A1-S': 'Stop → left · north to La Sarraz, A1 to Cossonay',
+  'L-A1-LSN': 'Stop → left · A1 to Crissier, back via Vufflens',
+  'R-COUNTRY': 'Stop → right · villages, no motorway',
+  'L-DAILLENS': 'Stop → left · Penthalaz, Daillens, Lussery',
+  'L-TOWN': 'Stop → left · short loop via Gollion',
+};
+for (const r of routes) { delete r._xy; delete r._cum; if (NAMES[r.id]) r.name = NAMES[r.id]; delete r.note; }
 writeFileSync(here + 'routes.js', 'window.ROUTES = ' + JSON.stringify(routes) + ';\n');
 console.log('wrote routes.js');

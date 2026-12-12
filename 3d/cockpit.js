@@ -43,18 +43,19 @@
   // cam: fwd/right/up offset of the mirror camera from the driver's eye (m), turn = degrees towards that side when facing backwards,
   // fov = horizontal field of view, pitch = downward tilt. w/h: size in CSS px at a 1280 px wide window.
   const M = {
-    rear:  { w: 330, h: 100, yaw: 13,  fov: 40, turn: 0,   pitch: -2.2, cam: [-2.0, 0.37, 0.05] },
-    left:  { w: 214, h: 128, yaw: -54, fov: 30, turn: 13,  pitch: -4,   cam: [-0.3, -0.95, -0.12] },
+    rear:  { w: 330, h: 100, yaw: 9,   fov: 40, turn: 0,   pitch: -2.2, cam: [-2.0, 0.37, 0.05] },
+    left:  { w: 214, h: 128, yaw: -66, fov: 30, turn: 13,  pitch: -4,   cam: [-0.3, -0.95, -0.12] },
     right: { w: 184, h: 112, yaw: 66,  fov: 34, turn: -15, pitch: -4,   cam: [-0.3, 1.55, -0.12] },
   };
 
   // ------------------------------------------------------------------ DOM
-  let root, dash, wheel, pillars = {}, sill, helpAdded = false;
+  let root, mroot, dash, wheel, pillars = {}, sill, helpAdded = false;
   function build() {
     const css = document.createElement('style'); css.textContent = `
-#ck{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden}
-#ck>*{position:absolute;left:0;top:0;will-change:transform,opacity}
-body.fly #ck,body.ck-off #ck{display:none}
+#ck,#ckMir{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+#ckMir{z-index:11}
+#ck>*,#ckMir>*{position:absolute;left:0;top:0;will-change:transform,opacity}
+body.fly #ck,body.ck-off #ck,body.fly #ckMir,body.ck-off #ckMir{display:none}
 body.ck-full #car{display:none}
 body.ck-mirrors #ck .ckFrame{display:none}
 #ckDash{left:-15%!important;top:auto!important;bottom:0;width:130%;height:21vh}
@@ -108,10 +109,11 @@ body.ck-mirrors #ck .ckFrame{display:none}
   <circle cx="50" cy="50" r="15" fill="#14171c" stroke="#2c323c" stroke-width="1"/>
   <rect x="48.6" y="2" width="2.8" height="6.4" fill="#c9ced6" opacity=".8"/>
 </svg>
-<div id="ckPL" class="ckFrame ckPil"></div><div id="ckPR" class="ckFrame ckPil"></div>
-${['rear', 'left', 'right'].map(k => `<div id="ckM${k}" class="ckM"><canvas></canvas><div class="ckIc">${car}</div></div>`).join('')}`;
-    document.body.appendChild(root);
-    const q = s => root.querySelector(s);
+<div id="ckPL" class="ckFrame ckPil"></div><div id="ckPR" class="ckFrame ckPil"></div>`;
+    mroot = document.createElement('div'); mroot.id = 'ckMir'; mroot.setAttribute('aria-hidden', 'true');
+    mroot.innerHTML = `${['rear', 'left', 'right'].map(k => `<div id="ckM${k}" class="ckM"><canvas></canvas><div class="ckIc">${car}</div></div>`).join('')}`;
+    document.body.appendChild(root); document.body.appendChild(mroot);
+    const q = s => root.querySelector(s) || mroot.querySelector(s);
     dash = q('#ckDash'); wheel = q('#ckWheel'); sill = q('#ckSill');
     pillars = { L: q('#ckPL'), R: q('#ckPR'), BL: q('#ckPBL'), BR: q('#ckPBR') };
     for (const k in M) { const m = M[k]; m.el = q('#ckM' + k); m.cv = m.el.firstChild; m.ctx = m.cv.getContext('2d', { alpha: false }); m.key = k; m.drawn = false; }
@@ -140,7 +142,9 @@ ${['rear', 'left', 'right'].map(k => `<div id="ckM${k}" class="ckM"><canvas></ca
         contextOptions: { webgl: { alpha: false, antialias: false, powerPreference: 'low-power' } },
       });
       const sc = W.scene, g = sc.globe;
-      g.baseColor = C.Color.fromCssColorString('#7d8f6b'); g.depthTestAgainstTerrain = true; g.tileCacheSize = 160;
+      g.baseColor = C.Color.fromCssColorString('#7d8f6b'); sc.backgroundColor = C.Color.fromCssColorString('#a9c8e8');
+      g.depthTestAgainstTerrain = false;   // the mirror terrain is coarser than the main view's: cars must not sink into it
+      g.tileCacheSize = 160;
       g.preloadSiblings = false; g.preloadAncestors = true; g.enableLighting = false; g.showGroundAtmosphere = true;
       g.maximumScreenSpaceError = 3; g.loadingDescendantLimit = 8;
       sc.fog.enabled = true; sc.fog.density = 0.0003; sc.fog.minimumBrightness = 0.35; sc.highDynamicRange = false;
@@ -153,7 +157,7 @@ ${['rear', 'left', 'right'].map(k => `<div id="ckM${k}" class="ckM"><canvas></ca
       C.Cesium3DTileset.fromUrl('https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json',
         { maximumScreenSpaceError: 6, dynamicScreenSpaceError: true, cacheBytes: 96e6, maximumCacheOverflowBytes: 64e6 })
         .then(t => { if (W) { wBld = t; sc.primitives.add(t); wQuality = -1; } }).catch(e => console.warn('cockpit: mirror buildings failed', e));
-      wReady = true; CK.stats.live = true; CK._widget = W;
+      wReady = true; CK.stats.live = true; CK._widget = W; CK._twins = twins; CK._M = M;
     } catch (e) { console.warn('cockpit: live mirrors unavailable, using 2D mirrors:', e && e.message || e); wFailed = true; W = null; CK.stats.live = false; }
   }
   let wQuality = -1;
@@ -213,7 +217,7 @@ ${['rear', 'left', 'right'].map(k => `<div id="ckM${k}" class="ckM"><canvas></ca
     const x = m.ctx, w = m.cv.width, h = m.cv.height;
     if (m.key === 'rear') {
       x.fillStyle = 'rgba(12,14,18,.9)'; x.beginPath(); x.moveTo(0, h); x.lineTo(0, h * 0.86); x.quadraticCurveTo(w / 2, h * 0.8, w, h * 0.86); x.lineTo(w, h); x.fill();
-      for (const cx of [0.2, 0.8]) { x.beginPath(); x.ellipse(w * cx, h * 0.98, w * 0.075, h * 0.3, 0, Math.PI, 0); x.fill(); }
+      for (const cx of [0.17, 0.83]) { x.beginPath(); x.ellipse(w * cx, h * 0.98, w * 0.06, h * 0.24, 0, Math.PI, 0); x.fill(); }
       return;
     }
     const s = m.key === 'left' ? 1 : -1, X = t => m.key === 'left' ? w * (1 - t) : w * t;   // t = 0 at the car side of the mirror
@@ -276,7 +280,7 @@ ${['rear', 'left', 'right'].map(k => `<div id="ckM${k}" class="ckM"><canvas></ca
   function glances(pose) {
     if (S.mode !== 'drive') return; const l = pose.look, p = pose.pitchLook || 0;
     mark('left', l <= -35 && l > -100); mark('right', l >= 35 && l < 100); mark('shoulderLeft', l <= -100); mark('shoulderRight', l >= 100);
-    mark('rear', performance.now() < rearUntil || (mode !== 'off' && l >= -2 && l <= 30 && p >= 6));
+    mark('rear', performance.now() < rearUntil || (mode !== 'off' && l >= -8 && l <= 28 && p >= 6));
   }
 
   // ------------------------------------------------------------------ layout: where everything is on screen for the current look
@@ -294,9 +298,9 @@ ${['rear', 'left', 'right'].map(k => `<div id="ckM${k}" class="ckM"><canvas></ca
     const now = performance.now(), big = now < rearUntil;
     for (const k in M) { const m = M[k], w = Math.round(m.w * sc), h = Math.round(m.h * sc); if (m.pw !== w) { m.pw = w; m.el.style.width = w + 'px'; m.el.style.height = h + 'px'; sizeCanvas(m, w, h); }
       let x, y, o = vis(m.yaw), ex = '';
-      if (k === 'rear') { x = px(m.yaw) - w / 2; y = 66 + dy; if (big) { x = Wd / 2 - w / 2; y = 70; o = 1; ex = ' scale(1.75)'; } }
-      else { const lo = 12, hi = Wd - w - 12 - (k === 'right' ? scenW : 0); x = clamp(px(m.yaw) - w / 2, lo, Math.max(lo, hi)); y = Hd - h - Math.round(128 * Math.min(1, Hd / 720)) + clamp(dy, -60, 200); }
-      T(m.el, x, y, ex); m.el.style.opacity = o.toFixed(2); m.el.style.zIndex = big && k === 'rear' ? 12 : ''; m.vis = o > 0.02; }
+      if (k === 'rear') { x = px(m.yaw) - w / 2; y = 80 + dy; if (big) { x = Wd / 2 - w / 2; y = 80; o = 1; ex = ' scale(1.75)'; } }
+      else { const lo = 12, hi = Wd - w - 12 - (k === 'right' ? scenW : 0); x = clamp(px(m.yaw) - w / 2, lo, Math.max(lo, hi)); y = Hd - h - Math.round(150 * Math.min(1, Hd / 720)) + clamp(dy, -60, 200); }
+      T(m.el, x, y, ex); m.el.style.opacity = o.toFixed(2); m.el.style.zIndex = big && k === 'rear' ? 3 : ''; m.vis = o > 0.02; }
     if (mode !== 'full') return;
     // dashboard + bonnet: slides away as the head turns
     const dx = -kx * Math.tan(clamp(look, -70, 70) * rad), away = Math.abs(look), fade = 1 - smooth((away - 35) / 40);
@@ -345,7 +349,7 @@ ${['rear', 'left', 'right'].map(k => `<div id="ckM${k}" class="ckM"><canvas></ca
     const tg = e.target && e.target.tagName; if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT') return;
     if (k === 'c') { CK.setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
       SIM.toast({ full: 'Cockpit + mirrors', mirrors: 'Mirrors only', off: 'Cockpit and mirrors off' }[mode] + ' · C to change', '', 1500); }
-    else if (k === 'y' && mode !== 'off' && S.mode === 'drive') { rearUntil = performance.now() + 1600; }
+    else if (k === 'y' && S.mode === 'drive') { rearUntil = performance.now() + 1600; mark('rear', true); }
   }
 
   CK.init = async sim => {

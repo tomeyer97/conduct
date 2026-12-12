@@ -155,8 +155,9 @@
   const cur = p => p.a.lonlat;
   const roadFace = p => SIM.headingAt(p.d) + (p.side > 0 ? -90 : 90);   // compass heading that looks across the road
   function goKerb(p, dk, speed) { const pts = [cur(p)]; if (Math.abs(dk - p.d) > 5) pts.push(...along(p, p.d + p.dir * 1.5, dk - p.dir * 2.5)); pts.push(off(dk, p.side * kerb(dk)));
-    p.a.setPath(pts); p.a.setSpeed(speed || p.speed); p.kd = dk; p.st = 'toKerb'; }
-  function startTurn(p, t) { p.st = 'turn'; p.t = t; p.a.face(roadFace(p));
+    p.a.setPath(pts); p.a.setSpeed(speed || p.speed); p.kd = dk; p.st = 'toKerb'; cueSeen(p); }
+  const cueSeen = p => { const g = p.d - L.d; if (g > 0 && g < 100) { p.seen = true; p.vHi = Math.max(p.vHi, L.v); } };   // learner's speed when the body language started
+  function startTurn(p, t) { p.st = 'turn'; p.t = t; p.a.face(roadFace(p)); cueSeen(p);
     const zd = p.intent === 'crosser' ? p.zd : p.d; p.cue = { gap: zd - L.d, v: L.v, t: tNow }; }
   function startCross(p, speed) { const dk = p.d, far = -p.side * (hw(dk) + 1.4 + rand() * 0.3), old = p.side; p.side = -old;
     const pts = [cur(p), off(dk + p.dir * 0.4, far)], len = reach(dk, p.dir, rnd(40, 90)); if (len >= 10) pts.push(...along(p, dk + p.dir * 4, dk + p.dir * len, far));
@@ -181,13 +182,13 @@
     // ---- behaviour ----
     if (p.st === 'idle') {   // crosser standing near the zebra: sets off so that it reaches the kerb a few seconds before the learner
       const zg = p.zd - L.d, walkT = Math.abs(p.zd - p.d) / p.speed + 1.2;
-      if (zg > 0 && zg < 320 && zg / Math.max(v, 3) < walkT + 2 + p.trigT) { a.go(); a.setSpeed(p.speed); p.st = 'toKerb'; p.kd = p.zd; } }
+      if (zg > 0 && zg < 320 && zg / Math.max(v, 3) < walkT + 2 + p.trigT) { a.go(); a.setSpeed(p.speed); p.st = 'toKerb'; p.kd = p.zd; cueSeen(p); } }
     else if (p.st === 'walk') {
-      if (p.intent === 'hesitant' && gap > v * 4 + 10 && gap < v * 8 + 28 && pedOK(p.d + p.dir * 5) && !near(R.zebras, p.d, 20)) goKerb(p, p.d + p.dir * 4.5);
+      if (p.intent === 'hesitant' && gap > v * 3 + 8 && gap < v * 5 + 20 && pedOK(p.d + p.dir * 5) && !near(R.zebras, p.d, 20)) goKerb(p, p.d + p.dir * 4.5);
       else if (p.intent === 'distracted' && p.plan !== 'none' && v > 2.5 && gap > 14 && gap < v * p.trigK + 4 && !near(R.zebras, p.d, 10)) {
         if (p.plan === 'step' && fair(p)) startCross(p, 1.25);
         else if (p.plan === 'stepCue' && fair(p, 0.9)) { a.stopIn(0.3); startTurn(p, 0.7); } }
-      else if (p.intent === 'child' && p.plan !== 'none' && gap > v * 2.5 + 8 && gap < v * 5.5 + 25 && (p.plan === 'fake' || fair(p, 1.2))) goKerb(p, p.d + p.dir * 2.5, 2.8);
+      else if (p.intent === 'child' && p.plan !== 'none' && gap > v * 2.5 + 8 && gap < v * 4.6 + 15 && (p.plan === 'fake' || fair(p, 1.2))) goKerb(p, p.d + p.dir * 2.5, 2.8);
       else if (a.arrived) p.gone = true; }
     else if (p.st === 'toKerb') {
       if (!p.child && a.pathLength - a.s < 3.5 && a.v > 0.85) a.setSpeed(0.8);          // slows before the kerb: first cue

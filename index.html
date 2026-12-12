@@ -435,7 +435,7 @@
   const AOI_IC = { crossing: '🚶', school: '🏫', bus: '🚌', junction: '⚠️', priority_right: '⚠️', stop: '🛑', give_way: '🔻', roundabout: '🔄',
     cyclists: '🚲', parked: '🅿️', driveway: '↪', narrow: '↔', bend: '↪', sign: '🪧', motorway: '🛣', other: '•' };
   function adviceAt(p, h) {
-    if (!ADV) return null; const a = Math.round(p[1] * 1500), b = Math.round(p[0] * 1000); let best = null, bd = 22;
+    if (!ADV) return null; const a = Math.round(p[1] * 1500), b = Math.round(p[0] * 1000); let best = null, bd = 35;
     for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (const q of advGrid.get(`${a + x}:${b + y}`) || []) {
       const dh = Math.abs(((q[2] - h) % 360 + 540) % 360 - 180); if (dh > 45) continue;
       const dd = dist(p, [q[1], q[0]]) + dh / 6; if (dd < bd) { bd = dd; best = q; } }

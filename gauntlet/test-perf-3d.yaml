@@ -1,0 +1,70 @@
+# Performance investigation of the 3D drive: where does the frame time go?
+apiVersion: gauntlet.dev/v1
+kind: Test
+metadata:
+  name: cossonay-3d-perf
+  description: >-
+    Profile the 3D drive (CesiumJS + swisstopo 3D tiles + our modules) and find why the frame rate is low:
+    ablate features one by one, profile the main thread, and rank the causes with concrete fixes.
+spec:
+  type: exploratory
+  model: claude-opus-5-5
+  browser: { width: 1440, height: 900 }
+  persona: >-
+    A senior graphics/web-performance engineer (CesiumJS, WebGL, Chrome DevTools) asked to find out why a 3D
+    driving app runs at a low frame rate on the user's real laptop. Methodical: measures before claiming,
+    changes one variable at a time, reports numbers.
+  instructions: >-
+    THE APP: /3d/ on the `trainer` service (http://trainer:8080/3d/). CesiumJS 1.120 from CDN, swisstopo terrain,
+    3D tilesets (buildings, vegetation/trees, swisstlm3d roads/bridges), 10 cm WMTS imagery, plus our modules:
+    core.js (camera/physics/HUD, quality governor: SIM.quality / SIM.setQuality(0..3), G key), perf.js (an
+    in-app profiler: open with ?perf or key I; window.PERF.last / window.__perf gives fps, render ms/frame,
+    per-module JS ms per second (attributed by file), canvas size, MSAA/shadows/quality, extra canvases),
+    signs.js, traffic.js (T toggles ambient traffic), scenarios.js (P toggles), life.js (L toggles pedestrians),
+    audio.js, cockpit.js (mirrors: may create extra Cesium widgets; URL ?cockpit=off|min|full and
+    ?mirrors=2d may exist — read cockpit.js), freedrive.js, weather.js/settings.js (may exist; weather presets
+    add post-process stages). Useful URL params in core.js: ?fast (skip loading wait), ?q=0..3 (quality),
+    ?tlm=0 (no swisstlm3d), ?nowarm (no tile prefetch), ?nops (no sibling preload). Read the sources with curl
+    (http://trainer:8080/3d/core.js etc.) to find the knobs (msaaSamples, resolutionScale, shadows,
+    maximumScreenSpaceError, tileCacheSize, cacheBytes, preloadSiblings, the warm-up prefetch, requestRenderMode).
+    IMPORTANT CONTEXT: this runner renders WebGL in SOFTWARE (SwiftShader), so absolute fps is meaningless
+    and GPU-bound costs are exaggerated; the user's real machine has a GPU (likely Windows Chrome/Edge on a
+    laptop). So: (1) measure RELATIVE costs by ablation, (2) separate CPU main-thread work (our JS, Cesium's
+    update/traversal/culling, tile parsing) from rendering, because CPU-side costs transfer to the real
+    machine, (3) count GPU-heavy settings (MSAA×4 at 1.5 dpr, shadow map size/cascades, number of tilesets,
+    screen-space-error, number of render passes incl. EXTRA CESIUM WIDGETS for mirrors = full scene re-renders,
+    post-process stages) and estimate their real-GPU impact from first principles.
+    The machine is loaded and the runner has a 3 GiB memory limit: use ?q=0 and block heavy layers when a test
+    isn't about them (page route interception), reload between configurations, wait ~20 s per config for
+    tiles, then measure ~15 s.
+    METHOD: (1) Baseline: /3d/?fast&perf on route 1 at d≈700 (Cossonay, buildings) and d≈7200 (A1): record
+    window.__perf every second for 15 s (fps, renderMs, jsPerFrame, per-module ms), plus Performance.getMetrics
+    (ScriptDuration, LayoutDuration, TaskDuration, JSHeapUsedSize) and a CPU profile (Profiler domain) for 10 s —
+    list the top 15 self-time functions with their source file. (2) Ablations, one at a time vs baseline, same
+    spot: q=0/1/2/3; shadows off (viewer.shadows=false); MSAA 1 (scene.msaaSamples=1); resolutionScale 1 and
+    0.75; no buildings / no trees / no tlm (block URLs or hide tilesets: scene.primitives.get(i).show=false);
+    imagery max level 18 vs 20; mirrors off (cockpit param / remove extra widgets); traffic off (T), pedestrians
+    off (L), scenarios off (P), audio off (M); weather presets (if weather.js exists); the warm-up prefetch off
+    (?nowarm); requestRenderMode true when the car is stopped. (3) Look for per-frame waste in our JS: functions
+    called every frame that allocate (Cartesian3/Cartographic creation, array maps), globe.getHeight per actor per
+    frame, entity updates (CallbackProperty, entity collection churn), DOM writes every frame (HUD text/style
+    updates even when unchanged → layout/paint), Leaflet minimap setView every frame, BroadcastChannel posting
+    every frame, scenario/life scans over all labels/actors per frame (O(n²)?), mirror widgets rendering every
+    frame. Quote the code lines.
+    FILE A FINDING per concrete cause with: lens=performance, the measurement (before/after numbers), the code
+    location (file:line), and a concrete fix (exact setting/code change) and its expected gain on a real GPU.
+    Severity: high = large share of frame time on a real GPU or main thread; medium = noticeable; low = small.
+    END with a ranked table: cause → evidence → fix → expected gain, and a recommended default configuration for
+    an ordinary laptop (integrated GPU) and for a gaming GPU.
+  exploratory:
+    enabled: true
+    minutes: 40
+  budget: { maxTurns: 300, maxMinutes: 50 }
+  report:
+    severityScale: [critical, high, medium, low]
+    failOn: critical
+    extraFields:
+      - { name: lens, type: string, description: "performance" }
+      - { name: where, type: string, description: "file:line or setting" }
+      - { name: evidence, type: string, description: "measurements before/after" }
+      - { name: proposal, type: string, description: "exact fix and expected gain" }

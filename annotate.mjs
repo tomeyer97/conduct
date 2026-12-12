@@ -163,6 +163,10 @@ for (const r of routes) {
     } else if (v.route === r.id) labels.push({ d: Math.round(v.d), kind: v.kind, text: v.text, sev: v.sev ?? 2, src: 'visual', v: v.v });
   }
 
+  for (const l of labels) {
+    if (/priority to the right/i.test(l.text) || l.kind === 'priority_right') l.sev = 3;
+    l.text = l.text.replace(/\bblue (A1|motorway)\b/gi, 'green $1').replace(/\s*\bin \d+ ?m\b/gi, '').replace(/\s{2,}/g, ' ');
+  }
   // Street View labels are specific; generic OSM labels next to them are noise
   const vis = labels.filter(l => l.src === 'visual');
   for (let k = labels.length - 1; k >= 0; k--) {
@@ -249,13 +253,13 @@ function nearJunction(r, i) {
 
 // short names: what you do at the TCS stop, then the gist
 const NAMES = {
-  'L-A1-N': 'Stop → left · A1 to La Sarraz, back on route 9',
-  'R-A1-S': 'Stop → right · Dizy, A1 from La Sarraz to Cossonay',
-  'L-N-A1-S': 'Stop → left · north to La Sarraz, A1 to Cossonay',
-  'L-A1-LSN': 'Stop → left · A1 to Crissier, back via Vufflens',
-  'R-COUNTRY': 'Stop → right · villages, no motorway',
-  'L-DAILLENS': 'Stop → left · Penthalaz, Daillens, Lussery',
-  'L-TOWN': 'Stop → left · short loop via Gollion',
+  'L-A1-N': 'A1 north → La Sarraz',
+  'R-A1-S': 'Dizy village + A1 south',
+  'L-N-A1-S': 'Route 9 to La Sarraz + A1 south',
+  'L-A1-LSN': 'A1 to Crissier + Vufflens (long)',
+  'R-COUNTRY': 'Villages, no motorway',
+  'L-DAILLENS': 'Daillens & Lussery, no motorway',
+  'L-TOWN': 'Short loop via Gollion',
 };
 for (const r of routes) { delete r._xy; delete r._cum; if (NAMES[r.id]) r.name = NAMES[r.id]; delete r.note; }
 writeFileSync(here + 'routes.js', 'window.ROUTES = ' + JSON.stringify(routes) + ';\n');

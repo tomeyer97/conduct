@@ -40,7 +40,7 @@
 
   /* ---------- main ---------- */
   #main { position: relative; min-width: 0; overflow: hidden; }
-  #sv { position: absolute; inset: 0; background: #000; }
+  #sv { position: absolute; inset: 0; background: #000; z-index: 0; isolation: isolate; }   /* frames' z-index stays inside */
   #sv iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; transition: opacity .22s ease; }
   #sv iframe.show { opacity: 1; }
   #spin { position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; z-index: 2;
@@ -64,12 +64,15 @@
   #mIc { font-size: 30px; width: 36px; text-align: center; }
   #mDist { font-size: 22px; font-weight: 800; white-space: nowrap; }
   #mTxt { font-size: 16px; font-weight: 600; flex: 1; min-width: 0; }
+  #mSub { margin: 2px 0 0 48px; font-size: 13px; color: #c9d1dc; }
+  #mSub:empty { display: none; }
+  #mSub.s3 { color: #ff8a8c; font-weight: 600; } #mSub.s2 { color: #ffc861; }
   #chips { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
   #chips:empty { display: none; }
   .chip { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 4px 8px; border-radius: 7px; background: var(--panel2); border-left: 4px solid var(--sev1); }
   .chip.s2 { border-left-color: var(--sev2); }
   .chip.s3 { border-left-color: var(--sev3); background: #3a1618; font-weight: 600; }
-  .chip .cd { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .chip .cd { color: #fff; font-weight: 700; font-size: 12px; white-space: nowrap; min-width: 42px; }
 
   #look { position: absolute; top: 0; bottom: 52px; width: 90px; display: none; pointer-events: none; z-index: 3;
     font: 700 13px system-ui; color: #fff; align-items: flex-end; padding: 0 0 140px; }
@@ -83,8 +86,8 @@
   #map.big { width: calc(100% - 28px); height: calc(100% - 80px); bottom: 66px; z-index: 8; }
   #mapClose { position: absolute; top: 10px; right: 10px; z-index: 1000; display: none; padding: 6px 12px; background: #fff; color: #111; font-weight: 700; }
   #map.big #mapClose { display: block; }
-  .me div { width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent;
-    border-bottom: 22px solid #ff3b30; margin: 2px auto 0; filter: drop-shadow(0 0 2px #fff); transform-origin: 50% 60%; }
+  .me div { width: 26px; height: 26px; transform-origin: 50% 50%; filter: drop-shadow(0 0 2px rgba(0,0,0,.6));
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Cpath d='M13 1 L23 24 L13 18 L3 24 Z' fill='%23ff3b30' stroke='white' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat; }
   .mk { background: #2f6be0; color: #fff; border-radius: 50%; font: 700 10px/18px system-ui; text-align: center; border: 1px solid #fff; }
   .leaflet-control-attribution { font-size: 9px !important; line-height: 1.2; }
   #mapBar { position: absolute; top: 6px; left: 6px; z-index: 1000; display: flex; gap: 4px; }
@@ -162,14 +165,14 @@
     <div id="shield" title="Click to drive forward"></div>
     <div id="speed" title="Speed limit">–</div>
     <div id="speedNext"></div>
-    <div id="banner"><div id="mrow"><div id="mIc"></div><div id="mDist"></div><div id="mTxt"></div></div><div id="chips"></div></div>
+    <div id="banner"><div id="mrow"><div id="mIc"></div><div id="mDist"></div><div id="mTxt"></div></div><div id="mSub"></div><div id="chips"></div></div>
     <div id="look"></div>
     <div id="hint" style="display:none">Click or press <b>W</b> to drive · drag or <b>A</b>/<b>D</b> to look around</div>
     <div id="map"><button id="mapClose">✕ Close map</button><div id="mapBar"><span id="mapGrip" draggable="true" title="Drag me off this window to open the map in its own window (e.g. on a second screen)">⠿ drag out</span><button id="mapPop" title="Open the map in its own window">⧉</button></div></div>
     <div id="bar">
       <button id="bBack" title="Back (S)">◀</button>
       <button id="bFwd" title="Forward (W)">▶</button>
-      <button id="bPlay" title="Autoplay (Space)">⏵</button>
+      <button id="bPlay" title="Autoplay (Space)">⏩ Auto</button>
       <div id="prog" title="Click to jump" role="slider" aria-label="Position on route"><div class="track"></div><div class="fill"></div></div>
       <span id="pos"></span>
       <button id="bList" class="touch-only" title="Turn list" aria-label="Turn list">☰</button>
@@ -218,7 +221,7 @@
     const raw = r.steps.filter(s => s.type !== 'depart'), turns = [];
     raw.forEach((s, k) => {
       const prev = turns[turns.length - 1], nx = raw[k + 1];
-      if (s.type === 'on ramp' && nx && nx.type === 'merge' && nx.d - s.d < 800) { nx._ramp = s.d; return; }
+      if (s.type === 'on ramp' && nx && nx.type === 'merge' && nx.d - s.d < 800) { nx._ramp = s.d; s._merge = nx; }
       if (prev && s.d - prev.d < 40 && /turn|end of road/.test(prev.type) && /turn|end of road/.test(s.type) && !prev.exit && !s.exit) { turns[turns.length - 1] = s; return; }
       if (prev && s.d - prev.d < 60 && (s.mod === 'straight' || s.type === 'fork' || s.type === 'continue' || s.type === 'arrive' || (road(s) && road(s) === road(prev)))) return;
       turns.push(s);
@@ -236,6 +239,7 @@
   const onMotorway = (r, d) => r._mw.some(([a, b]) => d > a + 50 && d < b - 700);
   const nextTurn = (r, d) => r.turns.find(t => t.d > d + 2);
   // Samples: small steps near turns, normal in between, big on the motorway; always one "at the line" just before a turn.
+  const BAD_PANOS = [[6.508262, 46.618733, 30]];   // [lon, lat, radius m]: indoor 360° shots (wine shop at the Route de Dizy roundabout)
   function samples(r) {
     const out = []; let d = 0;
     while (d < r._len) {
@@ -252,13 +256,17 @@
       const h = nt && nt.d - d <= 25 && d >= 15 ? bearing(pointAt(r, d - 15), p)
         : d + 20 <= r._len ? bearing(p, pointAt(r, d + 20)) : bearing(pointAt(r, d - 20), p);
       return { d, p, h };
+    }).map((x, k, all) => {   // inside a bad-pano zone: keep the image of the last good position (heading still updates)
+      if (!BAD_PANOS.some(([lo, la, rad]) => dist(x.p, [lo, la]) < rad)) return x;
+      for (let j = k - 1; j >= 0; j--) if (!BAD_PANOS.some(([lo, la, rad]) => dist(all[j].p, [lo, la]) < rad)) return { ...x, img: all[j].p };
+      return x;
     });
   }
 
   // ---------- words ----------
   const ORD = { 1: '1st', 2: '2nd', 3: '3rd', 4: '4th', 5: '5th' };
   const ARROW = { left: '⬅', right: '➡', 'slight left': '↖', 'slight right': '↗', 'sharp left': '↰', 'sharp right': '↱', straight: '⬆', uturn: '⤺' };
-  const ICON = { stop: '🛑', give_way: '🔻', priority_right: '⚠️', junction: '⚠️', roundabout: '🔄', lane: '🛣', sign: '🪧', crossing: '🚶',
+  const ICON = { stop: '🛑', give_way: '🔻', priority_right: '⚠️', junction: '⚠️', roundabout: '🔄', lane: '↱', sign: '🪧', crossing: '🚶',
     school: '🏫', hazard: '⚠️', motorway: '🛣', note: 'ℹ️', bus: '🚌', signals: '🚦', level_crossing: '🚂', calming: '〰️', camera: '📷' };
   function road(s) { if (s.name) return s.name; const ref = s.ref ? s.ref.split(';')[0].trim() : ''; return /^\d+$/.test(ref) ? 'route ' + ref : ref; }
   function describe(s, r) {
@@ -275,8 +283,9 @@
           : s.mod === 'straight' ? `Roundabout: straight across${onto}` : `Roundabout: exit to the ${/left/.test(s.mod) ? 'left' : 'right'}${onto}`; break;
       case 'merge': {
         ic = '🛣'; const h = bearing(pointAt(r, s.d), pointAt(r, s.d + 300));
-        txt = `Join the A1 towards ${h > 270 || h < 90 ? 'Yverdon' : 'Lausanne'}`; break; }
-      case 'on ramp': ic = '🛣'; txt = `Motorway entrance${s.dest ? ' → ' + s.dest : ''}`; break;
+        txt = s._ramp != null ? 'Merge onto the A1' : `Join the A1 towards ${h > 270 || h < 90 ? 'Yverdon' : 'Lausanne'}`; break; }
+      case 'on ramp': { ic = '↗'; const mg = s._merge; const h = mg ? bearing(pointAt(r, mg.d), pointAt(r, mg.d + 300)) : null;
+        txt = `Take the A1 ramp${h != null ? ' → ' + (h > 270 || h < 90 ? 'Yverdon' : 'Lausanne') : ''}`; break; }
       case 'off ramp': ic = '↗'; txt = `Exit${s.dest ? ' ' + s.dest.split(',')[0] : ''}`; break;
       case 'fork': txt = `Keep ${/left/.test(s.mod) ? 'left' : 'right'}${onto}`; break;
       case 'arrive': ic = '🏁'; txt = 'Back at the TCS: park'; break;
@@ -291,7 +300,8 @@
       case 'roundabout': case 'rotary': case 'roundabout turn':
         return s.exit === 1 || (!s.exit && /right/.test(s.mod)) ? 'Signal right on approach · give way to traffic on the roundabout'
           : `Give way on entry · signal right after passing exit ${s.exit ? s.exit - 1 : 'before yours'}`;
-      case 'merge': case 'on ramp': return 'Speed up on the ramp · signal left · mirror + blind spot · merge';
+      case 'on ramp': return 'Signal right · follow the green motorway sign';
+      case 'merge': return 'Speed up on the ramp · signal left · mirror + blind spot · merge';
       case 'off ramp': return 'Signal right early · move to the exit lane · brake on the ramp, not before';
       case 'arrive': return '';
     }
@@ -299,7 +309,7 @@
     if (/right/.test(s.mod)) return 'Signal · blind spot for bikes · keep right';
     return '';
   }
-  const approachOf = s => s.type === 'off ramp' ? 600 : s.type === 'merge' ? Math.max(300, s._ramp != null ? s.d - s._ramp + 120 : 0) : s.type === 'on ramp' ? 300 : 60;
+  const approachOf = s => s.type === 'off ramp' ? 600 : s.type === 'merge' ? (s._ramp != null ? 150 : 300) : s.type === 'on ramp' ? 120 : 60;
 
   // ---------- state ----------
   let ri = Math.min(store.get('ri', 0), R.length - 1), r, S = [], i = 0, look = 0;
@@ -326,8 +336,8 @@
   let keepKeys = new Set();
   function showView() {
     const s = S[i], h = (s.h + look + 360) % 360, key = `${ri}:${i}:${Math.round(h)}`;
-    const cur = frameFor(key, svUrl(s.p, h)); keepKeys = new Set([key]); want = cur;
-    for (const j of [i + 1, i + 2]) { if (j >= S.length) continue; const k = `${ri}:${j}:${Math.round(S[j].h)}`; keepKeys.add(k); frameFor(k, svUrl(S[j].p, S[j].h)); }
+    const cur = frameFor(key, svUrl(s.img || s.p, h)); keepKeys = new Set([key]); want = cur;
+    for (const j of [i + 1, i + 2, i - 1, i - 2]) { if (j < 0 || j >= S.length) continue; const k = `${ri}:${j}:${Math.round(S[j].h)}`; keepKeys.add(k); frameFor(k, svUrl(S[j].img || S[j].p, S[j].h)); }   // ahead AND behind, so S is instant too
     if (cur.dataset.ok || !shown) { swapTo(cur); return; }
     $('#spin').classList.add('on'); prune();
     clearTimeout(giveUp); giveUp = setTimeout(() => { if (want === cur) swapTo(cur); }, 4000);   // never wait forever
@@ -405,7 +415,7 @@
     // next maneuver
     const n = r.turns.findIndex(x => x.d > s.d + 2), ban = $('#banner');
     let chips = [];
-    if (n === -1) { $('#mIc').textContent = '🏁'; $('#mDist').textContent = ''; $('#mTxt').textContent = 'Route done. Pick another, or Home to restart'; ban.className = ''; }
+    if (n === -1) { $('#mSub').textContent = ''; $('#mIc').textContent = '🏁'; $('#mDist').textContent = ''; $('#mTxt').textContent = 'Route done. Pick another, or Home to restart'; ban.className = ''; }
     else {
       const st = r.turns[n], d = describe(st, r), m = st.d - s.d;
       $('#mIc').textContent = d.ic; $('#mDist').textContent = fmtD(m); $('#mTxt').textContent = d.txt;
@@ -424,15 +434,17 @@
       const atTurn = m <= approachOf(st) + 40 ? cands[0] : null;
       const atLine = m <= 6 && (st.type === 'end of road' || st.stop || (atTurn && /stop|priority_right|give_way|junction/.test(atTurn.kind)));
       if (atLine) chips.push({ ic: '👀', t: 'At the line: Q look left · E look right · then go', d: null, sev: 3 });
-      if (atTurn) chips.push({ ic: ICON[atTurn.kind] || '⚠️', t: atTurn.text, d: null, sev: atTurn.sev });
+      const sub = $('#mSub'); sub.textContent = atTurn ? atTurn.text : ''; sub.className = atTurn ? 's' + atTurn.sev : '';
+      // a reviewed label that says this plain "turn" is really a mini roundabout wins over the OSM maneuver type
+      if (atTurn && atTurn.kind === 'roundabout' && !/roundabout|rotary/.test(st.type)) { $('#mIc').textContent = '🔄'; if (!/roundabout/i.test($('#mTxt').textContent)) $('#mTxt').textContent = 'Mini roundabout: ' + $('#mTxt').textContent.replace(/^Turn /, 'turn '); }
       // then what else is coming (never things before the turn we just passed), up to 2 chips in total
       const rest = r.labels.filter(l => l.d > prevD && !aboutTurn(l) && !restates(l) && l.d >= s.d - 12 && l.d - s.d <= (l.sev >= 2 ? 150 : 40))
         .sort((a, b) => b.sev - a.sev || a.d - b.d);
       for (const l of rest) { if (chips.length >= 2) break; chips.push({ ic: ICON[l.kind] || '⚠️', t: l.text, d: l.d - s.d, sev: l.sev }); }
       const tip = tipFor(st);
-      if (chips.length < 2 && !atTurn && tip && m < (approachOf(st) + 60)) chips.push({ ic: '💡', t: tip, d: null, sev: 1 });
+      if (!chips.length && !cands.length && tip && m < (approachOf(st) + 60)) chips.push({ ic: '💡', t: tip, d: null, sev: 1 });
     }
-    $('#chips').innerHTML = chips.map(c => `<div class="chip s${c.sev}"><span>${c.ic}</span><span>${esc(c.t)}</span>${c.d != null ? `<span class="cd">${c.d < 5 ? 'now' : fmtD(c.d)}</span>` : ''}</div>`).join('');
+    $('#chips').innerHTML = chips.map(c => `<div class="chip s${c.sev}">${c.d != null ? `<span class="cd">${c.d < 5 ? 'now' : fmtD(c.d)}</span>` : ''}<span>${c.ic}</span><span>${esc(c.t)}</span></div>`).join('');
     // list
     $('#turns').querySelectorAll('.turn').forEach((el, k) => { el.classList.toggle('past', r.turns[k].d <= s.d + 2); el.classList.toggle('next', k === n); });
     const nx = $('#turns .turn.next'); if (nx) nx.scrollIntoView({ block: 'nearest' });
@@ -445,7 +457,7 @@
     // bar
     $('#prog .fill').style.width = (100 * s.d / r._len) + '%';
     $('#pos').textContent = innerWidth < 500 ? `${(s.d / 1000).toFixed(1)}/${(r._len / 1000).toFixed(0)} km` : `${(s.d / 1000).toFixed(1)} / ${(r._len / 1000).toFixed(1)} km`;
-    $('#bPlay').textContent = playing ? '⏸' : '⏵'; $('#bPlay').classList.toggle('on', playing);
+    $('#bPlay').textContent = playing ? '⏸ Pause' : '⏩ Auto'; $('#bPlay').classList.toggle('on', playing);
     sendPos();
     const lk = $('#look'); lk.style.display = look ? 'flex' : 'none'; lk.className = look < 0 ? 'l' : 'r';
     lk.textContent = look ? (look < 0 ? '◀ left' : 'right ▶') : '';

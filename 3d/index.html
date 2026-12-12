@@ -6,6 +6,8 @@
 <title>Cossonay 3D Drive</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🚙%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.120.0/Build/Cesium/Widgets/widgets.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.120.0/Build/Cesium/';</script>
 <script src="https://cdn.jsdelivr.net/npm/cesium@1.120.0/Build/Cesium/Cesium.js"></script>
 <script src="../routes.js"></script>
@@ -34,7 +36,18 @@
   #help b { color: var(--text); } kbd { background: #1f232c; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; font: 600 11px ui-monospace, monospace; color: var(--text); }
   #toast { left: 50%; top: 38%; transform: translate(-50%, -50%); padding: 12px 18px; font-size: 16px; font-weight: 700; display: none; max-width: 560px; text-align: center; }
   #toast.s3 { border-color: var(--sev3); } #toast.ok { border-color: var(--ok); }
-  #load { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: #0f1115; font-size: 16px; color: var(--muted); }
+  #load { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; align-content: center; gap: 14px; background: #0f1115; font-size: 16px; color: var(--muted); text-align: center; }
+  #load .spin { width: 34px; height: 34px; border-radius: 50%; border: 4px solid #2a2f3a; border-top-color: var(--accent); animation: spin 1s linear infinite; margin: 0 auto; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #mini { top: 62px; left: 12px; width: 220px; height: 160px; overflow: hidden; cursor: pointer; background: #1f232c; }
+  #mini .leaflet-tile-pane { filter: saturate(.8) brightness(.95); }
+  .miniMe div { width: 0; height: 0; margin: 1px 3px; border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 20px solid #e3141b; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff); transform-origin: 50% 55%; }
+  #bend { left: 12px; bottom: 96px; padding: 6px 12px; font-weight: 800; color: #fff; background: rgba(190,30,34,.92); border-color: var(--sev3); display: none; }
+  /* the car: bonnet + dashboard edge seen from the driver's seat (left-hand drive: the bonnet's middle is right of the driver) */
+  #car { position: absolute; left: 0; right: 0; bottom: 0; height: 21vh; z-index: 4; pointer-events: none; overflow: hidden; }
+  #bonnet { position: absolute; left: -15%; width: 130%; bottom: 0; height: 100%; transition: opacity .15s; }
+  #cesium canvas { cursor: grab; }
+  body.fly #car, body.fly #bend { display: none; }
   #look { position: absolute; top: 0; bottom: 0; width: 120px; z-index: 5; pointer-events: none; display: none; }
   #look.l { left: 0; background: linear-gradient(90deg, rgba(79,140,255,.45), transparent); display: block; }
   #look.r { right: 0; background: linear-gradient(270deg, rgba(79,140,255,.45), transparent); display: block; }
@@ -42,12 +55,24 @@
 </head>
 <body>
 <div id="cesium"></div>
-<div id="load">Loading Switzerland in 3D (swisstopo terrain, buildings, trees, aerial imagery)…</div>
+<div id="car"><svg id="bonnet" viewBox="0 0 1300 210" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b6470" stop-opacity=".93"/><stop offset=".35" stop-color="#39404a" stop-opacity=".96"/><stop offset="1" stop-color="#1b1f26" stop-opacity=".98"/></linearGradient>
+    <linearGradient id="bg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15181d"/><stop offset="1" stop-color="#0b0d10"/></linearGradient>
+  </defs>
+  <path d="M150,210 C170,150 260,92 420,74 C560,60 860,58 1010,72 C1130,84 1200,130 1230,210 Z" fill="url(#bg1)"/>
+  <path d="M190,150 C240,104 320,86 430,78 C570,66 850,64 1000,76 C1090,84 1150,110 1185,150" fill="none" stroke="#aeb7c4" stroke-opacity=".5" stroke-width="2"/>
+  <path d="M600,66 C596,110 590,160 580,210 M830,64 C836,110 846,160 860,210" fill="none" stroke="#11141a" stroke-opacity=".35" stroke-width="2"/>
+  <path d="M0,210 L0,176 C200,150 420,140 650,140 C880,140 1100,150 1300,176 L1300,210 Z" fill="url(#bg2)"/>
+</svg></div>
+<div id="load"><div class="spin"></div><div id="loadMsg">Loading Switzerland in 3D (swisstopo terrain, buildings, trees, aerial imagery)…</div></div>
+<div id="mini" class="hud"></div>
+<div id="bend" class="hud"></div>
 <div id="pills" class="hud"></div>
 <div id="top" class="hud"><div id="mrow"><span id="mIc"></span><span id="mDist"></span><span id="mTxt"></span></div></div>
 <div id="dash" class="hud"><div id="spd">0<small>km/h</small></div><div id="lim" style="display:none"></div></div>
 <div id="coach" class="hud"><div class="ck"><b id="cKeep"></b><small>km/h</small></div><div><div id="cDo"></div><div id="cLook"></div><div id="cAoi"></div></div></div>
-<div id="help" class="hud"><b>Drive</b>: hold <kbd>W</kbd> gas · <kbd>S</kbd> brake · <kbd>Space</kbd> autopilot<br><b>Look</b>: <kbd>A</kbd>/<kbd>D</kbd>, <kbd>Q</kbd>/<kbd>E</kbd> full, <kbd>R</kbd> ahead<br><kbd>N</kbd>/<kbd>B</kbd> next/prev turn · <kbd>1</kbd>–<kbd>7</kbd> route · <kbd>F</kbd> fly/drive · <kbd>H</kbd> hide this</div>
+<div id="help" class="hud"><b>Drive</b>: hold <kbd>W</kbd> gas · <kbd>S</kbd> brake · <kbd>Space</kbd> autopilot<br><b>Look</b>: drag the mouse, <kbd>A</kbd>/<kbd>D</kbd>, <kbd>Q</kbd>/<kbd>E</kbd> full, <kbd>R</kbd> ahead<br><kbd>N</kbd>/<kbd>B</kbd> next/prev turn · <kbd>1</kbd>–<kbd>7</kbd> route · <kbd>F</kbd> fly/drive · <kbd>G</kbd> graphics · <kbd>H</kbd> hide this</div>
 <div id="toast" class="hud"></div>
 <div id="look"></div>
 <script src="core.js"></script>

@@ -10,7 +10,9 @@ const P = {
   tcsReturn:    [6.5060, 46.6200, 330],     // Route de Dizy just before Ch. de Grand-Verney, heading back to the TCS
   rbtSouth:     [6.5083, 46.6188],          // roundabout Route de Dizy / Rue de la Sarraz
   grandRue:     [6.5075, 46.6160],          // Cossonay centre
-  penthalaz:    [6.5230, 46.6067],          // roundabout near Cossonay-Penthalaz station
+  penthalaz:    [6.5230, 46.6067],          // (on a roundabout: don't use as a waypoint, it makes OSRM lap it)
+  route9MidS:   [6.516420, 46.607984, 138],  // Route de Lausanne (route 9) Cossonay→Penthalaz, southbound
+  route9MidN:   [6.516420, 46.607984, 318],  // same spot, northbound back to Cossonay          // roundabout near Cossonay-Penthalaz station
   grandPre:     [6.5492, 46.5995],          // roundabout before A1 jonction Cossonay
   route9North:  [6.516587, 46.626461, 45],  // route 9 TCS<->La Sarraz, travelling north
   route9South:  [6.516587, 46.626461, 225], // same point, travelling south          // Route de Cossonay towards La Sarraz
@@ -35,25 +37,25 @@ const P = {
 const ROUTES = [
   { id: 'L-A1-N', name: 'LEFT · Penthalaz → A1 north → exit La Sarraz → back via route 9',
     note: 'Left at the stop, through Cossonay centre, down to Penthalaz, A1 at the Cossonay junction towards Yverdon, exit at La Sarraz, back on the route cantonale.',
-    pts: ['start','grandRue','penthalaz','grandPre','a1North','eclepensRd','laSarrazRbt','route9South','tcsReturn','start'] },
+    pts: ['start','grandRue','route9MidS','a1North','eclepensRd','route9South','tcsReturn','start'] },
   { id: 'R-A1-S', name: 'RIGHT · Dizy → La Sarraz → A1 south → exit Cossonay → Penthalaz',
     note: 'Right at the stop towards Dizy, country roads to La Sarraz, A1 at La Sarraz towards Lausanne, exit Cossonay, back up through Penthalaz.',
-    pts: ['start','dizy','laSarrazRbt','eclepensRd','a1South','grandPre','penthalaz','grandRue','tcsReturn','start'] },
+    pts: ['start','dizy','laSarrazRbt','eclepensRd','a1South','route9MidN','grandRue','tcsReturn','start'] },
   { id: 'L-N-A1-S', name: 'LEFT · route 9 north → La Sarraz → A1 south → Cossonay',
     note: 'Left at the stop, roundabout, north on the route cantonale past the TCS to La Sarraz, A1 towards Lausanne, exit Cossonay.',
-    pts: ['start','route9North','laSarrazRbt','eclepensRd','a1South','grandPre','penthalaz','grandRue','tcsReturn','start'] },
+    pts: ['start','route9North','laSarrazRbt','eclepensRd','a1South','route9MidN','grandRue','tcsReturn','start'] },
   { id: 'L-A1-LSN', name: 'LEFT · A1 towards Lausanne → exit → Vufflens-la-Ville → Penthaz → back',
     note: 'A longer one: A1 south from Cossonay, take the next exit, country roads back through Vufflens-la-Ville and Penthaz.',
-    pts: ['start','grandRue','penthalaz','grandPre','a1SouthLow','vufflens','penthalaz','grandRue','tcsReturn','start'] },
+    pts: ['start','grandRue','route9MidS','a1SouthLow','vufflens','route9MidN','grandRue','tcsReturn','start'] },
   { id: 'R-COUNTRY', name: 'RIGHT · Dizy → La Chaux → Senarclens → Gollion → Cossonay (no motorway)',
     note: 'Right at the stop, villages and country roads (80 km/h, priority to the right in villages), back through Cossonay centre.',
     pts: ['start','dizy','laChaux','gollion','penthalaz','grandRue','tcsReturn','start'] },
   { id: 'L-DAILLENS', name: 'LEFT · Penthalaz → Daillens → route 9 → TCS',
     note: 'Left at the stop, Penthalaz, east to Daillens, then back along the route cantonale.',
-    pts: ['start','grandRue','penthalaz','daillens','route9South','tcsReturn','start'] },
+    pts: ['start','grandRue','route9MidS','daillens','route9South','tcsReturn','start'] },
   { id: 'L-TOWN', name: 'LEFT · short Cossonay / Penthalaz / Gollion loop',
     note: 'Short urban loop: roundabouts, Grand\'Rue, station area, Penthaz and back. Good for practising priorities.',
-    pts: ['start','grandRue','penthalaz','gollion','grandRue','tcsReturn','start'] },
+    pts: ['start','grandRue','route9MidS','gollion','grandRue','tcsReturn','start'] },
 ];
 
 const out = [];

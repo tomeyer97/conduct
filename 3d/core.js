@@ -19,8 +19,27 @@
     r._cum = cum; r._len = cum[cum.length - 1];
     r.turns = r.steps.filter(s => s.type !== 'depart');
     r._h = null;   // terrain heights per vertex, filled async
+    // signed curvature (1/m, + = right-hand bend) every 5 m from 20 m chords, and the comfortable bend speed (m/s) derived from it
+    const n = Math.ceil(r._len / 5) + 1, k = new Float32Array(n), vb = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const d = i * 5, a = pointAt(r, d - 20), b = pointAt(r, d), c = pointAt(r, d + 20);
+      const la = dist(a, b), lb = dist(b, c); if (la < 8 || lb < 8) { k[i] = 0; continue; }
+      const dth = angDiff(bearing(b, c), bearing(a, b)); k[i] = Math.abs(dth) < 4 ? 0 : toRad(dth) / ((la + lb) / 2); }
+    for (let i = 0; i < n; i++) { const m = Math.max(Math.abs(k[i]), ((Math.abs(k[i - 1] || 0) + Math.abs(k[i]) + Math.abs(k[i + 1] || 0)) / 3)); vb[i] = m ? Math.max(4.2, Math.min(60, Math.sqrt(2.8 / m))) : 60; }
+    r._k = k; r._vb = vb;
+    // one-lane stretches (motorway slip roads): the OSRM line is already the middle of the lane there
+    r._ramps = []; for (const s of r.steps) { if (s.type === 'merge') r._ramps.push([s.d - 420, s.d + 60]); if (s.type === 'off ramp') r._ramps.push([s.d + 40, s.d + 330]); if (s.type === 'on ramp') r._ramps.push([s.d, s.d + 420]); }
     return r;
   }
+  const angDiff = (a, b) => ((a - b) % 360 + 540) % 360 - 180;   // a - b in (-180, 180]
+  const curvAt = (r, d) => r._k[Math.max(0, Math.min(r._k.length - 1, Math.round(d / 5)))];
+  const bendSpeedAt = (r, d) => r._vb[Math.max(0, Math.min(r._vb.length - 1, Math.round(d / 5)))];
+  // highest speed (m/s) at d from which every bend in the next 150 m can still be reached at its bend speed with gentle braking
+  function bendCap(r, d) { let cap = 99; for (let s = 0; s <= 150; s += 5) { const vb = bendSpeedAt(r, d + s); if (vb < 59) cap = Math.min(cap, Math.sqrt(vb * vb + 2 * 2.8 * s)); } return cap; }
+  // metres right of the centreline where the car drives at d (right lane; ~0 on one-lane slip roads)
+  function laneAt(r, d) { let o = S.laneOffset; for (const [a, b] of r._ramps || []) { if (d > a - 40 && d < b + 40) { const t = Math.min(1, (d - (a - 40)) / 40, ((b + 40) - d) / 40); o = Math.min(o, S.laneOffset * (1 - t) + 0.2 * t); } } return o; }
+  // heading for the driver's eyes: average of several chords, biased ahead (a driver looks into the bend); no steps at polyline vertices
+  function camHeadingAt(r, d) { let sx = 0, sy = 0; for (const o of [-6, -2, 2, 6, 10, 14]) { const a = pointAt(r, Math.max(0, d + o - 7)), b = pointAt(r, Math.min(r._len, d + o + 7)); if (a[0] === b[0] && a[1] === b[1]) continue;
+      const h = toRad(bearing(a, b)); sx += Math.sin(h); sy += Math.cos(h); } return sx || sy ? (toDeg(Math.atan2(sx, sy)) + 360) % 360 : headingAt(r, d); }
   function idxAt(r, d) { const c = r._cum; let lo = 0, hi = c.length - 1; d = Math.max(0, Math.min(d, r._len));
     while (lo < hi - 1) { const m = (lo + hi) >> 1; if (c[m] <= d) lo = m; else hi = m; } return [lo, hi, (d - c[lo]) / ((c[hi] - c[lo]) || 1)]; }
   function pointAt(r, d) { const [lo, hi, t] = idxAt(r, d), L = r.line; return [L[lo][0] + (L[hi][0] - L[lo][0]) * t, L[lo][1] + (L[hi][1] - L[lo][1]) * t]; }
@@ -37,31 +56,84 @@
 
   // ---------------- state ----------------
   const S = { ri: Math.min(store.get('ri', 0), R.length - 1), r: null, d: 0, v: 0, look: 0, mode: 'drive', auto: false, paused: null,
-    keys: {}, laneOffset: 1.6, eye: 1.25 };
+    keys: {}, laneOffset: 1.6, eye: 1.22, lookPitch: 0, loading: true };
   const tickFns = [], routeFns = [];
 
   // ---------------- viewer ----------------
   let viewer;
+  const Q = new URLSearchParams(location.search);
+  const CH = [5.85, 45.75, 10.6, 47.9];   // swisstopo serves imagery only for Switzerland: outside this box every tile is a 400
   async function makeViewer() {
     C.Ion.defaultAccessToken = '';
+    const imagery = new C.UrlTemplateImageryProvider({
+      url: 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg',
+      minimumLevel: 8, maximumLevel: 20,   // level 20 = the native 10 cm pixels; 21+ does not exist (400)
+      rectangle: C.Rectangle.fromDegrees(...CH), credit: '© swisstopo' });
     viewer = new C.Viewer('cesium', {
-      baseLayer: new C.ImageryLayer(new C.UrlTemplateImageryProvider({
-        url: 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', maximumLevel: 20, credit: '© swisstopo' })),
+      baseLayer: new C.ImageryLayer(imagery, { rectangle: C.Rectangle.fromDegrees(...CH) }),
       baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false, navigationHelpButton: false, animation: false,
       timeline: false, fullscreenButton: false, infoBox: false, selectionIndicator: false, requestRenderMode: false,
+      msaaSamples: 4, shadows: false,
       terrain: new C.Terrain(C.CesiumTerrainProvider.fromUrl('https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/', { requestVertexNormals: true })),
     });
-    const sc = viewer.scene;
-    sc.globe.depthTestAgainstTerrain = true; sc.globe.maximumScreenSpaceError = 1.5; sc.globe.tileCacheSize = 400;
-    sc.fog.enabled = true; sc.fog.density = 0.00012; sc.skyAtmosphere.show = true; sc.globe.enableLighting = false;
-    sc.postProcessStages.fxaa.enabled = true;
-    viewer.clock.currentTime = C.JulianDate.fromIso8601('2026-06-15T10:30:00Z');   // pleasant midday sun
-    const add = async (url, opts = {}) => { try { const t = await C.Cesium3DTileset.fromUrl(url, { maximumScreenSpaceError: 8, ...opts }); sc.primitives.add(t); return t; } catch (e) { console.warn('tileset failed', url, e); } };
-    SIM.buildings = await add('https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json', { maximumScreenSpaceError: 4 });
-    SIM.trees = await add('https://3d.geo.admin.ch/ch.swisstopo.vegetation.3d/v1/tileset.json', { maximumScreenSpaceError: 6 });
-    viewer.camera.frustum.fov = toRad(75); viewer.camera.frustum.near = 0.3;
+    const sc = viewer.scene, g = sc.globe;
+    g.baseColor = C.Color.fromCssColorString('#7d8f6b');   // outside Switzerland (no imagery): hazy green instead of blue
+    g.depthTestAgainstTerrain = true; g.tileCacheSize = 1200; g.preloadSiblings = true; g.preloadAncestors = true;
+    g.enableLighting = false; g.showGroundAtmosphere = true;
+    sc.fog.enabled = true; sc.fog.density = 0.00016; sc.fog.minimumBrightness = 0.35; sc.skyAtmosphere.show = true;
+    sc.highDynamicRange = false;
+    viewer.clock.currentTime = C.JulianDate.fromIso8601('2026-06-15T10:30:00Z');   // pleasant midday sun, like the aerial photos
+    viewer.clock.shouldAnimate = false;
+    // more parallel tile downloads: the default 6 per server starves the road ahead when driving
+    C.RequestScheduler.maximumRequestsPerServer = 18; C.RequestScheduler.requestsByServer['wmts.geo.admin.ch:443'] = 18; C.RequestScheduler.requestsByServer['3d.geo.admin.ch:443'] = 18;
+    const add = async (url, opts = {}) => { try { const t = await C.Cesium3DTileset.fromUrl(url, { maximumScreenSpaceError: 8, dynamicScreenSpaceError: true, cacheBytes: 768e6, maximumCacheOverflowBytes: 512e6, ...opts }); sc.primitives.add(t); return t; } catch (e) { console.warn('tileset failed', url, e); } };
+    const [bld, trees, tlm] = await Promise.all([
+      add('https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json', { maximumScreenSpaceError: 3 }),
+      add('https://3d.geo.admin.ch/ch.swisstopo.vegetation.3d/v1/tileset.json', { maximumScreenSpaceError: 6 }),
+      Q.get('tlm') === '0' ? null : add('https://3d.geo.admin.ch/ch.swisstopo.swisstlm3d.3d/v1/tileset.json', { maximumScreenSpaceError: 6 }),   // bridges, walls, masts…
+    ]);
+    SIM.buildings = bld; SIM.trees = trees; SIM.tlm = tlm;
+    viewer.camera.frustum.fov = toRad(75); viewer.camera.frustum.near = 0.25;
+    // sharp on hi-dpi screens, but never more than 1.5x the css pixels
+    viewer.useBrowserRecommendedResolution = false; viewer.resolutionScale = Math.min(devicePixelRatio || 1, 1.5) / (devicePixelRatio || 1);
+    sc.screenSpaceCameraController.enableInputs = false;   // drive mode: the camera is ours (F = fly)
+    // sun shadows from buildings and trees (cheap settings; the governor switches them off on slow GPUs)
+    viewer.shadowMap.size = 2048; viewer.shadowMap.maximumDistance = 260; viewer.shadowMap.softShadows = true; viewer.shadowMap.darkness = 0.5;
+    viewer.terrainShadows = C.ShadowMode.RECEIVE_ONLY;
     SIM.viewer = viewer;
+    setQuality(Q.has('q') ? +Q.get('q') : store.get('q', 3));
   }
+  // quality levels: 3 = everything, 2 = no shadows, 1 = no MSAA + coarser tiles, 0 = low resolution
+  const QN = ['low', 'medium', 'high', 'full'];
+  function setQuality(q) {
+    q = Math.max(0, Math.min(3, q | 0)); S.quality = q; const sc = viewer.scene;
+    viewer.shadows = q >= 3 && Q.get('shadows') !== '0';
+    sc.msaaSamples = q >= 2 ? 4 : 1; sc.postProcessStages.fxaa.enabled = q < 2;
+    sc.globe.maximumScreenSpaceError = [2.4, 1.8, 1.2, 1.1][q];
+    if (SIM.buildings) SIM.buildings.maximumScreenSpaceError = [8, 5, 3, 3][q];
+    if (SIM.trees) SIM.trees.maximumScreenSpaceError = [16, 10, 6, 6][q]; if (SIM.tlm) SIM.tlm.maximumScreenSpaceError = [16, 10, 6, 6][q];
+    const dpr = devicePixelRatio || 1; viewer.resolutionScale = (q === 0 ? 0.75 : Math.min(dpr, 1.5)) / dpr;
+  }
+  // governor: if the frame rate stays low, step the quality down (never up by itself; G cycles by hand)
+  let fps = 60, slowT = 0, readyAt = 0;
+  function govern(dt) {
+    fps += (1 / Math.max(dt, 1e-3) - fps) * Math.min(1, dt * 2); SIM._fps = Math.round(fps);
+    if (S.loading || Q.has('q') || document.hidden || performance.now() - readyAt < 10000) { slowT = 0; return; }
+    slowT = fps < 17 ? slowT + dt : 0;
+    if (slowT > 4 && S.quality > 0) { slowT = 0; setQuality(S.quality - 1); store.set('q', S.quality); console.info('3d: slow frames, quality →', QN[S.quality]); }
+  }
+  // warm the browser cache with the sharpest aerial tiles along the road ahead, so they are there when Cesium asks
+  const warmed = new Set(); let warmQ = [], warmBusy = 0, warmFrom = -1e9;
+  function tileXY(lon, lat, z) { const n = 2 ** z; return [Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.asinh(Math.tan(toRad(lat))) / Math.PI) / 2 * n)]; }
+  function warmAhead() {
+    const r = S.r; if (!r || Math.abs(S.d - warmFrom) < 40) return; warmFrom = S.d; warmQ = [];
+    for (const [z, reach, stepM] of [[20, 320, 12], [19, 700, 25], [18, 1200, 50]]) for (let s = 0; s <= reach; s += stepM) {
+      const p = pointAt(r, S.d + s), [x, y] = tileXY(p[0], p[1], z);
+      for (const [dx, dy] of z === 20 ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] : [[0, 0]]) { const k = `${z}/${x + dx}/${y + dy}`; if (!warmed.has(k)) { warmed.add(k); warmQ.push(k); } } }
+    pumpWarm();
+  }
+  function pumpWarm() { while (warmBusy < 4 && warmQ.length) { const k = warmQ.shift(); warmBusy++;
+    fetch(`https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/${k}.jpeg`, { mode: 'cors', priority: 'low' }).then(x => x.blob()).catch(() => {}).finally(() => { warmBusy--; pumpWarm(); }); } }
 
   // ---------------- terrain heights for the route (so the car sits on the road) ----------------
   async function loadHeights(r) {
@@ -125,27 +197,108 @@
     if (a) { const nums = String(a.keep).match(/\d+/g); if (nums) { const v = Math.min(...nums.map(Number)); return (v === 0 ? 0 : Math.max(10, Math.min(v + 3, lim))) / 3.6; } }
     return lim / 3.6;
   }
-  let autoHold = 0;
+  let autoHold = 0, warnT = 0, accel = 0;
+  function bendWarn(on, txt) { const e = $('#bend'); if (!e) return; if (on) { e.textContent = txt; e.style.display = 'block'; warnT = 1.6; } else if (warnT <= 0) e.style.display = 'none'; }
   function step(dt) {
-    if (S.paused || S.mode !== 'drive') return;
-    const k = S.keys;
+    if (S.paused || S.loading || S.mode !== 'drive') { accel = 0; return; }
+    const k = S.keys, r = S.r, v0 = S.v, cap = bendCap(r, S.d);
+    warnT -= dt;
     if (S.auto) {
-      let tgt = keepTarget();
+      let tgt = Math.min(keepTarget(), cap);
       if (autoHold > 0) { autoHold -= dt; tgt = 0; if (autoHold <= 0) S.v = Math.max(S.v, 2); }
       else if (tgt === 0 && S.v < 0.5) { autoHold = 2.5; }   // stop line: wait, then go
-      const a = tgt > S.v ? 2.2 : -4; S.v = Math.max(0, S.v + a * dt); if ((a > 0 && S.v > tgt) || (a < 0 && S.v < tgt)) S.v = tgt;
+      const a = tgt > S.v ? 2.3 * (1 - S.v / 60) : -Math.min(4, 1.2 + (S.v - tgt) * 0.9); S.v = Math.max(0, S.v + a * dt); if ((a > 0 && S.v > tgt) || (a < 0 && S.v < tgt)) S.v = tgt;
+      bendWarn(false);
     } else {
-      if (k.w) S.v += 2.8 * dt; else if (k.s) S.v -= 7 * dt; else S.v -= 0.5 * dt;
-      S.v = Math.max(0, Math.min(S.v, 36));
+      // petrol-car feel: 0–50 km/h in about 6 s, engine braking when coasting, firm foot brake
+      if (k.s) S.v -= (S.v < 3 ? 4.5 : 6.5) * dt; else if (k.w) S.v += Math.max(0, 2.75 * (1 - S.v / 46)) * dt; else S.v -= (0.35 + 0.0007 * S.v * S.v) * dt;
+      S.v = Math.max(0, Math.min(S.v, 38));
+      // too fast for a bend ahead: the car slows itself (as an instructor's foot would) and says why
+      if (S.v > cap + 0.4) { S.v = Math.max(cap, S.v - 5 * dt); bendWarn(true, `Too fast for the bend: ${Math.round(Math.max(bendSpeedAt(r, S.d), Math.min(cap, S.v)) * 3.6 / 5) * 5} km/h max`); }
+      else bendWarn(false);
     }
-    S.d = Math.min(S.r._len, S.d + S.v * dt);
-    if (S.d >= S.r._len - 1) { S.v = 0; S.auto = false; }
+    S.d = Math.min(r._len, S.d + S.v * dt);
+    if (S.d >= r._len - 1) { S.v = 0; S.auto = false; }
+    accel += ((S.v - v0) / Math.max(dt, 1e-3) - accel) * Math.min(1, dt * 4);
   }
-  function placeCamera() {
+  // camera: driver's eye in the right lane, heading/pitch/roll/height low-pass filtered so nothing jitters
+  const cam = { d: -1e9, ri: -1, h: 0, pitch: 0, roll: 0, g: null, lane: 1.6, look: 0, lookP: 0 };
+  function placeCamera(dt) {
     if (S.mode !== 'drive' || !S.r) return;
-    const r = S.r, h = headingAt(r, S.d);
-    viewer.camera.setView({ destination: cartAt(r, S.d, S.laneOffset, S.eye), orientation: { heading: toRad(h + S.look), pitch: toRad(-4), roll: 0 } });
+    const r = S.r, d = S.d, snap = cam.ri !== S.ri || Math.abs(d - cam.d) > 12 || cam.g == null;
+    const lp = (tc) => snap ? 1 : 1 - Math.exp(-dt / tc);
+    const hT = camHeadingAt(r, d); cam.h = (cam.h + angDiff(hT, cam.h) * lp(0.12) + 360) % 360;
+    cam.lane += (laneAt(r, d) - cam.lane) * lp(0.5);
+    const p = pointAt(r, d), e = toRad(hT + 90), cl = Math.cos(toRad(p[1]));
+    const lon = p[0] + Math.sin(e) * cam.lane / (111320 * cl), lat = p[1] + Math.cos(e) * cam.lane / 110540;
+    const gT = SIM.groundAt(lon, lat, r, d); cam.g += snap ? gT - (cam.g || 0) : (gT - cam.g) * lp(0.18);
+    // pitch follows the slope of the road over the next metres; a little nose-dive/squat with braking/accelerating
+    const pa = pointAt(r, d + 14), ga = SIM.groundAt(pa[0], pa[1], r, Math.min(r._len, d + 14));
+    const slope = Math.max(-0.2, Math.min(0.2, (ga - gT) / 14));
+    const pT = -3.2 + toDeg(Math.atan(slope)) * 0.85 - Math.max(-1.2, Math.min(1.2, accel * 0.22));
+    cam.pitch += (pT - cam.pitch) * lp(0.45);
+    // slight body roll: the car leans out of the bend
+    const rT = Math.max(-2, Math.min(2, -curvAt(r, d) * S.v * S.v * 0.45));
+    cam.roll += (rT - cam.roll) * lp(0.4);
+    cam.look += (S.look - cam.look) * (snap ? 1 : 1 - Math.exp(-dt / 0.09)); cam.lookP += ((S.lookPitch || 0) - cam.lookP) * (snap ? 1 : 1 - Math.exp(-dt / 0.09));
+    cam.d = d; cam.ri = S.ri;
+    const away = Math.min(1, Math.abs(cam.look) / 60);   // looking sideways: level the view
+    viewer.camera.setView({ destination: C.Cartesian3.fromDegrees(lon, lat, cam.g + S.eye),
+      orientation: { heading: toRad(cam.h + cam.look), pitch: toRad(cam.pitch * (1 - away * 0.5) + cam.lookP), roll: toRad(cam.roll * (1 - away)) } });
+    const bn = $('#bonnet'); if (bn) { bn.style.transform = `translateX(${(-cam.look * 1.6).toFixed(1)}%) translateY(${(cam.lookP * 0.9 + Math.abs(cam.look) * 0.25).toFixed(1)}%)`; bn.style.opacity = Math.max(0, 1 - Math.abs(cam.look) / 75); }
   }
+  // mouse / touch drag = look around like Street View (stays where you leave it while stopped, re-centres once you drive)
+  let drag = null, mouseLook = false, recentreT = 0;
+  function initMouseLook() {
+    const cv = viewer.canvas; cv.style.touchAction = 'none';
+    cv.addEventListener('pointerdown', e => { if (S.mode !== 'drive' || e.button > 0) return; drag = { x: e.clientX, y: e.clientY, look: S.look, p: S.lookPitch || 0 }; try { cv.setPointerCapture(e.pointerId); } catch {} cv.style.cursor = 'grabbing'; });
+    cv.addEventListener('pointermove', e => { if (!drag || S.mode !== 'drive') return; const k = toDeg(viewer.camera.frustum.fov) / cv.clientWidth;
+      S.look = Math.max(-170, Math.min(170, drag.look - (e.clientX - drag.x) * k)); S.lookPitch = Math.max(-35, Math.min(40, drag.p + (e.clientY - drag.y) * k)); mouseLook = true; recentreT = 1.2; });
+    const up = () => { drag = null; cv.style.cursor = 'grab'; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.style.cursor = 'grab';
+    cv.addEventListener('dblclick', () => { if (S.mode === 'drive') { S.look = 0; S.lookPitch = 0; mouseLook = false; } });
+  }
+  function recentre(dt) {   // after a mouse look, ease back to straight ahead once the car is moving again
+    if (!mouseLook || drag) return; if (S.v < 2.5) { recentreT = 1.2; return; }
+    recentreT -= dt; if (recentreT > 0) return; const f = Math.exp(-dt / 0.35); S.look *= f; S.lookPitch *= f;
+    if (Math.abs(S.look) < 0.5 && Math.abs(S.lookPitch) < 0.5) { S.look = 0; S.lookPitch = 0; mouseLook = false; }
+  }
+
+  // ---------------- minimap + pop-out map window (same BroadcastChannel protocol as ../index.html) ----------------
+  let mini = null, miniLine = null, miniMe = null, miniWide = false, bcT = 0, detached = false;
+  const ch = 'BroadcastChannel' in window ? new BroadcastChannel('cossonay-trainer') : null;
+  function initMini() {
+    const L = window.L, el = $('#mini'); if (!L || !el) { if (el) el.style.display = 'none'; return; }
+    try {
+      mini = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, zoomSnap: 0.25 }).setView([46.62, 6.506], 16);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(mini);
+      miniMe = L.marker([46.62, 6.506], { interactive: false, icon: L.divIcon({ className: 'miniMe', html: '<div></div>', iconSize: [22, 22] }), zIndexOffset: 1000 }).addTo(mini);
+      el.addEventListener('click', () => { miniWide = !miniWide; if (miniWide && miniLine) mini.fitBounds(miniLine.getBounds(), { padding: [8, 8], animate: false }); else mini.setZoom(16, { animate: false }); updateMini(true); });
+      el.title = 'Click: whole route / follow the car';
+    } catch (e) { console.warn('minimap failed', e); mini = null; el.style.display = 'none'; }
+  }
+  function miniRoute() { if (!mini) return; const L = window.L; if (miniLine) mini.removeLayer(miniLine);
+    miniLine = L.polyline(S.r.line.map(c => [c[1], c[0]]), { color: '#2f6be0', weight: 4, opacity: .85, interactive: false }).addTo(mini); miniWide = false; mini.setZoom(16, { animate: false }); }
+  function updateMini() { if (!mini || !S.r) return; const p = pointAt(S.r, S.d); miniMe.setLatLng([p[1], p[0]]);
+    const a = miniMe.getElement() && miniMe.getElement().firstChild; if (a) a.style.transform = `rotate(${(cam.h + S.look).toFixed(0)}deg)`;
+    if (!miniWide) mini.setView([p[1], p[0]], mini.getZoom(), { animate: false }); }
+  function sendRoute() { if (!ch || !detached || !S.r) return; const r = S.r;
+    ch.postMessage({ type: 'route', id: r.id, name: r.name, line: r.line.map(c => [c[1], c[0]]),
+      turns: r.turns.map((t, k) => ({ n: k + 1, lat: t.loc[1], lng: t.loc[0], text: describe(t, r).txt })),
+      hazards: (r.labels || []).filter(l => l.sev >= 3).map(l => { const p = pointAt(r, l.d); return { lat: p[1], lng: p[0], ic: AOI_IC[l.kind] || '⚠️', text: l.text }; }) }); }
+  function sendPos() { if (!ch || !detached || !S.r) return; const r = S.r, p = pointAt(r, S.d), lim = limitAt(r, S.d);
+    ch.postMessage({ type: 'pos', route: r.id, lat: p[1], lng: p[0], h: ((cam.h + S.look) % 360 + 360) % 360, doneIdx: idxAt(r, S.d)[0],
+      next: r.turns.findIndex(x => x.d > S.d + 2), ic: $('#mIc').textContent, dist: $('#mDist').textContent, txt: $('#mTxt').textContent, speed: lim ? String(lim) : '' }); }
+  const pulse = {};
+  if (ch) ch.onmessage = ({ data: m }) => { try {
+    if (!m || !S.r) return;
+    if (m.type === 'hello') { detached = true; sendRoute(); sendPos(); }
+    else if (m.type === 'dock') detached = false;
+    else if (m.type === 'jumpTurn') { const t = S.r.turns[m.n]; if (t) { S.d = Math.max(0, t.d - approachOf(t)); S.v = Math.min(S.v, 8); } }
+    else if (m.type === 'jumpTo') { const r = S.r; let b = 0, bd = Infinity; for (let j = 0; j < r.line.length; j++) { const dd = dist(r.line[j], [m.lng, m.lat]); if (dd < bd) { bd = dd; b = j; } } S.d = r._cum[b]; S.v = Math.min(S.v, 8); }
+    else if (m.type === 'key' && typeof m.key === 'string') { const ev = { key: m.key, preventDefault() {} }; onKey(ev, true);
+      const k = m.key.toLowerCase(); if (k === 'w' || k === 's' || k === 'arrowup' || k === 'arrowdown') { clearTimeout(pulse[k]); pulse[k] = setTimeout(() => onKey(ev, false), 600); } }   // key-repeat from the map window keeps it held
+  } catch (e) { console.error(e); } };
+  function slowTick(dt) { bcT -= dt; if (bcT > 0) return; bcT = 0.2; updateMini(); sendPos(); warmAhead(); }
 
   // ---------------- routes ----------------
   async function selectRoute(k, d) {
@@ -154,8 +307,11 @@
     await loadHeights(S.r);
     S.d = d ?? 0; S.v = 0; S.auto = false; S.look = 0;
     if (SIM._routeLine) viewer.entities.remove(SIM._routeLine);
-    SIM._routeLine = viewer.entities.add({ polyline: { positions: S.r.line.map(p => C.Cartesian3.fromDegrees(p[0], p[1])), clampToGround: true, width: 3,
-      material: new C.PolylineDashMaterialProperty({ color: C.Color.fromCssColorString('#4f8cff').withAlpha(0.55), dashLength: 24 }) } });
+    // faint guide line in the car's own lane (not on the centreline: the painted markings must stay visible)
+    const gl = []; for (let x = 0; x <= S.r._len; x += 4) { const p = pointAt(S.r, x), e = toRad(camHeadingAt(S.r, x) + 90), o = laneAt(S.r, x);
+      gl.push(C.Cartesian3.fromDegrees(p[0] + Math.sin(e) * o / (111320 * Math.cos(toRad(p[1]))), p[1] + Math.cos(e) * o / 110540)); }
+    SIM._routeLine = viewer.entities.add({ polyline: { positions: gl, clampToGround: true, width: 5, material: C.Color.fromCssColorString('#4f8cff').withAlpha(Q.get('line') === '0' ? 0 : 0.28) } });
+    cam.d = -1e9; warmFrom = -1e9; miniRoute(); sendRoute();
     for (const fn of routeFns) try { fn(S.r) } catch (e) { console.error(e); }
   }
   const approachOf = s => s.type === 'off ramp' ? 600 : s.type === 'merge' ? 200 : 70;
@@ -170,13 +326,14 @@
     switch (k) {
       case 'a': case 'arrowleft': S.look = Math.max(-150, S.look - 45); break;
       case 'd': case 'arrowright': S.look = Math.min(150, S.look + 45); break;
-      case 'q': S.look = -90; break; case 'e': S.look = 90; break; case 'r': S.look = 0; break;
+      case 'q': S.look = -90; break; case 'e': S.look = 90; break; case 'r': S.look = 0; S.lookPitch = 0; mouseLook = false; break;
+      case 'g': setQuality((S.quality + 1) % 4); store.set('q', S.quality); toast('Graphics: ' + QN[S.quality] + (S.quality === 3 ? ' (shadows on)' : ''), '', 1500); break;
       case ' ': e.preventDefault(); S.auto = !S.auto; toast(S.auto ? 'Autopilot: follows the coach speeds, stops at STOP lines' : 'Manual: hold W / S', '', 1500); break;
       case 'n': { const n = S.r.turns.findIndex(t => t.d - approachOf(t) > S.d + 5); if (n >= 0) { S.d = Math.max(0, S.r.turns[n].d - approachOf(S.r.turns[n])); S.v = Math.min(S.v, 8); } break; }
       case 'b': { let n = -1; S.r.turns.forEach((t, j) => { if (t.d - approachOf(t) < S.d - 10) n = j; }); S.d = n >= 0 ? Math.max(0, S.r.turns[n].d - approachOf(S.r.turns[n])) : 0; S.v = Math.min(S.v, 8); break; }
       case 'home': S.d = 0; S.v = 0; break;
-      case 'f': S.mode = S.mode === 'drive' ? 'fly' : 'drive'; viewer.scene.screenSpaceCameraController.enableInputs = S.mode === 'fly';
-        toast(S.mode === 'fly' ? 'Fly mode: mouse to look around the map · F to drive again' : 'Drive mode', '', 1800); break;
+      case 'f': S.mode = S.mode === 'drive' ? 'fly' : 'drive'; viewer.scene.screenSpaceCameraController.enableInputs = S.mode === 'fly'; document.body.classList.toggle('fly', S.mode === 'fly'); cam.d = -1e9; S.v = 0;
+        toast(S.mode === 'fly' ? 'Fly mode: drag / wheel to move around the map · F to drive again' : 'Drive mode', '', 1800); break;
       case 'h': $('#help').style.display = $('#help').style.display === 'none' ? '' : 'none'; break;
       default: if (/^[1-9]$/.test(k) && +k <= R.length) selectRoute(+k - 1);
     }
@@ -199,21 +356,39 @@
     resume() { S.paused = null; $('#toast').style.display = 'none'; },
     toast, describe: s => describe(s, S.r),
     get look() { return S.look; },           // current look offset in degrees (- left, + right)
+    // --- additions (core v2) ---
+    laneAt: (d, r = S.r) => laneAt(r, d),          // metres right of the centreline where the car drives at d
+    curvatureAt: (d, r = S.r) => curvAt(r, d),     // signed curvature 1/m (+ = right-hand bend)
+    bendSpeedAt: (d, r = S.r) => bendSpeedAt(r, d),// comfortable speed (m/s) through the bend at d
+    camHeadingAt: (d, r = S.r) => camHeadingAt(r, d),
+    setQuality, get quality() { return S.quality; }, get loading() { return S.loading; },
     async start() {
       $('#pills').innerHTML = R.map((r, k) => `<button title="${r.name}">${k + 1}</button>`).join('');
       $('#pills').querySelectorAll('button').forEach((b, k) => b.onclick = () => selectRoute(k));
+      const ld = $('#loadMsg') || $('#load'), say = t => { ld.textContent = t; };
+      say('Loading swisstopo terrain, buildings, trees and aerial imagery…');
       await makeViewer();
       addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e => onKey(e, false));
+      addEventListener('blur', () => { S.keys.w = S.keys.s = false; });
+      initMouseLook(); initMini();
       for (const m of [window.SIGNS, window.TRAFFIC, window.SCENARIOS]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
+      say('Measuring the road…');
       await selectRoute(S.ri, 0);
-      $('#load').style.display = 'none';
       let last = performance.now();
       viewer.scene.preRender.addEventListener(() => {
         const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
-        step(dt); for (const fn of tickFns) try { fn(dt, SIM) } catch (e) { console.error(e); }
-        placeCamera(); hud();
+        try { step(dt); recentre(dt); } catch (e) { console.error(e); }
+        for (const fn of tickFns) try { fn(dt, SIM) } catch (e) { console.error(e); }
+        try { placeCamera(dt); hud(); slowTick(dt); govern(dt); } catch (e) { console.error(e); }
       });
-      toast('Hold W to drive · Space = autopilot', '', 3000);
+      // loading screen until the first view has its tiles (or 20 s at most)
+      const t0 = performance.now(); let left = 0; const off = viewer.scene.globe.tileLoadProgressEvent.addEventListener(n => { left = n; });
+      await new Promise(res => { const iv = setInterval(() => { const t = (performance.now() - t0) / 1000;
+        say(`Loading the view from the driver's seat… ${left ? left + ' tiles to go' : ''}`);
+        if ((t > 1.5 && viewer.scene.globe.tilesLoaded) || t > (Q.has('fast') ? 0.1 : 20)) { clearInterval(iv); res(); } }, 200); });
+      off(); S.loading = false; readyAt = performance.now(); $('#load').style.display = 'none';
+      if (ch) ch.postMessage({ type: 'main-hello' });
+      toast('Hold W to drive · Space = autopilot · drag to look around', '', 3500);
     },
   };
 })();

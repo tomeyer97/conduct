@@ -68,7 +68,8 @@
  ],
  "keepright": [
   "Serrez à droite !",
-  "Vous êtes au milieu de la route ! À droite !"
+  "Vous êtes au milieu de la route ! À droite !",
+  "Restez à droite de la ligne !"
  ],
  "generic": [
   "Non, non, non !",
@@ -127,5 +128,47 @@
   "Doucement ! Je ne suis pas un sac de patates !",
   "Ouh là ! Freinez progressivement, s'il vous plaît.",
   "Anticipez, et vous n'aurez pas besoin de freiner comme ça."
+ ],
+ "distance_wet": [
+  "Sur route mouillée, on garde trois secondes !",
+  "Avec cette pluie, vous êtes beaucoup trop près !",
+  "Il pleut ! Augmentez la distance !"
+ ],
+ "visibility": [
+  "Adaptez votre vitesse à la visibilité !",
+  "On ne voit presque rien, et vous roulez à cette vitesse ?",
+  "Avec ce brouillard, levez le pied !"
+ ],
+ "signal_early": [
+  "Pas encore ! Le clignotant, après la sortie précédente.",
+  "Trop tôt, le clignotant. Ça trompe les autres."
+ ],
+ "indicator_on": [
+  "Votre clignotant est encore allumé.",
+  "Le clignotant ! Il faut l'éteindre."
+ ],
+ "why_signal": [
+  "Pourquoi vous clignotez ?",
+  "Vous voulez tourner où, exactement ?"
+ ],
+ "ped_fast": [
+  "Doucement à côté des piétons !",
+  "Il y a du monde sur le trottoir. Ralentissez."
+ ],
+ "bend": [
+  "Trop vite pour ce virage !",
+  "Freinez avant le virage, pas dedans !"
+ ],
+ "lead_brake": [
+  "Attention, devant !",
+  "Il freine ! Regardez devant vous !"
+ ],
+ "mini_left": [
+  "Au mini-giratoire, pas de clignotant à gauche."
+ ],
+ "warn_generic": [
+  "Hmm. Faites attention.",
+  "Attention.",
+  "Soyez plus attentif."
  ]
 }

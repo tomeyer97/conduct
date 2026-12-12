@@ -17,20 +17,40 @@
     [/keep right/i, 'keepright'],
     [/speed|too fast|km\/h over/i, 'speeding'],
   ];
-  let L = null, on = true, last = {}, faults = [], lastAny = 0, startedFor = null, overSince = 0, lastSpeedLine = 0;
-  let lastVoice = performance.now(), talkAfter = 45000 + Math.random() * 35000, slowSince = 0, lastSlow = 0, lastBrake = 0, prevV = 0;
+  let L = null, on = true, last = {}, faults = [], lastAny = -1e9, startedFor = null, overSince = 0, lastSpeedLine = -1e9;
+  let lastVoice = performance.now(), talkAfter = 45000 + Math.random() * 35000, slowSince = 0, lastSlow = -1e9, lastBrake = -1e9, prevV = 0;
   const bag = {};   // small talk: a shuffled bag, so every line comes once before any repeats
   const fromBag = cat => { const arr = L && L[cat]; if (!arr) return null; if (!bag[cat] || !bag[cat].length) bag[cat] = [...arr].sort(() => Math.random() - 0.5); return bag[cat].pop(); };
   try { on = JSON.parse(localStorage.getItem('3d:examiner') ?? 'true'); } catch {}
   const pick = cat => { const arr = L && L[cat]; if (!arr || !arr.length) return null; let i, n = 0; do { i = Math.floor(Math.random() * arr.length); } while (arr.length > 1 && i === last[cat] && ++n < 5); last[cat] = i; return arr[i]; };
-  function say(cat, urgent = true) {
+  function say(cat, urgent = true, isWarn = false) {
     if (!on || !window.VOICE_FR) return; const now = performance.now();
     if (now - lastAny < 2500 && cat !== 'collision') return;       // never a wall of shouting
     const line = pick(cat); if (!line) return; lastAny = now;
     VOICE_FR.say(line, urgent);
-    if (['good', 'start'].includes(cat)) return;
+    if (isWarn || ['good', 'start', 'smalltalk', 'too_slow'].includes(cat)) return;
     faults.push(now); faults = faults.filter(t => now - t < 90000);
     if (faults.length >= 3 && Math.random() < 0.7) { faults = []; setTimeout(() => { const e = pick('escalate'); if (e && on) VOICE_FR.say(e, true); }, 2600); }
+  }
+  const WARN_RULES = [   // ⚠ warnings (no colour class) -> line category
+    [/(seconds|too close|following distance).*(wet|rain)|(wet|rain).*(seconds|too close)/i, 'distance_wet'],
+    [/seconds behind|too close|following distance|keep \d/i, 'distance'],
+    [/visibility/i, 'visibility'],
+    [/too early/i, 'signal_early'],
+    [/left signal is not needed/i, 'mini_left'],
+    [/still on|cancel it/i, 'indicator_on'],
+    [/why are you signalling/i, 'why_signal'],
+    [/signal earlier|indicator|signal/i, 'signal'],
+    [/pedestrian/i, 'ped_fast'],
+    [/keep right|left of the centre/i, 'keepright'],
+    [/bend/i, 'bend'],
+    [/brakes for a parking|car ahead brakes/i, 'lead_brake'],
+  ];
+  const warnCool = {};
+  function warnVoice(text) {
+    let cat = 'warn_generic'; for (const [re, c] of WARN_RULES) if (re.test(text)) { cat = c; break; }
+    const now = performance.now(); if (warnCool[cat] != null && now - warnCool[cat] < 15000) return; warnCool[cat] = now;
+    say(cat, false, true);
   }
   function categorize(text) { for (const [re, cat] of RULES) if (re.test(text)) return cat; return 'generic'; }
   window.EXAMINER = {
@@ -42,6 +62,7 @@
         if (t.style.display === 'none' || !t.textContent) return;
         const txt = t.textContent, cls = t.className;
         if (/\bs3\b/.test(cls)) say(categorize(txt));
+        else if (!/\bok\b/.test(cls) && (/^\s*⚠/.test(txt) || /too close|keep right|signal earlier|indicator still|visibility|too fast past/i.test(txt))) warnVoice(txt);
         else if (/\bok\b/.test(cls) && Math.random() < 0.35 && !/autopilot/i.test(txt)) say('good', false);
       }).observe(t, { attributes: true, childList: true, characterData: true, subtree: true });
       // speeding: over the limit by > 5 km/h for 1.5 s (not on autopilot); much over: the harsher line
@@ -69,6 +90,9 @@
         if (now - overSince > 1500 && now - lastSpeedLine > 15000) { lastSpeedLine = now; say(kmh > lim + 20 ? 'speeding_bad' : 'speeding'); }
       });
       addEventListener('keydown', e => { if (e.key.toLowerCase() === 'u' && !e.ctrlKey && !e.metaKey) { on = !on; try { localStorage.setItem('3d:examiner', JSON.stringify(on)); } catch {} SIM.toast(on ? "L'expert est là (U)" : 'Examiner muted (U)', '', 1500); } });
+      // core's "too fast for the bend" chip
+      const bend = document.getElementById('bend');
+      if (bend) new MutationObserver(() => { if (bend.offsetParent && bend.textContent) warnVoice('bend ' + bend.textContent); }).observe(bend, { attributes: true, childList: true, subtree: true });
       const help = document.getElementById('help'); if (help) help.insertAdjacentHTML('beforeend', '<br><kbd>U</kbd> examiner reactions on/off');
     },
   };

@@ -297,7 +297,7 @@
   // ------------------------------------------------------------------ learner as an obstacle
   const LRN = { lane: 1.6, x: 0, y: 0, hx: 0, hy: 1, v: 0, hl: 2.3, hw: 0.9, d: 0, ok: false };
   function updateLearner() { const r = SIM.route; if (!r) { LRN.ok = false; return; }
-    LRN.lane = (SIM.laneAt ? SIM.laneAt(SIM.d) : 1.6) + (SIM.state.lateral || 0) /* bikes: the learner's sideways offset on rails (overtaking) */; routeXY(r, SIM.d + 0.4, LRN.lane, tmp4); LRN.x = tmp4[0]; LRN.y = tmp4[1]; LRN.hx = tmp4[2]; LRN.hy = tmp4[3]; LRN.v = SIM.v; LRN.d = SIM.d; LRN.ok = SIM.state.mode === 'drive'; }
+    LRN.lane = (SIM.laneAt ? SIM.laneAt(SIM.d) : 1.6) + (SIM.state.lateral || 0) /* bikes: the learner's sideways offset on rails (overtaking) */; routeXY(r, SIM.d + 0.4, LRN.lane, tmp4); LRN.x = tmp4[0]; LRN.y = tmp4[1]; LRN.hx = tmp4[2]; LRN.hy = tmp4[3]; LRN.v = SIM.v; LRN.d = SIM.d; LRN.ok = SIM.state.mode === 'drive' && !(window.PARKING && PARKING.offLane) /* parking: parked at the kerb / in a bay = not an obstacle in the lane */; }
 
   // ------------------------------------------------------------------ actors
   let nextId = 1, carto, scratchPos;
@@ -601,8 +601,8 @@
     for (let k = AMB.queues.length - 1; k >= 0; k--) { const q = AMB.queues[k]; q.cars = q.cars.filter(c => !c.removed);
       if (!q.cars.length || q.d < d - 60) { AMB.queues.splice(k, 1); continue; }
       const tail = q.cars[q.cars.length - 1], g = tail.d - d;
-      if (!q.go && (g < 22 || (g < 45 && v < 2))) { q.go = true; q.t = rnd(1.5, 3); }
-      if (q.go) { q.t -= dt; if (q.t <= 0) { const c = q.cars.find(c => c.waiting); if (c) { c.go(); q.t = q.kind === 'stop' ? rnd(2.6, 4) : rnd(2, 4.5); } else if (!q.cars.some(c => !c.waiting && c.d < q.d - 1)) { AMB.queues.splice(k, 1); } else q.t = 0.5; } } }
+      if (!q.go && g < 150) { q.go = true; q.t = rnd(0.4, 1.4); }   // user: queues waited at empty roundabouts until the learner arrived; now they flow on their own once in view
+      if (q.go) { q.t -= dt; if (q.t <= 0) { const c = q.cars.find(c => c.waiting); if (c) { c.go(); q.t = q.kind === 'stop' ? rnd(2.2, 3.5) : rnd(1.0, 2.5); } else if (!q.cars.some(c => !c.waiting && c.d < q.d - 1)) { AMB.queues.splice(k, 1); } else q.t = 0.5; } } }
     if (!DN.queue && !DN.fol && !DN.bike) return;
     // a queue ahead at the next STOP / give-way / roundabout (drawn once per approach)
     for (const q of Z.qp || []) { const g = q.d - d; if (g < -80 || g > 420) { q.pass = false; continue; }

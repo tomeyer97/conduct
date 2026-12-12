@@ -51,17 +51,15 @@
     vec2 w = u_camW.xy + rel.xy; float h = u_camW.z + rel.z; float dist = length(pEC);
     vec2 mo = vec2(rel.x, -rel.y) * u_k;                         // web-mercator offset from the camera (y down = image rows)
     vec2 uv1 = (u_o1.xy + mo) * u_o1.z, uv2 = (u_o2.xy + mo) * u_o2.z;
-    float fid = 1.0;
-    #ifdef HAS_FEATURE_ID
-    fid = float(fsInput.featureIds.featureId_0);
-    #endif
+    vec2 st1 = vec2(uv1.x, u_flip > 0.5 ? 1.0 - uv1.y : uv1.y), st2 = vec2(uv2.x, u_flip > 0.5 ? 1.0 - uv2.y : uv2.y);   // u_flip stays 0: Cesium keeps typed-array rows as given (checked from above, shots/roofs-aerial.png)
+    float fid = float(fsInput.featureIds.featureId_0) + floor(u_tileSeed);   // building id inside its tile
     float hb = fhash(fid), hb2 = fhash(fid + 17.0), hb3 = fhash(fid + 41.0);
     vec3 col;
     if (n.z > 0.25) {                                            // ---- roof: the real one from the aerial photo
       vec3 def = mix(vec3(0.50, 0.30, 0.24), vec3(0.42, 0.33, 0.30), hb);
       bool in1 = u_o1.w > 0.5 && uv1.x > 0.004 && uv1.y > 0.004 && uv1.x < 0.996 && uv1.y < 0.996;
       bool in2 = u_o2.w > 0.5 && uv2.x > 0.004 && uv2.y > 0.004 && uv2.x < 0.996 && uv2.y < 0.996;
-      col = in1 ? texture(u_ortho1, uv1).rgb : in2 ? texture(u_ortho2, uv2).rgb : def;
+      col = in1 ? texture(u_ortho1, st1).rgb : in2 ? texture(u_ortho2, st2).rgb : def;
       float sl = length(n.xy);
       if (sl > 0.12 && dist < 60.0) {                            // tile rows across the slope, only close up
         float s = dot(w, n.xy / sl) / n.z;                       // metres down the slope
@@ -73,9 +71,9 @@
     } else if (n.z < -0.3) {                                     // ---- underside
       col = vec3(0.35);
     } else {                                                     // ---- wall
-      float g = fground(uv1); bool hasG = g > 0.0; float ag = hasG ? h - g : 3.0;
+      float g = fground(st1); bool hasG = g > 0.0; float ag = hasG ? h - g : 3.0;
       vec3 wall = fpal(hb);
-      wall *= 0.96 + 0.06 * fhash2(floor(w * 2.5) + floor(h * 2.5));        // plaster grain
+      wall *= 0.975 + 0.035 * fhash2(floor(w * 9.0) + floor(h * 9.0));        // plaster grain
       float nl = length(n.xy); vec2 t = nl > 0.01 ? vec2(-n.y, n.x) / nl : vec2(1.0, 0.0);
       float u = dot(w, t);
       float cw = 2.5 + 0.9 * hb2;                                // window spacing of this building
@@ -139,7 +137,7 @@
     const U = C.UniformType, blank = () => new C.TextureUniform({ typedArray: new Uint8Array(16), width: 2, height: 2, repeat: false });
     shader = new C.CustomShader({ lightingModel: C.LightingModel.UNLIT,
       uniforms: { u_enu: { type: U.MAT3, value: C.Matrix3.IDENTITY.clone() }, u_camW: { type: U.VEC3, value: new C.Cartesian3() }, u_k: { type: U.FLOAT, value: 1.45 },
-        u_gamma: { type: U.FLOAT, value: 2.2 },
+        u_gamma: { type: U.FLOAT, value: 2.2 }, u_flip: { type: U.FLOAT, value: 0 }, u_tileSeed: { type: U.FLOAT, value: 0 },
         u_o1: { type: U.VEC4, value: new C.Cartesian4() }, u_o2: { type: U.VEC4, value: new C.Cartesian4() },
         u_ortho1: { type: U.SAMPLER_2D, value: blank() }, u_ortho2: { type: U.SAMPLER_2D, value: blank() }, u_ground: { type: U.SAMPLER_2D, value: blank() } },
       fragmentShaderText: FS });

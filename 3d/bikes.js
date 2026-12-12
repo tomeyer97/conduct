@@ -1,7 +1,7 @@
 // Cossonay 3D Drive — bikes: cyclists ahead in the learner's lane that have to be overtaken, with oncoming traffic that makes it real.
 //
 // Where: two-way roads with a 50–80 limit (villages, country roads), never on the motorway, its ramps or at roundabouts.
-// How often: by the SETTINGS traffic level (light: every 5–7 km · normal: 1.7–2.6 km · heavy: 1.1–1.7 km · rush: 0.7–1.1 km of driving).
+// How often: by the SETTINGS traffic level (light: every 5–7 km · normal: 1.4–2.2 km · heavy: 1.1–1.7 km · rush: 0.7–1.1 km of driving).
 // A cyclist rides at 15–25 km/h (slower uphill), 0.6–0.9 m from the right road edge, wobbling a little; one in four is a group of two.
 //
 // Controls on rails: hold A (or ←) = move the car left, D (or →) = right, 1.5 m/s, from the right road edge to fully in the oncoming lane.
@@ -24,7 +24,7 @@
   const BHW = 0.3, BHL = 0.9, BLEN = 1.8;                  // bicycle half width / half length / length
   const RATE = 1.5, BACK = 1.0;                            // sideways speed with the key held / drifting back (m/s)
   const MIN_OK = 1.5, MIN_FAULT = 1.0;                     // lateral distance to a cyclist: below 1.5 = warning, below 1.0 = fault
-  const LV = { light: { gap: [5000, 7000], first: [1500, 3000], onc: 0.3 }, normal: { gap: [1700, 2600], first: [400, 900], onc: 0.6 },
+  const LV = { light: { gap: [5000, 7000], first: [1500, 3000], onc: 0.3 }, normal: { gap: [1400, 2200], first: [400, 900], onc: 0.6 },
     heavy: { gap: [1100, 1700], first: [300, 700], onc: 0.75 }, rush: { gap: [700, 1100], first: [200, 500], onc: 0.9 } };
   const lv = () => LV[window.SETTINGS ? SETTINGS.get('traffic') : 'normal'] || LV.normal;
   const lim = d => SIM.limitAt(d) || 50;
@@ -42,7 +42,9 @@
     for (const l of r.labels || []) { if (/^(junction|priority_right|stop|give_way|roundabout)$/.test(l.kind)) junc.push(l.d); if (l.kind === 'crossing') zeb.push(l.d); }
     const halt = []; for (const s of r.steps || []) if (s.stop || s.type === 'end of road') halt.push(s.d); for (const l of r.labels || []) if (l.kind === 'stop' || l.kind === 'give_way') halt.push(l.d);
     R = { r, ok, junc, zeb, n, halt }; }
-  const suit = d => !!(R && d >= 0 && R.ok[Math.min(R.n - 1, Math.round(d / 10))]);
+  // road works (roadworks.js: cones, temporary lights, a temporary limit) are never a place for a cyclist encounter or an overtake
+  const inWorks = d => { const W = window.ROADWORKS, zs = W && W.zones; if (!zs || !zs.length) return false; for (const z of zs) if (d > z.a - 170 && d < z.b + 70) return true; return false; };
+  const suit = d => !!(R && d >= 0 && R.ok[Math.min(R.n - 1, Math.round(d / 10))]) && !inWorks(d);
   function suitRun(a, b) { for (let d = a; d <= b; d += 10) if (!suit(d)) return false; return true; }
   const zebras = () => { const L = window.LIFE, z = L && L.route && L.route.zebras; return z && z.length ? R.zeb.concat(z) : R.zeb; };
   const scenBusy = (d, m = 160) => { const SC = window.SCENARIOS; try { return !!(SC && SC.enabled && SC.list && SC.list.some(s => s.st === 'active' || (d > s.trig - m && d < s.end + 40))); } catch { return false; } };
@@ -257,7 +259,7 @@
     if (!S.auto || !e) { if (ap.phase !== 'none') { if (S.auto && ap.phase !== 'follow') sig(null); ap.phase = 'none'; ap.target = null; } return; }
     const SC = window.SCENARIOS; ap.t += dt;
     // close in on the cyclist gently (1.5 m/s²) and sit 3.5 m + 0.8 s behind it (about 8 m): the traffic guard (2.2 m + 0.7 s, hard braking, "too close") is never needed
-    if (e.st === 'behind' && !e.out) { const g = e.rearB - (d + CAR.front), allow = e.vb + Math.sqrt(3 * Math.max(0, g - (3.5 + 0.8 * e.vb))); if (SIM.v > allow) SIM.v = allow; }
+    if (e.st === 'behind' && !e.out) { const g = e.rearB - (d + CAR.front), want = 3.5 + 0.8 * e.vb, allow = g >= want ? e.vb + Math.sqrt(3 * (g - want)) : Math.max(0, e.vb - 0.6 * (want - g)) /* closer than that (the cyclist slowed on a climb): fall back a little */; if (SIM.v > allow) SIM.v = Math.max(allow, SIM.v - 3 * dt); }
     const go = p => { ap.phase = p; ap.t = 0; };
     switch (ap.phase) {
       case 'none': if (e.st === 'behind' && e.rearB - (d + CAR.front) < 30) go('follow'); break;
@@ -267,7 +269,7 @@
       case 'signal': if (SC && SC.hold && v < 3.3) SC.hold();
         if (ap.t > 1.3) { const res = assessE(e, 2.5, true); if (!res.why) go('out'); else { sig(null); e.safeT = 0; go('follow'); } } break;
       case 'out': { let bs = Infinity; for (const a of e.bikes) bs = Math.min(bs, a.P.side - (a.bk ? a.bk.amp : 0));
-        ap.target = Math.min(0, bs - BHW - (MIN_OK + 0.2) - CAR.hw - lane); ap.rate = RATE;
+        ap.target = Math.min(0, bs - BHW - (MIN_OK + (free() ? 0.5 : 0.2)) - CAR.hw - lane); ap.rate = RATE;   // (free steering follows the line less exactly: more margin)
         if (e.st === 'behind' && e.rearB - (d + CAR.front) > 2.5) { const res = assessE(e, 1.5, true); if (res.why && res.why !== 'slow') { sig(null); ap.target = 0; e.safeT = 0; go('abort'); break; } }   // something changed while moving out: tuck back in behind
         if (e.st === 'ahead' && (d - CAR.rear) - e.frontB > BLEN + e.vb * 1.0 + 1.5) { sig('right'); go('back'); } break; }
       case 'abort': ap.target = 0; if (Math.abs(S.lateral) < 0.05) { ap.target = null; go('follow'); } break;
@@ -286,7 +288,7 @@
     const moved = Math.max(0, d - lastD); lastD = d;
     const side = fr ? F.offset : SIM.laneAt(d) + S.lateral;
     // cyclists pedal slower uphill, faster downhill
-    for (const a of mine) if (!a.removed && a.bk) { a.bk.tS -= dt; if (a.bk.tS <= 0) { a.bk.tS = 0.5; const sl = slopeAt(a.d, r), sp = clamp(a.bk.base * (1 - 7 * sl), 10 / 3.6, 30 / 3.6); if (!a.bk.fixed) a.setSpeed(sp); } }
+    for (const a of mine) if (!a.removed && a.bk) { a.bk.tS -= dt; if (a.bk.tS <= 0) { a.bk.tS = 0.5; const sl = slopeAt(a.d, r), sp = clamp(a.bk.base * (1 - 7 * sl), 10 / 3.6, 30 / 3.6); if (!a.bk.fixed) a.setSpeed(clamp(sp, a.cruise - 0.2, a.cruise + 0.3)); /* gradually: a cyclist does not brake for a hill */ } }
     spawner(d, v, moved);
     encounter(dt, d, v, side);
     const inOnc = oncoming(dt, d, v, side);

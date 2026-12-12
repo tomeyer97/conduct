@@ -30,7 +30,7 @@
   const K = { l: false, r: false };            // steering keys
   let mSteer = 0;                              // analogue steering from Shift+mouse / wheel (held, slowly self-centres)
   let prevBrk = false, leftT = 0, warnCool = 0, crashT = 0, crashA = null, gpSeen = false;
-  let autoHold = 0, stopDone = -1e9, goUntil = -1e9;
+  let autoHold = 0, stopDone = -1e9, goUntil = -1e9, detT = 0 /* parking: steering detent timer */;
   const F = window.FREEDRIVE = { _input: null };
 
   // ---------------- geometry helpers ----------------
@@ -123,24 +123,33 @@
     const thr = Math.max(k.w ? 1 : 0, gp ? gp.throttle || 0 : 0), brk = Math.max(k.s ? 1 : 0, gp ? gp.brake || 0 : 0);
     if (gp && (gp.throttle > 0.05 || gp.brake > 0.05)) S.auto = false;
     const brkEdge = brk > 0.1 && !prevBrk; prevBrk = brk > 0.1;
+    const PK = F.parking;   // parking: set by parking.js during a parking exercise ({ precise, vCmd, steerCmd, after })
     if (crashT > 0) { crashT -= dt; car.v = 0; }
+    else if (PK && PK.vCmd != null) { if (PK.vCmd < 0) car.gear = 'R'; else if (PK.vCmd > 0) car.gear = 'D';   // parking: the demo autopilot commands the speed
+      const a = (Math.abs(PK.vCmd) < Math.abs(car.v) ? 3 : 1.2) * dt; car.v += clamp(PK.vCmd - car.v, -a, a); }
     // --- speed: same engine / brake as the rails car (0-50 km/h in ~6 s, engine braking, firm foot brake) ---
     else if (S.auto) autoSpeed(dt);
     else if (car.gear === 'D') {
       if (v0 === 0 && brkEdge) { car.gear = 'R'; SIM.toast('Reverse (max 8 km/h) · W = forward again', '', 1600); }
-      else { if (brk > 0) car.v -= (car.v < 3 ? Math.min(4.5, P.brake) : P.brake) * brk * dt; else if (thr > 0) car.v += Math.max(0, 2.75 * (1 - car.v / 46)) * thr * dt; else car.v -= (0.35 + 0.0007 * car.v * car.v) * dt;
-        car.v = clamp(car.v, 0, P.vMax); }
+      else { if (brk > 0) car.v -= (car.v < 3 ? Math.min(4.5, P.brake) : P.brake) * brk * dt; else if (thr > 0) car.v += Math.max(0, 2.75 * (1 - car.v / 46)) * thr * dt * (PK && PK.precise ? 0.45 : 1); else car.v -= ((PK && PK.precise ? 0.8 : 0.35) + 0.0007 * car.v * car.v) * dt;   // parking: gentle creep
+        car.v = clamp(car.v, 0, PK && PK.precise ? 3.4 : P.vMax); }
     } else {   // reverse: S backs up, W brakes and then selects forward
       if (v0 === 0 && thr > 0) car.gear = 'D';
-      else if (brk > 0) car.v = Math.max(-P.vRev, car.v - 1.6 * brk * dt); else car.v = Math.min(0, car.v + (thr > 0 ? 5 : 0.8) * dt);
+      else if (brk > 0) car.v = Math.max(PK && PK.precise ? -5 / 3.6 : -P.vRev, car.v - (PK && PK.precise ? 1.0 : 1.6) * brk * dt);   // parking: reverse at walking pace (5 km/h)
+      else if (PK && PK.precise) car.v = Math.min(0, car.v + (thr > 0 ? 5 : 1.4) * dt); else car.v = Math.min(0, car.v + (thr > 0 ? 5 : 0.8) * dt);
     }
     // --- steering wheel: rate limited, self-centring, lock shrinks with v² ---
     const v = Math.abs(car.v), dir = (K.r ? 1 : 0) - (K.l ? 1 : 0);
     let tgt, rate;
-    if (S.auto) { tgt = autoSteer(); rate = 3; }
+    if (PK && PK.steerCmd != null) { tgt = PK.steerCmd; rate = 1.3; }   // parking: demo autopilot turns the wheel at a human pace
+    else if (S.auto) { tgt = autoSteer(); rate = 3; }
     else if (gp && (gp.steer || !dir)) { tgt = clamp((gp.steer || 0) + (F._input ? 0 : mSteer), -1, 1); rate = 5; }
     else if (dir) { tgt = dir; rate = car.steer * dir < 0 ? 3.2 : 1.5; }                 // counter-steer is quicker than winding on lock
     else { tgt = mSteer; rate = 0.5 + 2.2 * Math.min(1, v / 4); }                       // hands off: the wheel centres itself (faster when rolling)
+    if (PK && PK.precise && PK.steerCmd == null && !S.auto && v < 2.3 && !(gp && gp.steer)) {   // parking: precision steering at walking pace — the wheel turns slowly,
+      if (dir) { rate = 0.8; if (detT > 0) { detT -= dt; rate = 0; }                                // stays where you leave it (full lock while standing still is possible)
+        else if (car.steer * dir < 0 && Math.abs(car.steer) <= rate * dt) { car.steer = 0; detT = 0.3; rate = 0; } }   // and pauses for a moment at straight ahead
+      else if (mSteer) rate = 1.5; else { tgt = car.steer; detT = 0; } }
     if (mSteer && !F._shift) { const m = 0.35 * Math.min(1, v / 4) * dt; mSteer = Math.abs(mSteer) <= m ? 0 : mSteer - Math.sign(mSteer) * m; }
     car.steer += clamp(tgt - car.steer, -rate * dt, rate * dt);
     const lock = lockAt(v); car.delta = car.steer * lock * deg;
@@ -151,11 +160,13 @@
     [car.lon, car.lat] = move(car.lon, car.lat, car.v * Math.sin(h + beta) * dt, car.v * Math.cos(h + beta) * dt);
     car.h = ((car.h + car.yaw * deg * dt) % 360 + 360) % 360;
     car.accel += ((car.v - v0) / Math.max(dt, 1e-3) - car.accel) * Math.min(1, dt * 4);
+    if (PK && PK.after) try { PK.after(car, dt); } catch (e) { console.error(e); }   // parking: kerb / parked-car contact (may stop the car and put it back)
     crash();
   }
   function crash() { const T = window.TRAFFIC; if (!T || !T.actors || crashT > 0) return; const h = car.h * rad, sh = Math.sin(h), ch = Math.cos(h); let still = false;
     for (const a of T.actors) { if (a.removed || a.x == null) continue; const q = a.lonlat, ex = (q[0] - car.lon) * mLon(car.lat), ny = (q[1] - car.lat) * MLAT;
       if (Math.abs(ex) > 12 || Math.abs(ny) > 12) continue;
+      if (F.parking && a.tag === 'parking') continue;   // parking: parking.js judges contact with the parked cars itself (exact boxes, any speed)
       const f = ex * sh + ny * ch, l = ex * ch - ny * sh, c = Math.abs(a.hx * sh + a.hy * ch), s = Math.sqrt(Math.max(0, 1 - c * c)), hl = a.hl || 2, hw = a.hw || 0.8;
       if (Math.abs(f) > P.halfL + c * hl + s * hw - 0.25 || Math.abs(l) > P.halfW + s * hl + c * hw - 0.2) continue;
       if (a === crashA) { still = true; continue; }          // still touching the one we already hit: let the learner drive away
@@ -166,6 +177,7 @@
 
   // ---------------- road awareness ----------------
   function aware(dt) { const r = S.r, d = car.d, T = window.TRAFFIC, lane = SIM.laneAt(d), v = Math.abs(car.v);
+    if (F.parking && F.parking.precise) { if (T) T.guard = false; leftT = 0; F.keepRight = false; F.offRoute = 0; return; }   // parking: no lane coaching while manoeuvring
     // the traffic guard assumes the learner is in its lane at d: only keep it while that is true (e.g. not while passing on the left)
     if (T) T.guard = guard0 && Math.abs(car.side - (lane + P.eyeLeft)) < 2;
     const twoWay = lane > 1.3 && (SIM.limitAt(d) || 50) < 100, junction = r.turns.some(t => t.d > d - 20 && t.d < d + 30);
@@ -223,7 +235,7 @@ body.fly #free{display:none}`;
     wheelEl.setAttribute('transform', `rotate(${(car.delta * P.ratio).toFixed(1)})`);
     const lane = SIM.laneAt(car.d) + P.eyeLeft; zoneEl.style.left = pct(lane - 1.4); zoneEl.style.width = (2.8 / 12 * 100) + '%'; dotEl.style.left = pct(car.side);
     let w = '';
-    if (S.offRoute || F.offRoute) { const p = SIM.pointAt(car.d), rel = angd(SIM.bearing([car.lon, car.lat], p), car.h);
+    if ((S.offRoute || F.offRoute) && !F.parking /* parking: the bay is off the route on purpose */) { const p = SIM.pointAt(car.d), rel = angd(SIM.bearing([car.lon, car.lat], p), car.h);
       w = `<span id="fdArrow" style="transform:rotate(${rel.toFixed(0)}deg)">⬆</span> Off route (${Math.round(car.off)} m) · Backspace`; }
     else if (F.keepRight) w = 'Keep right';
     else if (crashT > 0) w = 'Crash';
@@ -236,6 +248,8 @@ body.fly #free{display:none}`;
   });
   F.toggle = on => { if (on == null) on = !active; if (on) enter(); else leave(); return active; };
   F.reset = reset;
+  // parking: hooks for parking.js — the live car object (lon, lat, h, v, steer, gear), "I moved the car / S.d on purpose" and (tests) one physics step without rendering
+  F._car = car; F._sync = () => { expD = S.d; outV = Math.abs(car.v); car.d = S.d; }; F._pose = dt => pose(dt);
   F.init = async sim => {
     SIM = sim; S = SIM.state; makeHud(); render();
     // capture phase on window: runs before core's key handlers, so A / D can be taken over while free steering is on

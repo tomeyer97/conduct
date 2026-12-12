@@ -332,7 +332,7 @@
   }
   // mouse look: click the view = pointer lock, the mouse then turns the driver's head (Esc releases); dragging works too (touch / no lock)
   let drag = null, mouseLook = false, mouseT = 0, hinted = false;
-  const clampLook = () => { S.look = Math.max(-150, Math.min(150, S.look)); S.pitchLook = Math.max(-35, Math.min(20, S.pitchLook || 0)); mouseLook = true; mouseT = performance.now(); };
+  const clampLook = () => { const lm = S.lookMax || 150 /* parking: parking.js lets the head turn to ±175° while manoeuvring */; S.look = Math.max(-lm, Math.min(lm, S.look)); S.pitchLook = Math.max(-35, Math.min(20, S.pitchLook || 0)); mouseLook = true; mouseT = performance.now(); };
   function lookHint(t, ms = 6000) { const e = $('#lookHint'); if (!e) return; e.textContent = t; e.style.display = 'block'; clearTimeout(lookHint.t); lookHint.t = setTimeout(() => e.style.display = 'none', ms); }
   function initMouseLook() {
     const cv = viewer.canvas; cv.style.touchAction = 'none';
@@ -483,7 +483,7 @@
       addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e => onKey(e, false));
       addEventListener('blur', () => { S.keys.w = S.keys.s = S.keys.left = S.keys.right = false; });   // bikes: + left / right
       initMouseLook(); initMini();
-      for (const m of [window.SETTINGS, window.WEATHER, window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.LIFE, window.AUDIO, window.VOICE_FR, window.EXAMINER, window.CALMUI, window.COCKPIT, window.FREEDRIVE, window.SIGNALS /* signals: */, window.BIKES /* bikes: */, window.ROADWORKS /* roadworks: last, its panel block wraps the others */]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
+      for (const m of [window.SETTINGS, window.WEATHER, window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.LIFE, window.AUDIO, window.VOICE_FR, window.EXAMINER, window.CALMUI, window.COCKPIT, window.FREEDRIVE, window.SIGNALS /* signals: */, window.BIKES /* bikes: */, window.ROADWORKS /* roadworks: last, its panel block wraps the others */, window.PARKING /* parking: */]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
       say('Measuring the road…');
       await selectRoute(S.ri, 0);
       let last = performance.now();

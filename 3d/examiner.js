@@ -76,6 +76,7 @@
       if (t) new MutationObserver(() => {
         if (t.style.display === 'none' || !t.textContent) return;
         const txt = t.textContent, cls = t.className;
+        if (/^\s*🅿/.test(txt)) return;   // parking: parking.js speaks its own lines (park_* categories)
         if (/\bs3\b/.test(cls)) say(categorize(txt));
         else if (!/\bok\b/.test(cls) && (/^\s*⚠/.test(txt) || /too close|keep right|signal earlier|indicator still|visibility|too fast past/i.test(txt))) warnVoice(txt);
         else if (/\bok\b/.test(cls) && /road works|temporary red light|flagman/i.test(txt)) { if (!/autopilot/i.test(txt)) say('works_good', false); }   // roadworks: praise at the works

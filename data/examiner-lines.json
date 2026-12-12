@@ -236,5 +236,83 @@
  "works_amber": [
   "À l'orange, on s'arrête si on peut. Vous pouviez.",
   "C'était orange. Il fallait s'arrêter."
+ ],
+ "park_parallel": [
+  "Arrêtez-vous à droite, après la voiture grise. Nous allons faire un créneau.",
+  "Faites un créneau dans la place entre ces deux voitures.",
+  "Vous voyez la place à droite, après la voiture grise ? Faites-moi un créneau."
+ ],
+ "park_bay": [
+  "Garez-vous en marche arrière dans la case libre, à droite.",
+  "Vous allez vous garer en marche arrière dans la case libre, à droite."
+ ],
+ "park_more": [
+  "Encore un peu."
+ ],
+ "park_slow": [
+  "Doucement…",
+  "Doucement, doucement."
+ ],
+ "park_stop": [
+  "Stop."
+ ],
+ "park_lock": [
+  "Braquez à fond."
+ ],
+ "park_kerb_warn": [
+  "Attention au trottoir !"
+ ],
+ "park_far": [
+  "Vous êtes trop loin du trottoir."
+ ],
+ "park_car_warn": [
+  "Vous allez toucher la voiture !"
+ ],
+ "park_look": [
+  "Regardez derrière vous !"
+ ],
+ "park_fix": [
+  "Corrigez."
+ ],
+ "park_straight": [
+  "Vous n'êtes pas droit. Corrigez.",
+  "Redressez la voiture."
+ ],
+ "park_line": [
+  "Vous êtes sur la ligne. Corrigez."
+ ],
+ "park_deeper": [
+  "Reculez encore, l'avant dépasse."
+ ],
+ "park_ok": [
+  "C'est bon.",
+  "C'est bon, on peut repartir."
+ ],
+ "park_kerb_fault": [
+  "Vous avez touché le trottoir."
+ ],
+ "park_car_fault": [
+  "Vous avez touché la voiture. C'est une faute éliminatoire."
+ ],
+ "park_cut": [
+  "Vous coupez la route !"
+ ],
+ "park_exit_signal": [
+  "Le clignotant, avant de sortir !"
+ ],
+ "park_exit_look": [
+  "Vous sortez sans regarder ! Et l'angle mort ?"
+ ],
+ "park_signal": [
+  "Le clignotant à droite, avant de vous arrêter."
+ ],
+ "park_many": [
+  "Ça fait beaucoup de corrections."
+ ],
+ "park_missed": [
+  "Vous avez dépassé la place."
+ ],
+ "park_exit_ok": [
+  "Très bien, on continue."
  ]
 }

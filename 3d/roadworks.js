@@ -163,7 +163,7 @@
     const wl = +Q.get('wlim'); if (!two && (wl === 30 || wl === 40) && wl < base) { lim = wl; near = wl === 30; }
     const limStart = a - (two ? 60 : 50), limEnd = b + (two ? 32 : 15), step = base >= 80;
     const z = { id: ++gen, type, a, b, len, left: two, base, lim, near, step, limStart, limEnd, line: two ? a - 22 : null, far: two ? b + 22 : null,
-      coneS: two ? -0.1 : 3.2, outer: two ? -3.5 : 6.8, limits: step ? [{ from: a - 150, to: limStart, v: 60 }, { from: limStart, to: limEnd, v: lim }] : [{ from: limStart, to: limEnd, v: lim }],
+      coneS: two ? -0.1 : 3.35, outer: two ? -3.5 : 6.8, limits: step ? [{ from: a - 150, to: limStart, v: 60 }, { from: limStart, to: limEnd, v: lim }] : [{ from: limStart, to: limEnd, v: lim }],
       from: (step ? a - 150 : limStart) - 5, say: Math.random() < 0.6, active: false, tok: 0, prim: null, ground: null, bb: [], lamps: [], actors: [], workers: [], sig: null, van: null, j: null };
     resetJudge(z); return z;
   }
@@ -193,7 +193,7 @@
       if (z.len >= 90) { const vd = z.a + z.len * rnd(0.6, 0.72); keep.push(vd); try { z.actors.push(T.spawn({ kind: Math.random() < 0.7 ? 'van' : 'truck', color: Math.random() < 0.6 ? '#f28c00' : '#f2f2f0', speed: 0, tag: 'works', path: { route: r, from: vd - 3, to: vd + 3, side: z.left ? -2.0 : 5.0 }, s0: 3 })); } catch (e) { console.warn('roadworks van', e); } }
       const n = 2 + ((Math.random() * 4) | 0);
       for (let i = 0; i < n; i++) { let d = 0, ok = false; for (let t = 0; t < 12 && !ok; t++) { d = rnd(z.a + 5, z.b - 5); ok = free(d); } if (!ok) continue; keep.push(d);
-        const side = z.left ? rnd(-3.0, -1.5) : z.near ? rnd(4.4, 5.6) : rnd(5.8, 6.5), x = Math.random(), mode = x < 0.4 ? 'dig' : x < 0.7 ? 'stand' : 'walk';
+        const side = z.left ? rnd(-3.0, -1.5) : z.near ? rnd(4.8, 5.8) : rnd(6.0, 6.6), x = Math.random(), mode = x < 0.4 ? 'dig' : x < 0.7 ? 'stand' : 'walk';
         try { if (mode === 'walk') { const d2 = clamp(d + (Math.random() < 0.5 ? -1 : 1) * rnd(6, 13), z.a + 3, z.b - 3);
             const a = T.spawn({ kind: 'ped', human: { hivis: true }, path: { route: r, from: d, to: d2, side }, speed: rnd(0.8, 1.2), tag: 'works', solid: false, atEnd: 'stop' });
             z.workers.push({ a, mode, d, d2, side, wait: 0, judged: false }); z.actors.push(a); }
@@ -202,7 +202,7 @@
             z.workers.push({ a, mode, d, side, ph: Math.random() * 6, judged: false }); z.actors.push(a); } } catch (e) { console.warn('roadworks worker', e); } }
     } else {   // mobile works: an orange van creeping along the right edge + a worker walking with it
       try { z.van = T.spawn({ kind: 'van', color: '#f28c00', path: { route: r, from: z.a + 22, to: z.b - 10, side: 4.25 }, speed: 1.1, tag: 'works', atEnd: 'stop', signal: null }); z.actors.push(z.van);
-        const side = z.near ? 4.7 : 6.1, from = z.near ? z.a + 14 : z.a + 24, a = T.spawn({ kind: 'ped', human: { hivis: true }, path: { route: r, from, to: z.b - (z.near ? 17 : 8), side }, speed: 1.1, tag: 'works', solid: false, atEnd: 'stop' });
+        const side = z.near ? 4.9 : 6.2, from = z.near ? z.a + 14 : z.a + 24, a = T.spawn({ kind: 'ped', human: { hivis: true }, path: { route: r, from, to: z.b - (z.near ? 17 : 8), side }, speed: 1.1, tag: 'works', solid: false, atEnd: 'stop' });
         z.workers.push({ a, mode: 'follow', d: from, side, judged: false }); z.actors.push(a); } catch (e) { console.warn('roadworks mobile', e); }
     }
     if (z.type === 'flagman') for (const far of [false, true]) { try { const d = far ? z.far - 2 : z.line + 2, side = far ? -3.7 : 3.7, p = LL(d, side), q = LL(d + (far ? 1 : -1), side);
@@ -279,7 +279,7 @@
     }
     if (capped) for (let i = n - 2; i >= 0; i--) P.lim[i] = Math.min(P.lim[i], Math.sqrt(P.lim[i + 1] ** 2 + 2 * 1.2 * (P.cum[i + 1] - P.cum[i])));
   }
-  const carSide = () => { const F = window.FREEDRIVE; return F && F.active ? F.offset : SIM.laneAt(SIM.d) + (S.lateral || 0); };
+  const carSide = () => { const F = window.FREEDRIVE; return F && F.active ? F.offset : SIM.laneAt(SIM.d) + (S.lateral || 0) + 0.25; };   // car centre, metres right of the centreline (the driver sits ~0.25 m left of it)
   function control(z, dt) {   // the lights / the flagman, and the vehicles that obey them
     const sg = z.sig, d = SIM.d, flag = z.type === 'flagman'; sg.t += dt;
     const fwd = [], onc = [];
@@ -384,7 +384,7 @@
   }
   function autopilot(z, d) {   // brake to the temporary limit before its sign; stop at the temporary line while it is not green
     let cap = Infinity; for (const s of z.limits) { const g = s.from - 5 - d; if (g > -0.6 && g < 220) cap = Math.min(cap, Math.sqrt(((s.v - 1.5) / 3.6) ** 2 + 2 * 1.5 * Math.max(0, g))); }
-    if (z.left && d < z.line - 1.6 && d > z.line - 160) { const st = z.sig.st, gap = z.line - 3 - d;
+    if (z.left && d < z.line - 1.5 && d > z.line - 160) { const st = z.sig.st, gap = z.line - 4 - d;   // stops with the bumper ~1.3 m before the line
       if (st !== 'G' && !(st === 'A' && gap < SIM.v * SIM.v / 7)) { cap = Math.min(cap, gap <= 0.3 ? 0 : Math.sqrt(2 * 1.8 * gap) + 0.3);
         if (gap <= 0.3) { if (z.j.holdD == null) z.j.holdD = d; S.d = Math.min(S.d, z.j.holdD); } }   // standing at the line: no creeping while core's autopilot keeps nudging
       else z.j.holdD = null; }

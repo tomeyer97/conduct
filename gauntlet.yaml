@@ -1,5 +1,6 @@
 # Cossonay route trainer served as a static site (nginx), for UX teardowns.
 apiVersion: gauntlet.dev/v1
+project: gauntlet-dogfood
 kind: App
 metadata: { name: cossonay-route-trainer }
 spec:

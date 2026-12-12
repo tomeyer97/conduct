@@ -1,0 +1,76 @@
+# Aggressive exploratory UX teardown of the 3D drive (swisstopo world + signs + traffic + junction scenarios).
+apiVersion: gauntlet.dev/v1
+kind: Test
+metadata:
+  name: cossonay-3d-teardown-r1
+  description: >-
+    Merciless teardown of the 3D driving trainer: recognisability of the real roads, correctness of Swiss signs
+    and markings, driving feel, traffic realism, fairness and usefulness of the junction scenarios, HUD clutter,
+    performance and bugs.
+spec:
+  type: exploratory
+  model: claude-opus-5-5
+  browser: { width: 1440, height: 900 }
+  persona: >-
+    Two people in one. (1) A learner driver in Vaud whose practical exam is TOMORROW from the TCS centre in
+    Cossonay, tired and stressed, using this tonight to rehearse the hard junctions. (2) A merciless driving-sim
+    and product designer (think BeamNG, Euro Truck Simulator, Apple Maps Look Around) and a Swiss driving
+    instructor in one: allergic to clutter, to wrong traffic rules, to anything that teaches a wrong habit.
+    Default answer to "should this be here?" is NO. Files problems the moment they see them.
+  instructions: >-
+    THE APP: open /3d/ on the `trainer` service (e.g. http://trainer:8080/3d/). It is a CesiumJS 3D world built
+    from swisstopo open data (real terrain, real 3D buildings, real trees, 10 cm aerial imagery as the ground)
+    around Cossonay (Vaud). The learner drives "on rails" along one of 7 likely exam routes (keys 1–7) from the
+    driver's seat: hold W = accelerate, S = brake, Space = autopilot (drives the coach's speeds, waits at STOP
+    lines), A/D = look 45°, Q/E = look 90°, R = look ahead, N/B = next/previous turn, F = fly mode (free camera),
+    T = ambient traffic on/off, P = scenarios on/off, J = jump to the next scenario, H = hide help. HUD: next-turn
+    banner (top), speed + speed-limit roundel (bottom-left), coach panel (bottom-centre: speed to aim for, what to
+    do, where to look, areas of interest — written by AI driving instructors from Street View), maybe a minimap.
+    Modules: signs.js (Swiss road signs + STOP lines + YELLOW zebras placed at real positions), traffic.js (cars,
+    vans, PostBuses, trucks, bikes, pedestrians; ambient traffic), scenarios.js (dynamic situations at the hard
+    junctions with JUDGING: full stop at STOP + looking left AND right, priority to the right, pedestrians on
+    zebras, roundabout give-way, motorway merge, speeding, collisions; debrief + score panel).
+    Read state with browser_evaluate: SIM.d (metres along route), SIM.v (m/s), SIM.route.name, SIM.look,
+    SIM.state (raw), TRAFFIC.actors.length, window.SCENARIOS. Teleport with SIM.state.d = <metres> (use
+    SIM.route.turns to find turns: each has d, type, mod, name, stop). The headless browser renders WebGL in
+    software (SwiftShader): it will be SLOW (a few fps) and tiles take 10–30 s to sharpen — that is the test
+    environment, not the app; judge visual quality after waiting, and judge driving feel by logic (speed,
+    braking, positioning) rather than frame rate. Do NOT file "low fps in this runner". DO file memory blowups or
+    errors in the console (browser_console).
+    Comparison reference: the Street View trainer is at / on the same service; you may compare a spot in 3D with
+    its Street View (same route, same d) to judge recognisability and sign correctness.
+
+    LENSES (all at once): RECOGNISABILITY (would the learner recognise this junction tomorrow? road shape, lane
+    position on the right, buildings, the TCS hall, village entries), SWISS RULES CORRECTNESS (sign shapes and
+    colours per Swiss SSV: STOP octagon, give-way inverted triangle, speed discs, blue place-name signs on main
+    roads, YELLOW zebras, priority-to-the-right only where there is no sign; traffic drives on the right;
+    scenarios judge correctly and never punish a correct action), DRIVING FEEL (camera height, lane, smooth
+    heading in bends, braking/acceleration plausible, autopilot behaviour at STOPs and conflicts), TRAFFIC
+    REALISM (vehicles on the road surface, right lane, right direction, scale, no floating/clipping, no actors
+    inside the learner's car, plausible density), SCENARIO USEFULNESS (does the situation recreate the real
+    exam decision; is the feedback concrete, fair and timely; is it clear what you did wrong and what is right),
+    DECLUTTER (HUD: too many panels/words? what to cut or merge), BUGS (console errors, broken keys, stuck states,
+    pause that never resumes, scenario that never ends, route switching mid-scenario).
+
+    HOW TO WORK: start cold (first 20 s as the learner, file what confuses you). Then route 1: drive from the
+    start to the TCS STOP and through it (try both doing it right: full stop + Q + E, and wrong: rolling
+    through), then J through every scenario on route 1; then route 2 (Dizy priority to the right, A1 merge at La
+    Sarraz, Cossonay old town zebras); then route 7 (Gollion STOP) and route 6 (Daillens, Lussery-Villars).
+    Try autopilot through a scenario. Try F fly mode and back. Screenshot after every important change (wait for
+    tiles). FILE A FINDING IMMEDIATELY for each problem: one problem per finding, quote exact text, name the
+    element/scenario/route+d, concrete proposal. Severity: critical = teaches a wrong rule or can't practise;
+    high = major friction/misleading; medium = clear improvement; low = polish. END with: (1) the 10
+    highest-impact changes ranked, (2) which scenarios are genuinely useful vs not, (3) one sentence: is the 3D
+    drive worth the learner's time tonight vs the Street View trainer, and why.
+  exploratory:
+    enabled: true
+    minutes: 35
+  budget: { maxTurns: 300, maxMinutes: 45 }
+  report:
+    severityScale: [critical, high, medium, low]
+    failOn: high
+    extraFields:
+      - { name: lens, type: string, description: "recognisability / rules / driving / traffic / scenario / declutter / bug" }
+      - { name: where, type: string, description: "route + d, scenario name, or HUD element" }
+      - { name: verdict, type: string, description: "DELETE / SHORTEN / REWRITE / MOVE / FIX / ADD (ADD must say what it displaces)" }
+      - { name: proposal, type: string, description: "Exact replacement copy, deletion or interaction/layout change" }

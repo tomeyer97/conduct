@@ -4,6 +4,9 @@
 !routes.js
 !advice.js
 !voice-fr.js
+!voice/
+!voice/**
 !data/osm-nodes.json
+!data/examiner-lines.json
 !3d/
 !3d/**

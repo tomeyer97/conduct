@@ -1,0 +1,88 @@
+{
+  "_note": "Examiner reactions (Vaud exam, French, 'vous', stern male). Category -> lines; one is picked at random (never the same twice in a row). 'escalate' lines play after repeated faults.",
+  "speeding": [
+    "Mais qu'est-ce que vous faites ?! Regardez la vitesse !",
+    "Trop vite ! Ralentissez, tout de suite !",
+    "Vous avez vu le panneau ? Vous êtes trop rapide !",
+    "La vitesse, monsieur ! La vitesse !",
+    "On n'est pas sur un circuit ! Ralentissez !"
+  ],
+  "speeding_bad": [
+    "Mais vous êtes fou ?! Vous roulez beaucoup trop vite !",
+    "Là, c'est un retrait de permis ! Levez le pied !"
+  ],
+  "stop": [
+    "STOP ! On s'arrête complètement au stop !",
+    "Arrêt complet ! Les roues doivent s'immobiliser !",
+    "Vous n'avez pas marqué le stop ! C'est éliminatoire, ça !"
+  ],
+  "look": [
+    "Et vous regardez quand, à gauche et à droite ?",
+    "Regardez ! Gauche, droite, gauche, avant de partir !",
+    "Vous partez sans regarder ?!"
+  ],
+  "priority": [
+    "La priorité de droite ! Vous ne l'avez pas vue ?!",
+    "Attention ! Il avait la priorité !",
+    "Vous lui coupez la route ! Il était prioritaire !"
+  ],
+  "roundabout": [
+    "Au giratoire, on cède le passage à gauche !",
+    "Attention au véhicule dans le giratoire !"
+  ],
+  "pedestrian": [
+    "Le piéton ! Arrêtez-vous !",
+    "Il y a quelqu'un sur le passage ! Freinez !",
+    "Vous devez laisser passer le piéton !"
+  ],
+  "signal": [
+    "Le clignotant !",
+    "Vous ne mettez pas le clignotant ?",
+    "Clignotant, s'il vous plaît ! Avant de tourner !"
+  ],
+  "signal_wrong": [
+    "Mauvais clignotant ! Vous tournez de l'autre côté !"
+  ],
+  "late": [
+    "Freinez ! Freinez !!",
+    "Beaucoup trop tard ! Il faut anticiper !",
+    "Anticipez ! Vous freinez toujours au dernier moment !"
+  ],
+  "collision": [
+    "STOP ! Arrêtez la voiture !",
+    "Là, l'examen est terminé. On rentre.",
+    "Mais enfin ! Vous l'avez touché !"
+  ],
+  "distance": [
+    "Gardez vos distances ! Deux secondes !",
+    "Vous êtes beaucoup trop près !"
+  ],
+  "merge": [
+    "Accélérez sur la voie d'accélération ! Il faut s'insérer à la vitesse du trafic !",
+    "Le rétroviseur, l'angle mort ! Avant de vous insérer !"
+  ],
+  "keepright": [
+    "Serrez à droite !",
+    "Vous êtes au milieu de la route ! À droite !"
+  ],
+  "generic": [
+    "Non, non, non !",
+    "Concentrez-vous !",
+    "Qu'est-ce que c'était, ça ?"
+  ],
+  "escalate": [
+    "Écoutez, si ça continue comme ça, on arrête l'examen.",
+    "Encore une faute comme ça et c'est terminé.",
+    "Respirez. Et concentrez-vous, maintenant."
+  ],
+  "good": [
+    "Bien.",
+    "C'est bien.",
+    "D'accord. Continuez comme ça.",
+    "Correct."
+  ],
+  "start": [
+    "Bonjour. On y va. Je vous indique la route, vous suivez mes instructions.",
+    "Bien, on commence. Faites comme d'habitude, je vous guide."
+  ]
+}

@@ -30,12 +30,14 @@
     r._ramps = []; for (const s of r.steps) { if (s.type === 'merge') r._ramps.push([s.d - 420, s.d + 60]); if (s.type === 'off ramp') r._ramps.push([s.d + 40, s.d + 330]); if (s.type === 'on ramp') r._ramps.push([s.d, s.d + 420]); }
     return r;
   }
+  const WX0 = { brake: 6.5, brakeK: 1, gripK: 1, autoK: 1, follow: 2 }, WX = () => window.WEATHER || WX0;   // weather: wet-road physics (weather.js)
   const angDiff = (a, b) => ((a - b) % 360 + 540) % 360 - 180;   // a - b in (-180, 180]
   const curvAt = (r, d) => r._k[Math.max(0, Math.min(r._k.length - 1, Math.round(d / 5)))];
   const bendSpeedAt = (r, d) => r._vb[Math.max(0, Math.min(r._vb.length - 1, Math.round(d / 5)))];
   // highest speed (m/s) at d from which every bend in the next 150 m can still be reached at its bend speed with gentle braking
   let capBend = 60;   // bend speed (m/s) of the bend that currently limits the car
-  function bendCap(r, d) { let cap = 99; capBend = 60; for (let s = 0; s <= 150; s += 5) { const vb = bendSpeedAt(r, d + s); if (vb < 59) { const c = Math.sqrt(vb * vb + 2 * 2.8 * s); if (c < cap) { cap = c; capBend = vb; } } } return cap; }
+  function bendCap(r, d) { let cap = 99; capBend = 60; const gk = WX().gripK, bk = WX().brakeK;   // weather: wet road = slower through bends, gentler braking towards them
+    for (let s = 0; s <= 150; s += 5) { let vb = bendSpeedAt(r, d + s); if (vb < 59) { vb *= gk; const c = Math.sqrt(vb * vb + 2 * 2.8 * bk * s); if (c < cap) { cap = c; capBend = vb; } } } return cap; }
   // metres right of the centreline where the car drives at d (right lane; ~0 on one-lane slip roads)
   function laneAt(r, d) { let o = S.laneOffset; for (const [a, b] of r._ramps || []) { if (d > a - 40 && d < b + 40) { const t = Math.min(1, (d - (a - 40)) / 40, ((b + 40) - d) / 40); o = Math.min(o, S.laneOffset * (1 - t) + 1.0 * t); } } return o; }
   // heading for the driver's eyes: average of several chords, biased ahead (a driver looks into the bend); no steps at polyline vertices
@@ -252,18 +254,20 @@
     if (S.auto) {
       // "keep 0" advice = stop ONCE at the line (next STOP / give-way point), wait, then crawl on; never inch through a long 0-zone
       if (S.d < stopDone - 5 || stopRi !== S.ri) { stopDone = -1e9; goUntil = -1e9; stopRi = S.ri; autoHold = 0; }
-      let tgt = keepTarget(); const zero = tgt === 0; if (zero) tgt = 3.6;
+      const wx = WX(), bk = wx.brakeK;   // weather: the autopilot drives slower in rain / fog and brakes earlier on the wet road
+      let tgt = keepTarget(); const zero = tgt === 0; if (zero) tgt = 3.6; else if (wx.autoK < 1) tgt = Math.max(Math.min(tgt, 10 / 3.6), tgt * wx.autoK);
       const sp = stopPoints(r).find(x => x.d > S.d - 1.5 && x.d > stopDone + 15 && (x.hard || zero));
       if (S.d < goUntil) tgt = Math.max(tgt, 3.3);
-      else if (sp && sp.d - S.d < 45) { const gap = sp.d - 2 - S.d; tgt = gap <= 0.4 ? 0 : Math.min(tgt, Math.sqrt(2 * 1.8 * gap) + 0.4); }
+      else if (sp && sp.d - S.d < 45 / bk) { const gap = sp.d - 2 - S.d; tgt = gap <= 0.4 ? 0 : Math.min(tgt, Math.sqrt(2 * 1.8 * bk * gap) + 0.4); }
       tgt = Math.min(tgt, cap);
       if (autoHold > 0) { autoHold -= dt; tgt = 0; if (autoHold <= 0 && sp) { stopDone = sp.d; goUntil = S.d + 40; S.v = Math.max(S.v, 1.5); } }
       else if (tgt === 0 && S.v < 0.3) autoHold = 2.5;
-      const a = tgt > S.v ? 2.3 * (1 - S.v / 60) : -Math.min(4, 1.2 + (S.v - tgt) * 0.9); S.v = Math.max(0, S.v + a * dt); if ((a > 0 && S.v > tgt) || (a < 0 && S.v < tgt)) S.v = tgt;
+      const a = tgt > S.v ? 2.3 * (1 - S.v / 60) : -Math.min(4 * bk, 1.2 + (S.v - tgt) * 0.9); S.v = Math.max(0, S.v + a * dt); if ((a > 0 && S.v > tgt) || (a < 0 && S.v < tgt)) S.v = tgt;
       bendWarn(false);
     } else {
       // petrol-car feel: 0–50 km/h in about 6 s, engine braking when coasting, firm foot brake
-      if (k.s) S.v -= (S.v < 3 ? 4.5 : 6.5) * dt; else if (k.w) S.v += Math.max(0, 2.75 * (1 - S.v / 46)) * dt; else S.v -= (0.35 + 0.0007 * S.v * S.v) * dt;
+      const bMax = WX().brake;   // weather: foot brake 6.5 m/s² dry, 5.0 wet, 4.5 in heavy rain
+      if (k.s) S.v -= (S.v < 3 ? Math.min(4.5, bMax) : bMax) * dt; else if (k.w) S.v += Math.max(0, 2.75 * (1 - S.v / 46)) * dt; else S.v -= (0.35 + 0.0007 * S.v * S.v) * dt;
       S.v = Math.max(0, Math.min(S.v, 38));
       // too fast for a bend ahead: the car slows itself (as an instructor's foot would) and says why
       if (S.v > cap + 0.4) { S.v = Math.max(cap, S.v - 5 * dt); bendWarn(true, `Too fast for the bend ahead: slowing to ${Math.max(15, Math.round(capBend * 3.6 / 5) * 5)} km/h`); }
@@ -471,7 +475,7 @@
       addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e => onKey(e, false));
       addEventListener('blur', () => { S.keys.w = S.keys.s = false; });
       initMouseLook(); initMini();
-      for (const m of [window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.LIFE, window.AUDIO, window.VOICE_FR, window.COCKPIT, window.FREEDRIVE]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
+      for (const m of [window.SETTINGS, window.WEATHER, window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.LIFE, window.AUDIO, window.VOICE_FR, window.EXAMINER, window.COCKPIT, window.FREEDRIVE]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
       say('Measuring the road…');
       await selectRoute(S.ri, 0);
       let last = performance.now();

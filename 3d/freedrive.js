@@ -23,7 +23,8 @@
   const angd = (a, b) => ((a - b) % 360 + 540) % 360 - 180;
   const $ = s => document.querySelector(s);
   // car: wheelbase 2.6 m, max steer 35°, at most ~4.5 m/s² lateral at full lock (the usable lock shrinks with v²), understeer K
-  const P = { L: 2.6, lr: 1.3, maxSteer: 35, latMax: 4.5, K: 0.001, eyeLeft: 0.3, eyeFwd: 0.1, vMax: 38, vRev: 8 / 3.6, halfL: 2.2, halfW: 0.9, ratio: 14 };
+  const P = { L: 2.6, lr: 1.3, maxSteer: 35, latMax: 4.5, K: 0.001, eyeLeft: 0.3, eyeFwd: 0.1, vMax: 38, vRev: 8 / 3.6, halfL: 2.2, halfW: 0.9, ratio: 14,
+    brake: 6.5 };   // weather: strongest braking m/s² (weather.js lowers brake and latMax on a wet road)
   const car = { lon: 0, lat: 0, h: 0, v: 0, steer: 0, delta: 0, gear: 'D', yaw: 0, pitch: -3.2, roll: 0, accel: 0, d: 0, off: 0, side: 0 };
   let active = false, expD = 0, outV = 0, lastR = null, guard0 = true;
   const K = { l: false, r: false };            // steering keys
@@ -96,18 +97,20 @@
     for (const t of r.turns) { if (t.stop) a.push({ d: t.d, hard: true }); else if (t.type === 'end of road') a.push({ d: t.d, hard: false }); }
     for (const l of r.labels || []) { if (l.kind === 'stop') a.push({ d: l.d, hard: true }); else if (l.kind === 'give_way') a.push({ d: l.d, hard: false }); }
     return r._fdStops = a.sort((x, y) => x.d - y.d); }
-  function bendCap(d) { let cap = 99; for (let s = 0; s <= 150; s += 5) { const vb = SIM.bendSpeedAt(d + s); if (vb < 59) cap = Math.min(cap, Math.sqrt(vb * vb + 2 * 2.8 * s)); } return cap; }
+  const WX = () => window.WEATHER || { brakeK: 1, gripK: 1, autoK: 1 };   // weather: same wet-road rules as the rails autopilot in core.js
+  function bendCap(d) { let cap = 99; const gk = WX().gripK, bk = WX().brakeK; for (let s = 0; s <= 150; s += 5) { const vb = SIM.bendSpeedAt(d + s) * gk; if (vb < 59 * gk) cap = Math.min(cap, Math.sqrt(vb * vb + 2 * 2.8 * bk * s)); } return cap; }
   function autoSpeed(dt) { const r = S.r, d = car.d; if (car.gear === 'R') { car.gear = 'D'; car.v = 0; }
     if (d < stopDone - 5) { stopDone = -1e9; goUntil = -1e9; autoHold = 0; }
-    let tgt = keepTarget(); const zero = tgt === 0; if (zero) tgt = 3.6;
+    const wx = WX(), bk = wx.brakeK;   // weather: slower target, earlier and gentler braking
+    let tgt = keepTarget(); const zero = tgt === 0; if (zero) tgt = 3.6; else if (wx.autoK < 1) tgt = Math.max(Math.min(tgt, 10 / 3.6), tgt * wx.autoK);
     const sp = stopPoints(r).find(x => x.d > d - 1.5 && x.d > stopDone + 15 && (x.hard || zero));
     if (d < goUntil) tgt = Math.max(tgt, 3.3);
-    else if (sp && sp.d - d < 45) { const gap = sp.d - 2 - d; tgt = gap <= 0.4 ? 0 : Math.min(tgt, Math.sqrt(2 * 1.8 * gap) + 0.4); }
+    else if (sp && sp.d - d < 45 / bk) { const gap = sp.d - 2 - d; tgt = gap <= 0.4 ? 0 : Math.min(tgt, Math.sqrt(2 * 1.8 * bk * gap) + 0.4); }
     tgt = Math.min(tgt, bendCap(d));
     if (car.off > 4 && Math.abs(car.side - SIM.laneAt(d)) > 4) tgt = Math.min(tgt, 5);   // far from the lane: rejoin slowly
     if (autoHold > 0) { autoHold -= dt; tgt = 0; if (autoHold <= 0 && sp) { stopDone = sp.d; goUntil = d + 40; car.v = Math.max(car.v, 1.5); } }
     else if (tgt === 0 && car.v < 0.3) autoHold = 2.5;
-    const a = tgt > car.v ? 2.3 * (1 - car.v / 60) : -Math.min(4, 1.2 + (car.v - tgt) * 0.9); car.v = Math.max(0, car.v + a * dt); if ((a > 0 && car.v > tgt) || (a < 0 && car.v < tgt)) car.v = tgt;
+    const a = tgt > car.v ? 2.3 * (1 - car.v / 60) : -Math.min(4 * bk, 1.2 + (car.v - tgt) * 0.9); car.v = Math.max(0, car.v + a * dt); if ((a > 0 && car.v > tgt) || (a < 0 && car.v < tgt)) car.v = tgt;
     if (d >= r._len - 1) { car.v = 0; S.auto = false; } }
   const lockAt = v => Math.min(P.maxSteer * rad, Math.atan(P.L * P.latMax / Math.max(v * v, 0.01)));   // usable steering lock (rad) at speed v
   function autoSteer() { const v = Math.abs(car.v), ld = clamp(2.5 + 0.8 * v, 4.5, 20), t = lanePoint(car.d + ld, P.eyeLeft);
@@ -125,7 +128,7 @@
     else if (S.auto) autoSpeed(dt);
     else if (car.gear === 'D') {
       if (v0 === 0 && brkEdge) { car.gear = 'R'; SIM.toast('Reverse (max 8 km/h) · W = forward again', '', 1600); }
-      else { if (brk > 0) car.v -= (car.v < 3 ? 4.5 : 6.5) * brk * dt; else if (thr > 0) car.v += Math.max(0, 2.75 * (1 - car.v / 46)) * thr * dt; else car.v -= (0.35 + 0.0007 * car.v * car.v) * dt;
+      else { if (brk > 0) car.v -= (car.v < 3 ? Math.min(4.5, P.brake) : P.brake) * brk * dt; else if (thr > 0) car.v += Math.max(0, 2.75 * (1 - car.v / 46)) * thr * dt; else car.v -= (0.35 + 0.0007 * car.v * car.v) * dt;
         car.v = clamp(car.v, 0, P.vMax); }
     } else {   // reverse: S backs up, W brakes and then selects forward
       if (v0 === 0 && thr > 0) car.gear = 'D';

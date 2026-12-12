@@ -9,7 +9,15 @@
 
   // randomised variants: every approach draws what happens (none / one car / two cars / late car / ...). Uses LIFE's seeded RNG when present.
   const RND = () => (window.LIFE && typeof LIFE.rand === 'function' ? LIFE.rand() : Math.random());
-  function pick(tbl) { const f = window.SCENARIOS && SCENARIOS.force; if (f && tbl.some(t => t[0] === f)) return f; let x = RND(); for (const [n, p] of tbl) { if (x < p) return n; x -= p; } return tbl[tbl.length - 1][0]; }
+  // density: the traffic / pedestrian level (settings.js) shifts the odds: rush hour => "none" variants rare, "two" / "late" common
+  const DW = { light: { quiet: 1.6, one: 1, many: 0.5 }, normal: { quiet: 1, one: 1, many: 1 }, heavy: { quiet: 0.5, one: 1, many: 1.7 }, rush: { quiet: 0.15, one: 0.8, many: 2.6 } };
+  const PW = { few: { quiet: 1.6, one: 1, many: 0.7 }, normal: { quiet: 1, one: 1, many: 1 }, busy: { quiet: 0.4, one: 1, many: 1.5 } };
+  const VCLS = { none: 'quiet', stays: 'quiet', stand: 'one', one: 'one', two: 'many', late: 'many', traffic: 'many', cross: 'many', 'pulls out': 'many', cyclist: 'many' };
+  function weigh(tbl) { const st = window.SETTINGS; if (!st) return tbl; const ped = tbl.some(t => t[0] === 'cross' || t[0] === 'stand');
+    const w = (ped ? PW[st.get('peds')] : DW[st.get('traffic')]) || DW.normal; let sum = 0; const out = tbl.map(([n, p]) => { const q = p * (w[VCLS[n]] ?? 1); sum += q; return [n, q]; });
+    return sum > 0 ? out.map(([n, q]) => [n, q / sum]) : tbl; }
+  const crossP = () => ({ light: 0.4, normal: 0.62, heavy: 0.8, rush: 0.95 }[window.SETTINGS ? SETTINGS.get('traffic') : 'normal'] || 0.62);   // density: share of the cross vehicles that really come
+  function pick(tbl) { const f = window.SCENARIOS && SCENARIOS.force; if (f && tbl.some(t => t[0] === f)) return f; tbl = weigh(tbl); let x = RND(); for (const [n, p] of tbl) { if (x < p) return n; x -= p; } return tbl[tbl.length - 1][0]; }
   // ---------------- geometry ----------------
   const dist = (a, b) => SIM.dist(a, b), bearing = (a, b) => SIM.bearing(a, b);
   function shift(p, hdg, m) { const e = toRad(hdg); return [p[0] + Math.sin(e) * m / (111320 * Math.cos(toRad(p[1]))), p[1] + Math.cos(e) * m / 110540]; }
@@ -79,7 +87,7 @@
     let armed = false, t0 = 0, stopped = false, stoppedFar = false, lookL = false, lookR = false, entered = false, pend = [], cross = [], autoT = 0, released = false, minV = 99, slowed = null;
     const lines = [o.stopD, ...(o.alt || [])], enterD = o.stopD + 3.5;
     const variant = !o.cross.length ? 'empty' : pick([['traffic', 0.8], ['none', 0.2]]);   // which of the cross vehicles really come, and when, is random
-    let sel = variant === 'none' ? [] : o.cross.filter(() => RND() < 0.62).map(c => ({ ...c, t: Math.max(1.5, c.t + RND() * 3 - 1) }));
+    let sel = variant === 'none' ? [] : o.cross.filter(() => RND() < crossP()).map(c => ({ ...c, t: Math.max(1.5, c.t + RND() * 3 - 1) }));
     if (variant === 'traffic' && !sel.length) sel = [{ ...o.cross[0] }];
     ctx.variant = variant === 'traffic' ? sel.length + ' vehicle' + (sel.length > 1 ? 's' : '') : variant;
     const judged = w => o.turn === 'left' || w.from === 'left';

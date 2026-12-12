@@ -42,14 +42,14 @@
     // stacked elliptical rings (top to bottom): [y, rx, rz, cx = 0, cz = 0, colourOfBandBelow]; closed with caps
     rings(list, col, n = 10) { const L = [[list[0][0], 0, 0, list[0][3], list[0][4], list[0][5]], ...list, [list[list.length - 1][0], 0, 0, list[list.length - 1][3], list[list.length - 1][4]]];
       return this.surf(L.length - 1, n, (i, j) => { const r = L[i], a = j / n * 2 * Math.PI; return [(r[3] || 0) + r[1] * Math.cos(a), r[0], (r[4] || 0) + r[2] * Math.sin(a)]; },
-        (i) => L[i][5] || (i > 0 && L[i][1] === 0 ? null : null) || bandCol(L, i, col)); }
+        i => bandCol(L, i, col)); }
     // tube between two points (any direction), radii r0 -> r1, rounded-ish caps
     tube(p0, p1, r0, r1, col, n = 8, sx = 1) {
       let ax = p1[0] - p0[0], ay = p1[1] - p0[1], az = p1[2] - p0[2]; const l = Math.hypot(ax, ay, az) || 1; ax /= l; ay /= l; az /= l;
       let e1 = Math.abs(ay) > 0.9 ? [1, 0, 0] : [0, 1, 0]; const d = e1[0] * ax + e1[1] * ay + e1[2] * az; e1 = [e1[0] - d * ax, e1[1] - d * ay, e1[2] - d * az];
-      const l1 = Math.hypot(...e1); e1 = e1.map(v => v / l1); const e2 = [ax * 0 + (e1[1] * az - e1[2] * ay) * -1, -(e1[2] * ax - e1[0] * az), -(e1[0] * ay - e1[1] * ax)];   // e2 = axis × e1  => e1 × e2 = axis
+      const l1 = Math.hypot(...e1); e1 = e1.map(v => v / l1); const e2 = [ay * e1[2] - az * e1[1], az * e1[0] - ax * e1[2], ax * e1[1] - ay * e1[0]];   // e2 = axis × e1  => e1 × e2 = axis
       const st = [[0, 0], [0, r0 * 0.7], [0.04, r0], [0.96, r1], [1, r1 * 0.7], [1, 0]];
-      return this.surf(5, n, (i, j) => { const t = st[i][0] * l, r = st[i][1], a = j / n * 2 * Math.PI, c = Math.cos(a) * r * sx, s = Math.sin(a) * r;
+      return this.surf(5, n, (i, j) => { const t = st[i][0] * l, r = st[i][1], a = j / n * 2 * Math.PI, c = Math.cos(a) * r, s = Math.sin(a) * r * sx;
         return [p0[0] + ax * t + e1[0] * c + e2[0] * s, p0[1] + ay * t + e1[1] * c + e2[1] * s, p0[2] + az * t + e1[2] * c + e2[2] * s]; }, col); }
     ball(c, r, col, nu = 5, nv = 8) { return this.surf(nu, nv, (i, j) => { const la = i / nu * Math.PI, a = j / nv * 2 * Math.PI, s = Math.sin(la);
       return [c[0] + r[0] * s * Math.cos(a), c[1] + r[1] * Math.cos(la), c[2] + r[2] * s * Math.sin(a)]; }, col); }
@@ -165,8 +165,8 @@
     Hd.tube([0, hc[1] + headH * 0.02, hc[2] + hr[2] * 0.9], [0, hc[1] - headH * 0.115, hc[2] + hr[2] * 1.06], headH * 0.03, headH * 0.05, skin, 5);                // nose
     Hd.ball([0, hc[1] - headH * 0.235, hc[2] + hr[2] * 0.8], [headH * 0.1, headH * 0.016, headH * 0.03], skin.map(v => v * 0.55), 3, 6);                        // mouth
     // hair / hat / hood: a cap over the skull whose lower edge depends on the direction (high at the face, low at the nape)
-    const cap = (k, front, side, back, col, stretch = 1, n = 12) => Hd.surf(5, n, (i, j) => { const a = j / n * 2 * Math.PI, sa = Math.sin(a), ca = Math.abs(Math.cos(a));
-      const f = sa > 0 ? lerp(side, front, sa * sa) : lerp(side, back, sa * sa) * (1 - 0 * ca), la = f * i / 5, s = Math.sin(la), yy = Math.cos(la);
+    const cap = (k, front, side, back, col, stretch = 1, n = 12) => Hd.surf(5, n, (i, j) => { const a = j / n * 2 * Math.PI, sa = Math.sin(a);
+      const f = sa > 0 ? lerp(side, front, sa * sa) : lerp(side, back, sa * sa), la = f * i / 5, s = Math.sin(la), yy = Math.cos(la);
       return [hc[0] + hr[0] * k * s * Math.cos(a), hc[1] + hr[1] * k * (yy < 0 ? yy * stretch : yy) + headH * 0.01, hc[2] - headH * 0.012 + hr[2] * k * s * sa]; }, col);
     if (d.hood) cap(1.16, 1.0, 1.9, 2.7, top, 1.25);
     else {
@@ -174,7 +174,6 @@
       else if (d.hairStyle === 'bob') cap(1.1, 0.9, 2.0, 2.45, hair, 1.25);
       else if (d.hairStyle === 'long') { cap(1.1, 0.9, 1.95, 2.5, hair, 1.3);
         Hd.rings([[headH * 0.42, hr[0] * 0.95, hr[2] * 0.5, 0, -hr[2] * 0.62], [headH * 0.02, hr[0] * 1.08, hr[2] * 0.42, 0, -hr[2] * 0.72], [-headH * (d.child ? 0.3 : 0.55), hr[0] * 0.9, hr[2] * 0.3, 0, -hr[2] * 0.8]], hair, 8); }
-      else if (d.senior || d.fem === false) cap(1.04, 0.2, 1.75, 2.2, hair.map(v => v * 0.9));   // bald: a fringe round the back (reads as very short hair)
       if (d.hat) { const hcol = lin(d.hat); cap(1.14, 1.12, 1.35, 1.6, hcol); if (d.hivis) Hd.ball([0, hc[1] + hr[1] * 0.55, hc[2] + hr[2] * 0.9], [hr[0] * 0.8, headH * 0.03, hr[2] * 0.55], hcol, 3, 8); }
     }
     // --- arms (origin at the shoulder), forearms (origin at the elbow)
@@ -250,7 +249,7 @@
     // hip swing: mostly linear in time while the foot is on the ground (no sliding), eased at the ends
     const tri = x => { const p = ((x / (2 * Math.PI)) % 1 + 1) % 1; return p < 0.25 ? p * 4 : p < 0.75 ? 2 - p * 4 : p * 4 - 4; }, sw = x => 0.65 * tri(x) + 0.35 * Math.sin(x);
     const hipL = A * sw(th), hipR = -hipL, kMax = clamp(A * 2.6, 0, 1.15);
-    const knee = c => 0.05 * w + kMax * (c > 0 ? c * c : 0) + (c < 0 ? 0.1 * w * c * c * 0 : 0);
+    const knee = c => 0.05 * w + kMax * (c > 0 ? c * c : 0);
     const kL = knee(cs), kR = knee(-cs);
     const idle = 1 - w, sway = Math.sin(st.t * 0.9 + dm.seed), breath = Math.sin(st.t * 1.7 + dm.seed * 2);
     const bob = -dm.legLen * (1 - Math.cos(A * sn)) + 0.004 * h * w * Math.cos(2 * th), lean = (dm.senior ? 0.12 : 0.03) + 0.035 * w * clamp(vv / 1.4, 0, 2);
@@ -259,8 +258,8 @@
     setNode(j.head, 0, dm.chin - dm.hipY, 0, -lean * 0.8 + idle * 0.02 * breath, -st.look - twist * 0.8, -roll);
     // legs: forward flex = rotation by -angle about x; knees bend backwards (+). Counter the torso lean / twist so the feet track straight.
     const thL = dm.hipY - dm.kneeY;
-    setNode(j.legL, dm.hx, 0, 0, -hipL - lean + 0.5 * kL * 0.35, -twist, -roll); setNode(j.shinL, 0, -thL, 0, kL, 0, 0);
-    setNode(j.legR, -dm.hx, 0, 0, -hipR - lean + 0.5 * kR * 0.35, -twist, -roll); setNode(j.shinR, 0, -thL, 0, kR, 0, 0);
+    setNode(j.legL, dm.hx, 0, 0, -hipL - lean - 0.2 * kL, -twist, -roll); setNode(j.shinL, 0, -thL, 0, kL, 0, 0);
+    setNode(j.legR, -dm.hx, 0, 0, -hipR - lean - 0.2 * kR, -twist, -roll); setNode(j.shinR, 0, -thL, 0, kR, 0, 0);
     // arms: swing against the legs, elbows slightly bent, a little away from the body
     const sy = dm.shY - dm.hipY, ab = 0.07 + (dm.fat > 1 ? 0.05 : 0), as = (dm.child ? 1.15 : dm.senior ? 0.6 : 0.95) * A;
     const aL = -as * sn, aR = as * sn, e0 = 0.16 + 0.1 * w;

@@ -65,7 +65,7 @@
     R.zebras.sort((a, b) => a - b);
     // pedestrian slots: where somebody may appear on this pass (denser in 30 zones and near zebras / schools / bus stops)
     for (let d = 60; d < Q.len - 60;) { const hot = near(R.zebras, d, 50) || near(R.schools, d, 90) || near(R.buses, d, 40);
-      if (pedOK(d)) R.slots.push({ d, used: false }); d += hot ? rnd(14, 34) : lim(d) <= 30 ? rnd(28, 60) : lim(d) <= 50 ? rnd(45, 110) : 60; }
+      if (pedOK(d)) R.slots.push({ d, used: false }); d += (hot ? rnd(14, 34) : lim(d) <= 30 ? rnd(28, 60) : lim(d) <= 50 ? rnd(45, 110) : 60) / pedK(); }   // density: pedestrians setting = closer / wider slots
     try { buildJunctions(r, Q); } catch (e) { console.warn('life: side roads', e); }
     console.log(`life: route ${r.id}: ${R.zebras.length} zebras, ${R.schools.length} school spots, ${R.slots.length} pedestrian slots, ${R.juncs.length} side roads (seed ${seed})`);
   }
@@ -94,6 +94,15 @@
         R.juncs.push({ d: jd, pts: side, right: pr.lat > 0, pass: -1, car: null }); } }
     R.juncs.sort((a, b) => a.d - b.d);
   }
+
+  // density: SETTINGS (settings.js) -> pedestrian density / cap, side-road cars, queues in side roads
+  const pedK = () => (window.SETTINGS ? SETTINGS.pedK : 1);
+  const trafLvl = () => (window.SETTINGS ? SETTINGS.get('traffic') : 'normal');
+  const SIDE_P = { light: 0.25, normal: 0.45, heavy: 0.72, rush: 0.93 }, SIDE_Q = { light: 0, normal: 0, heavy: 0.35, rush: 0.8 };   // a car waits in the side road / a second (third) one queues behind it
+  function applyPeds(live) { const lv = window.SETTINGS ? SETTINGS.get('peds') : 'normal', q = SIM && SIM.quality <= 1;
+    LIFE.maxPeds = lv === 'few' ? 5 : lv === 'busy' ? (q ? 15 : 22) : 12;
+    if (live && R && SIM.route) { const r = SIM.route; clearAll(); R = null; buildRoute(r); lastD = SIM.d; renderPanel(); } }
+  const follow = () => (window.WEATHER ? WEATHER.follow : 2);   // weather: seconds to keep behind the vehicle ahead (3 in rain)
 
   // ---------------- learner ----------------
   const L = { x: 0, y: 0, hx: 0, hy: 1, d: 0, v: 0, prevD: 0 };
@@ -251,7 +260,7 @@
     const d = L.d, v = L.v;
     // (a) car ahead that brakes hard for a parking space
     if (LIFE.random && !R.lead) { R.tLead -= dt * (v > 5 && lim(d) <= 50 ? 1 : 0);
-      if (R.tLead <= 0) { R.tLead = rnd(50, 120); const from = d + rnd(42, 60), to = from + 420;
+      if (R.tLead <= 0) { R.tLead = rnd(50, 120) / Math.sqrt(window.SETTINGS ? SETTINGS.trafficK : 1) /* density */; const from = d + rnd(42, 60), to = from + 420;
         if (!scenBusy(d, 260) && !scenBusy(from + 150, 200) && pedOK(from) && pedOK(from + 120) && !T.actors.some(a => a.solid && !a.removed && a.d != null && a.P.route === R.r && a.P.dir > 0 && a.d > d && a.d < from + 30)) {
           const a = T.spawn({ kind: rand() < 0.8 ? 'car' : 'van', path: { route: R.r, from, to: Math.min(R.len - 30, to), side: 1.6 }, speed: 45, followLimits: 0.92, v0: Math.min(v, lim(from) * KMH * 0.9), tag: 'life', atEnd: 'remove' });
           R.lead = { a, t: rnd(4, 9), ph: 0 }; } } }
@@ -261,13 +270,13 @@
       else if (Ld.ph === 0 && Ld.t <= 0) { if (g < 70 && a.v > 5 && pedOK(a.d + 30)) { Ld.ph = 1; Ld.t = 0; a.stopIn(a.v * 1.1 + 3); Ld.gapT = v > 1 ? (g - 4.4) / v : 99; Ld.v0 = v;
             note('info', `car ahead brakes hard (gap ${(g - 4.4).toFixed(0)} m = ${Ld.gapT.toFixed(1)} s)`); SIM.toast('⚠ The car ahead brakes for a parking space', '', 2200); } else { Ld.ph = 3; } }
       else if (Ld.ph === 1 && a.stopped) { Ld.ph = 2; Ld.t = rnd(2, 3.5);
-        if (!S.auto && Ld.v0 > 30 * KMH) note(Ld.gapT >= 1.5 ? 'good' : 'warn', Ld.gapT >= 1.5 ? `Good following distance (${Ld.gapT.toFixed(1)} s) when the car ahead braked` : `Only ${Ld.gapT.toFixed(1)} s behind the car when it braked: keep 2 seconds`); }
+        if (!S.auto && Ld.v0 > 30 * KMH) note(Ld.gapT >= 0.75 * follow() ? 'good' : 'warn', Ld.gapT >= 0.75 * follow() ? `Good following distance (${Ld.gapT.toFixed(1)} s) when the car ahead braked` : `Only ${Ld.gapT.toFixed(1)} s behind the car when it braked: keep ${follow()} seconds${follow() > 2 ? ' on a wet road' : ''}`); }   // weather: 3 s in rain
       else if (Ld.ph === 2 && Ld.t <= 0) { Ld.ph = 3; a.go(); a.limF = 1.25; a.capF = 1.4; } }
     // (b) side roads: a car arrives and waits; now and then it pulls out late (never closer than 4 s)
     for (const j of R.juncs) { const g = j.d - d;
-      if (!j.car && LIFE.random && g > 70 && g < 150 && v > 3 && j.pass !== passId) { j.pass = passId; if (rand() < 0.45 && !scenBusy(j.d, 120)) spawnSide(j, rand() < 0.13); }
+      if (!j.car && LIFE.random && g > 70 && g < 150 && v > 3 && j.pass !== passId) { j.pass = passId; if (rand() < (SIDE_P[trafLvl()] ?? 0.45) /* density */ && !scenBusy(j.d, 120)) spawnSide(j, rand() < 0.13); }
       const c = j.car; if (!c) continue;
-      if (c.a.removed || g < -140 || g > 400) { if (!c.a.removed) c.a.remove(); j.car = null; continue; }
+      if (c.a.removed || g < -140 || g > 400) { if (!c.a.removed) c.a.remove(); for (const x of c.extra || []) if (!x.removed) x.remove(); j.car = null; continue; }
       if (c.late && !c.out && c.a.stopped && c.a.s > c.stopS - 1.5 && g - 2.7 >= v * 4 && g - 2.7 <= v * 5.5 + 6 && v > 4) { c.out = true; c.a.go(); stats.pullOuts = (stats.pullOuts || 0) + 1; stats.minPullTTC = Math.min(stats.minPullTTC ?? Infinity, (g - 2.7) / v);
         note('info', `car pulls out late from the ${j.right ? 'right' : 'left'}: ${(g - 2.7).toFixed(0)} m ahead, TTC ${((g - 2.7) / v).toFixed(1)} s`); c.v0 = v; c.vMin = v; }
       if (c.out && !c.done) { c.vMin = Math.min(c.vMin, v); if (g < -5 || c.a.d == null && c.a.s > c.stopS + 60) { c.done = true; if (!S.auto && c.v0 - c.vMin >= 8 * KMH) note('good', 'You eased off in time for the car that pulled out late'); } } }
@@ -275,7 +284,8 @@
     tailCool -= dt; let best = Infinity;
     if (v > 30 * KMH) for (const a of T.actors) { if (!a.solid || a.removed || a.static || a.kind === 'ped') continue; const [f, l] = rel(a.x, a.y);
       if (f < 2 || f > 45 || Math.abs(l) > 1.3 || a.hx * L.hx + a.hy * L.hy < 0.5) continue; best = Math.min(best, (f - a.hl - 2.2) / v); }
-    if (best < 1) { tailT += dt; if (tailT > 3 && tailCool <= 0 && !S.auto) { tailCool = 20; tailT = 0; note('warn', `Keep 2 seconds: you followed ${best.toFixed(1)} s behind the vehicle ahead for over 3 s`); } } else tailT = 0;
+    const fs = follow();   // weather: "keep 2 seconds" becomes "keep 3 seconds" in rain (warns below half of that)
+    if (best < fs / 2) { tailT += dt; if (tailT > 3 && tailCool <= 0 && !S.auto) { tailCool = 20; tailT = 0; note('warn', `Keep ${fs} seconds${fs > 2 ? ' on a wet road' : ''}: you followed ${best.toFixed(1)} s behind the vehicle ahead for over 3 s`); } } else tailT = 0;
     // collisions with life / ambient vehicles (free steering only: on rails the traffic guard holds the car back)
     if (SIM.poseProvider && !crash && v > 0.5) for (const a of T.actors) { if (!a.solid || a.removed || a.kind === 'ped' || a.tag === 'scenario') continue; const [f, l] = rel(a.x, a.y), al = Math.abs(a.hx * L.hx + a.hy * L.hy) > 0.5;
       if (Math.abs(f) < (al ? a.hl : a.hw) + 2.1 && Math.abs(l) < (al ? a.hw : a.hl) + 0.8) { crash = { a }; note('fault', 'Collision with a vehicle'); SIM.pause('💥 Collision with a vehicle: keep your distance and your lane.  —  press Enter to continue', 's3'); break; } }
@@ -290,7 +300,11 @@
     if (late) for (let d = j.d + 9; d < Math.min(R.len - 20, j.d + 330); d += 5) path.push(off(d, 1.6));   // …then turns into the learner's lane and drives off
     const vS = 8, tL = (j.d - L.d) / Math.max(L.v, 4), s0 = clamp(stopS - vS * Math.max(1, tL - rnd(2, 4.5)), 0, stopS - 6);
     const a = T.spawn({ kind: rand() < 0.8 ? 'car' : 'van', path, speed: late ? Math.min(13.5, lim(j.d) * KMH) : vS, v0: Math.min(vS, 6), s0, tag: 'life', stopAt: [{ at: stopS - 0.3, wait: Infinity }], atEnd: late ? 'remove' : 'stop' });
-    j.car = { a, late, stopS, out: false }; stats.sideCars = (stats.sideCars || 0) + 1; }
+    j.car = { a, late, stopS, out: false, extra: [] }; stats.sideCars = (stats.sideCars || 0) + 1;
+    // density: heavy / rush-hour traffic => one or two more cars queue behind it in the side road
+    const qp = SIDE_Q[trafLvl()] || 0, wait = lanePts.slice(0, cut + 1);
+    for (let k = 1; k <= 2 && rand() < qp / k; k++) { const sk = s0 - k * rnd(9, 13); if (sk < 1) break;
+      try { j.car.extra.push(T.spawn({ kind: rand() < 0.8 ? 'car' : 'van', path: wait, speed: vS, v0: Math.min(vS, 6), s0: sk, tag: 'life', stopAt: [{ at: stopS - 0.3, wait: Infinity }], atEnd: 'stop' })); stats.sideQueue = (stats.sideQueue || 0) + 1; } catch (e) { console.warn('life side queue', e); } } }
 
   // ---------------- tick ----------------
   let lastD = 0, panelT = 0;
@@ -320,6 +334,7 @@
     spawn(intent, d, o) { return spawnPed(d, intent, o || {}); },
     async init(sim) {
       if (inited) return; inited = true; SIM = sim; S = SIM.state; T = window.TRAFFIC; if (!T || !T.spawn) { console.warn('life: traffic.js missing'); return; }
+      applyPeds(false); if (window.SETTINGS) SETTINGS.on('peds', l => { applyPeds(true); SIM.toast({ few: 'Pedestrians: few', normal: 'Pedestrians: normal', busy: 'Pedestrians: busy' }[l] || 'Pedestrians: ' + l, '', 1800); });   // density
       const q = new URLSearchParams(location.search); reseed(q.has('seed') ? +q.get('seed') : (Date.now() ^ (Math.random() * 1e9)) >>> 0);
       on = q.get('life') === '0' ? false : store.get('life', true);
       try { OSM = ((await (await fetch('../data/osm-nodes.json')).json()).elements || []).filter(e => { const t = e.tags || {}; return t.amenity === 'school' || t.amenity === 'kindergarten' || t.highway === 'bus_stop'; }); } catch (e) { OSM = []; }

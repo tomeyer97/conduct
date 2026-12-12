@@ -171,6 +171,7 @@
     lorry: { build: 'lorry', len: 8.5, wid: 2.5 }, bike: { build: 'bike', len: 1.8, wid: 0.6 }, pedbox: { build: 'ped', len: 0.5, wid: 0.5 },
     milktruck: { url: SAMPLE + 'CesiumMilkTruck/CesiumMilkTruck.glb', len: 5.6, wid: 2.4, scale: 1.0, yaw: 0, fallback: 'van' },
     ped: { url: SAMPLE + 'CesiumMan/Cesium_Man.glb', len: 0.5, wid: 0.5, scale: 1.25, yaw: 0, anim: true, fallback: 'pedbox' },
+    human: { human: true, len: 0.5, wid: 0.5, fallback: 'ped' },   // procedural people from humans.js (window.HUMANS); real metres, posed per frame
   };
   const KIND = {   // a = accel, b = comfy braking, v = default cruise, s0 = standstill gap
     car: { model: 'car', a: 2.3, b: 2.6, v: 13.9, s0: 2.2 }, van: { model: 'van', a: 1.9, b: 2.4, v: 13.9, s0: 2.4 },
@@ -181,28 +182,31 @@
   const DEF_COLOR = { van: ['#f2f2f0', '#f2f2f0', '#c9ccd1', '#2f5d9c', '#d9a514'], bus: ['#FFCC00'], lorry: ['#2f5d9c', '#b02a2a', '#e8e8e8', '#2c7a4b'],
     bike: ['#e0432b', '#f2c21a', '#2e8ae6', '#35b06b'], pedbox: ['#b33a3a', '#2f5d9c', '#3d7a4a', '#7a5a9c', '#c98a1c'] };
   const urlCache = new Map(), pool = new Map(), failed = new Set();
-  function modelUrl(defName, color) { const def = DEFS[defName]; if (def.url) return def.url;
+  function modelUrl(defName, color, a) { const def = DEFS[defName]; if (def.url) return def.url; if (def.human) return window.HUMANS.url(a.human);
     const k = defName + '|' + color; let u = urlCache.get(k); if (!u) { u = BUILD[def.build](color).toUrl(); urlCache.set(k, u); } return u; }
   // acquire a Cesium Model for an actor (pooled per url)
   async function acquire(a) {
     let defName = a.defName; if (failed.has(defName)) defName = DEFS[defName].fallback;
-    const def = DEFS[defName], url = modelUrl(defName, a.color), free = pool.get(url);
-    let m = free && free.pop();
+    const def = DEFS[defName], url = modelUrl(defName, a.color, a), free = pool.get(url);
+    let m = free && free.pop(); if (m && m._human) humanPooled--;
     if (!m) {
       try { m = await C.Model.fromGltfAsync({ url, scale: def.scale || 1, shadows: C.ShadowMode.DISABLED, allowPicking: false, show: false, incrementallyLoadTextures: false });
       } catch (e) { console.warn('traffic model failed', defName, e); if (def.fallback && !failed.has(defName)) { failed.add(defName); return acquire(a); } return; }
       m._url = url; m._st = { phase: 0 };
       viewer.scene.primitives.add(m);
+      if (def.human) { const hd = a.human; m._human = true; m.readyEvent.addEventListener(() => { try { window.HUMANS.bind(m, hd); } catch (e) { console.warn(e); } }); }
       if (def.anim) m.readyEvent.addEventListener(() => { try { m.activeAnimations.animateWhilePaused = true; const st = m._st;
         m.activeAnimations.addAll({ loop: C.ModelAnimationLoop.REPEAT, animationTime: dur => (st.phase / dur) % 1 }); } catch (e) { console.warn(e); } });
       m.errorEvent.addEventListener(e => console.warn('traffic model error', defName, e));
     }
     if (a.removed) { release(m); return; }
-    a.def = def; a.model = m; m.scale = (def.scale || 1) * (a.scale || 1); a.yc = Math.cos(def.yaw || 0); a.ys = Math.sin(def.yaw || 0);
+    a.def = def; a.model = m; m.scale = def.human ? 1 : (def.scale || 1) * (a.scale || 1); a.yc = Math.cos(def.yaw || 0); a.ys = Math.sin(def.yaw || 0);
     if (def.url && a.tint) { m.color = C.Color.fromCssColorString(a.tint); m.colorBlendMode = C.ColorBlendMode.MIX; m.colorBlendAmount = 0.45; } else if (def.url) m.colorBlendAmount = 0;
     a.dirty = true;
   }
-  function release(m) { m.show = false; let f = pool.get(m._url); if (!f) pool.set(m._url, f = []); if (f.length < 8) f.push(m); else viewer.scene.primitives.remove(m); }
+  let humanPooled = 0;   // people are many different models: keep only a few hidden ones around
+  function release(m) { m.show = false; let f = pool.get(m._url); if (!f) pool.set(m._url, f = []);
+    if (m._human ? f.length < 2 && humanPooled < 28 : f.length < 8) { f.push(m); if (m._human) humanPooled++; } else viewer.scene.primitives.remove(m); }
 
   // ------------------------------------------------------------------ paths (flat local metres)
   const cumCache = new WeakMap();
@@ -268,10 +272,13 @@
       const kind = KIND[spec.kind] ? spec.kind : 'car', K = KIND[kind];
       this.id = nextId++; this.kind = kind; this.tag = spec.tag || ''; this.K = K;
       this.defName = DEFS[spec.model] ? spec.model : K.model;
+      if (this.defName === 'ped' && window.HUMANS && !failed.has('human')) {   // realistic people: spec.human = {child, senior, hivis} (or a HUMANS descriptor); default: child if spec.scale < 0.85
+        const hu = spec.human || {}, sp = spec.speed ?? K.v, child = hu.child ?? (+spec.scale > 0 && +spec.scale < 0.85);
+        try { this.human = hu.key ? hu : window.HUMANS.random({ child, senior: hu.senior ?? (!child && Math.random() < (sp > 0 && sp <= 1.15 ? 0.55 : sp > 0 ? 0.04 : 0.15)), hivis: hu.hivis }); this.defName = 'human'; } catch (e) { console.warn('humans', e); } }
       const pal = DEF_COLOR[this.defName] || (this.defName === 'ped' ? DEF_COLOR.pedbox : CAR_COLORS);
       this.tint = spec.color || null; this.color = spec.color || pal[(Math.random() * pal.length) | 0];
       const d0 = DEFS[this.defName]; this.hl = d0.len / 2; this.hw = d0.wid / 2; this.length = d0.len;
-      this.noSample = spec.sampleTerrain === false; this.scale = +spec.scale || 1; this.faceH = null; this.dh = null;
+      this.noSample = spec.sampleTerrain === false; this.scale = +spec.scale || 1; this.faceH = null; this.dh = null; this.faceT = 0; this.hs = null;
       this.P = makePath(spec.path, spec.followLimits ? 1 : 0, this.noSample); this.limF = +spec.followLimits || 1; this.capF = 1;
       this.cruise = spec.speed ?? K.v; this.acc = spec.accel || K.a; this.static = this.cruise === 0 && !spec.stopAt;
       this.delay = spec.startDelay || 0; this.onArrive = spec.onArrive; this.atEnd = spec.atEnd || (kind === 'ped' ? 'stop' : 'remove');
@@ -292,7 +299,7 @@
     setSpeed(v) { this.cruise = Math.max(0, +v || 0); if (this.cruise > 0) this.static = false; return this; }
     stopIn(m) { this.hold = Math.min(this.P.len, this._s + Math.max(0, +m || 0)); this.held = false; this.static = false; return this; }
     go() { this.hold = null; this.held = false; this.delay = 0; if (this.waitT > 0 || this.waiting) { this.waitT = 0; this.waiting = false; this.si++; } return this; }
-    face(deg) { this.faceH = deg == null ? null : deg * rad; this.dirty = true; return this; }
+    face(deg) { const f = deg == null ? null : deg * rad; if (f !== this.faceH) this.faceT = f == null ? 0 : 0.3; this.faceH = f; this.dirty = true; return this; }   // the head turns first, the body follows 0.3 s later
     get facing() { return this.dh == null ? this.heading : (this.dh / rad % 360 + 360) % 360; }
     setPath(path, stopAt) { this.P = makePath(path, 0, this.noSample); this._s = 0; this.i = 0; this.arrived = false; this.hold = null; this.held = false; this.waiting = false; this.waitT = 0;
       this.stops = (stopAt || []).map(o => ({ at: o.at, wait: o.wait })).sort((a, b) => a.at - b.at); this.si = 0; this.static = false; this._xy(); this.dirty = true; return this; }
@@ -361,7 +368,11 @@
       if (this.kind === 'ped') {   // body heading follows the path (or face()) with a limited turn rate, so turns are visible
         const tg = this.faceH != null ? this.faceH : Math.atan2(this.hx, this.hy); if (this.dh == null) this.dh = tg;
         let df = (tg - this.dh) % (2 * Math.PI); if (df > Math.PI) df -= 2 * Math.PI; else if (df < -Math.PI) df += 2 * Math.PI;
-        if (Math.abs(df) > 0.005 && dt > 0) { this.dh += clamp(df, -2.4 * dt, 2.4 * dt); this.dirty = true; } }
+        if (this.faceT > 0) this.faceT -= dt; else if (Math.abs(df) > 0.005 && dt > 0) { this.dh += clamp(df, -2.4 * dt, 2.4 * dt); this.dirty = true; }
+        if (m._hj) {   // humans.js figure: walk cycle from the speed, idle stance, head leads every turn; at the kerb (face()) it looks both ways
+          const st = this.hs || (this.hs = window.HUMANS.state());
+          const look = this.faceH != null && !moving && Math.abs(df) < 0.3 ? 0.8 * Math.sin(st.t * 1.4) : clamp(df, -1.3, 1.3);
+          window.HUMANS.pose(m, st, dt, this._v, look); } }
       if (!moving && !this.dirty && this.frame % 45) return;   // standing actors: re-ground now and then (terrain LOD refines)
       const s1 = this._s;
       const lon = (ORG[0] + this.x / KX) * rad, lat = (ORG[1] + this.y / KY) * rad;
@@ -406,14 +417,33 @@
       else { const dx = a.x - LRN.x, dy = a.y - LRN.y, f = dx * LRN.hx + dy * LRN.hy, l = dx * LRN.hy - dy * LRN.hx;
         if (f < 0 || f > 25 || Math.abs(l) > a.hw + 0.6) continue; const cosd = a.hx * LRN.hx + a.hy * LRN.hy; g = f - (Math.abs(cosd) > 0.5 ? a.hl : a.hw) - 2.5; }
       // allowed learner speed: the actor's own speed + what can still be braked away (4.5 m/s²) before a 2 m + 0.7 s gap
-      const cosd = a.hx * LRN.hx + a.hy * LRN.hy, av = Math.max(0, a._v * cosd), room = g - 2 - 0.7 * av, al = room > 0 ? av + Math.sqrt(9 * room) : Math.max(0, av + room * 1.5);
+      const cosd = a.hx * LRN.hx + a.hy * LRN.hy, av = Math.max(0, a._v * cosd), room = g - 2 - 0.7 * av, al = room > 0 ? av + Math.sqrt(9 * (window.WEATHER ? WEATHER.brakeK : 1) * room) /* weather: less braking on a wet road */ : Math.max(0, av + room * 1.5);
       if (al < allow) { allow = al; tight = room < 1; } }
     if (SIM.v > allow) { const hard = tight && SIM.v > 3; SIM.v = Math.max(0, allow);
-      const now = performance.now(); if (hard && now - lastWarn > 12000) { lastWarn = now; SIM.toast('Too close: keep 2 seconds behind the vehicle ahead', 's3', 2200); } }
+      const now = performance.now(); if (hard && now - lastWarn > 12000) { lastWarn = now; SIM.toast(`Too close: keep ${window.WEATHER ? WEATHER.follow : 2} seconds behind the vehicle ahead${window.WEATHER && WEATHER.wet ? ' on a wet road' : ''}`, 's3', 2200);   /* weather: 3 s in rain */ } }
   }
 
   // ------------------------------------------------------------------ ambient traffic
-  const AMB = { on: true, tOnc: 3, tLead: 14, tMwL: 4, tMwO: 1, tMwR: 9, lead: null, zones: null, parked: [], lastD: 0, t: 0 };
+  const AMB = { on: true, tOnc: 3, tLead: 14, tMwL: 4, tMwO: 1, tMwR: 9, lead: null, zones: null, parked: [], lastD: 0, t: 0, tFol: 6, tBike: 20, queues: [] };
+  // density: traffic level from SETTINGS (settings.js). k = spawn-rate multiplier (intervals ÷ k), cap = moving ambient actors (capLow when the
+  // graphics quality is 0–1), park = parked-car fill, fol = cars following the learner (mirrors), queue = chance of a standing queue at a STOP /
+  // roundabout ahead, qn = [min, max] cars in it, bike = cyclists ahead at the right edge.
+  const DLV = { light: { k: 0.5, cap: 12, capLow: 12, park: 0.6, fol: 0, queue: 0, qn: [0, 0], bike: 0 }, normal: { k: 1, cap: 22, capLow: 20, park: 1, fol: 0, queue: 0, qn: [0, 0], bike: 0 },
+    heavy: { k: 2, cap: 32, capLow: 26, park: 1.5, fol: 1, queue: 0.55, qn: [1, 2], bike: 1 }, rush: { k: 3.5, cap: 45, capLow: 32, park: 2, fol: 2, queue: 0.92, qn: [2, 3], bike: 1.6 } };
+  let DN = DLV.normal;
+  const ambCap = () => (SIM.quality <= 1 ? Math.min(T.maxAmbient, DN.capLow) : T.maxAmbient);
+  function setDensity(lvl, live) {   // density: apply a level; live = re-seed parked cars, trim to the new cap, spawn soon
+    DN = DLV[lvl] || DLV.normal; T.maxAmbient = DN.cap; T.density = DN.k; T.densityLevel = DLV[lvl] ? lvl : 'normal';
+    if (!live || !SIM || !SIM.route) return;
+    for (const a of actors) if (a.tag === 'ambient' && a.pk) a.remove();
+    const z = buildZones(SIM.route); if (AMB.zones) { AMB.zones.parked = z.parked; } else AMB.zones = z;
+    const mv = actors.filter(a => a.tag === 'ambient' && !a.static && !a.removed && a !== AMB.lead), cap = ambCap();
+    if (mv.length > cap) { mv.sort((a, b) => ((b.x - LRN.x) ** 2 + (b.y - LRN.y) ** 2) - ((a.x - LRN.x) ** 2 + (a.y - LRN.y) ** 2)); for (let k = 0; k < mv.length - cap; k++) mv[k].remove(); }
+    if (!DN.fol) for (const a of actors) if (a.fol) a.remove();
+    if (!DN.queue) { for (const q of AMB.queues) for (const c of q.cars) if (!q.go) c.remove(); AMB.queues.length = 0; }
+    compact(); AMB.tOnc = 0.5; AMB.tLead = Math.min(AMB.tLead, 3); AMB.tFol = 2; AMB.tMwO = 0.3; AMB.tMwL = Math.min(AMB.tMwL, 2); AMB.tMwR = Math.min(AMB.tMwR, 3); AMB.tBike = Math.min(AMB.tBike, 6);
+  }
+  T.setDensity = setDensity;
   const MW_OPP = 10.8;   // opposite carriageway centre, metres left of the route line on the A1
   function inZone(zs, d) { for (const z of zs) if (d >= z[0] && d <= z[1]) return z; return null; }
   function buildZones(r) {
@@ -432,15 +462,20 @@
     while (d < len - 150) { const lim = SIM.limitAt(d, r) || 50;
       if (lim <= 50 && !inZone(noOnc, d) && !st.some(s => Math.abs(s.d - d) < 40) && !(r.labels || []).some(l => /crossing|junction|stop|give_way|bus|priority/.test(l.kind) && Math.abs(l.d - d) < 22)) {
         routeXY(r, d - 12, 0, a); routeXY(r, d + 14, 0, b);
-        if (a[2] * b[2] + a[3] * b[3] > 0.985) { const left = rand() < 0.3, n = 1 + ((rand() * 2.4) | 0), col = () => CAR_COLORS[(rand() * CAR_COLORS.length) | 0];
+        if (a[2] * b[2] + a[3] * b[3] > 0.985) { const left = rand() < 0.3, n = Math.min(5, 1 + ((rand() * 2.4 * DN.park) | 0)) /* density: longer rows */, col = () => CAR_COLORS[(rand() * CAR_COLORS.length) | 0];
           for (let j = 0; j < n; j++) parked.push({ d: d + j * 5.9, side: left ? -4.55 : 4.55, rev: left && rand() < 0.7, color: col(), kind: rand() < 0.12 ? 'van' : 'car', a: null }); } }
-      d += (lim <= 30 ? 70 : 150) + rand() * 160; }
-    return { noOnc, mw, parked, len };
+      d += ((lim <= 30 ? 70 : 150) + rand() * 160) / DN.park; }   // density: parked rows closer together
+    // density: places where a queue can stand in the learner's lane (STOP lines, give-ways, roundabout entries)
+    const qp = []; const addQ = (qd, kind) => { if (qd > 30 && qd < len - 60 && !inZone(mw, qd) && !qp.some(q => Math.abs(q.d - qd) < 45)) qp.push({ d: qd, kind, pass: false }); };
+    for (const s of st) { if (s.stop) addQ(s.d - 2.5, 'stop'); else if (/roundabout|rotary/.test(s.type)) addQ(s.d - 6, 'rbt'); }
+    for (const l of r.labels || []) { if (l.kind === 'stop') addQ(l.d - 2.5, 'stop'); else if (l.kind === 'give_way') addQ(l.d - 3, 'give'); }
+    qp.sort((a, b) => a.d - b.d);
+    return { noOnc, mw, parked, len, qp };
   }
   function ambCount() { let n = 0; for (const a of actors) if (a.tag === 'ambient' && !a.static) n++; return n; }
   function pickKind(lim) { const x = Math.random(); if (lim >= 100) return x < 0.74 ? 'car' : x < 0.88 ? 'van' : 'truck';
     if (lim <= 30) return x < 0.82 ? 'car' : x < 0.92 ? 'van' : 'bike';
-    return x < 0.74 ? 'car' : x < 0.86 ? 'van' : x < 0.91 ? 'truck' : x < 0.95 ? 'bus' : 'bike'; }
+    return x < 0.74 ? 'car' : x < 0.86 ? 'van' : x < 0.91 ? 'truck' : x < (DN.k >= 2 ? 0.935 : 0.95) /* density: more cyclists when busy */ ? 'bus' : 'bike'; }
   function ambSpawn(kind, from, to, side, o = {}) { const r = SIM.route;
     const a = T.spawn({ kind, path: { route: r, from, to, side }, speed: 45, followLimits: o.f ?? rnd(0.9, 1.02), tag: 'ambient', atEnd: 'remove', ...o });
     if (o.v0 == null) a._v = Math.min(a.cruise, a.P.cap[0], a.P.lim ? a.P.lim[0] * a.limF : 99);
@@ -448,7 +483,7 @@
   function ambient(dt) {
     const r = SIM.route; if (!r || !AMB.zones) return; const Z = AMB.zones, d = SIM.d, lim = SIM.limitAt(d) || 50, v = SIM.v;
     if (Math.abs(d - AMB.lastD) > 60) {   // teleport (N/B keys, scenarios): drop ambient traffic that is now in the wrong place
-      for (const a of actors) if (a.tag === 'ambient' && (a.static ? false : true)) a.remove(); AMB.lead = null; AMB.tOnc = 1.5; AMB.tLead = rnd(6, 20); }
+      for (const a of actors) if (a.tag === 'ambient' && (a.static ? false : true)) a.remove(); AMB.lead = null; AMB.tOnc = 1.5; AMB.tLead = rnd(6, 20) / DN.k; AMB.queues.length = 0; for (const q of Z.qp || []) q.pass = false; }
     AMB.lastD = d;
     // despawn what is far away / long passed
     for (const a of actors) { if (a.tag !== 'ambient' || a.removed) continue; const dx = a.x - LRN.x, dy = a.y - LRN.y, f = dx * LRN.hx + dy * LRN.hy, dd = dx * dx + dy * dy;
@@ -458,32 +493,39 @@
     for (const p of Z.parked) { if (p.a && p.a.removed) p.a = null; const near = p.d > d - 140 && p.d < d + 380;
       if (near && !p.a) { p.a = T.spawn({ kind: p.kind, color: p.color, speed: 0, tag: 'ambient', path: { route: r, from: p.d + (p.rev ? 3 : -3), to: p.d + (p.rev ? -3 : 3), side: p.side }, s0: 3 }); p.a.pk = p; }
       else if (!near && p.a) { p.a.remove(); p.a = null; } }
-    const n = ambCount(), room = n < T.maxAmbient, inMw = inZone(Z.mw, d);
+    const n = ambCount(), room = n < ambCap(), inMw = inZone(Z.mw, d), K = DN.k;   // density: K scales every spawn interval
+    try { busy(dt, r, Z, d, v, lim, room, inMw); } catch (e) { console.error('ambient busy', e); }
     if (inMw) {
       const a0 = inMw[0], b0 = inMw[1];
-      AMB.tMwO -= dt; if (AMB.tMwO <= 0 && room) { AMB.tMwO = rnd(1.2, 4.5); const from = Math.min(b0, d + rnd(380, 460)), to = Math.max(a0, d - 220);
+      AMB.tMwO -= dt; if (AMB.tMwO <= 0 && room) { AMB.tMwO = rnd(1.2, 4.5) / Math.min(K, 2.5); const from = Math.min(b0, d + rnd(380, 460)), to = Math.max(a0, d - 220);
         if (from - d > 200) { const kind = pickKind(120), slow = kind === 'truck'; ambSpawn(kind, from, to, -(MW_OPP + (slow || Math.random() < 0.7 ? 1.85 : -1.85)), { f: slow ? rnd(0.66, 0.72) : rnd(0.82, 1.0) }); } }
-      AMB.tMwL -= dt; if (AMB.tMwL <= 0 && room && v > 14) { AMB.tMwL = rnd(5, 13);   // overtakes the learner in the left lane
+      AMB.tMwL -= dt; if (AMB.tMwL <= 0 && room && v > 14) { AMB.tMwL = rnd(5, 13) / K;   // overtakes the learner in the left lane
         const from = Math.max(a0, d - rnd(90, 130)), to = Math.min(b0, d + 480); if (d - from > 60 && to - d > 150) { const a = ambSpawn(Math.random() < 0.85 ? 'car' : 'van', from, to, -1.9, { f: 1.2 }); a.cruise = clamp(v + rnd(4, 9), 27, 35); a._v = a.cruise; } }
-      AMB.tMwR -= dt; if (AMB.tMwR <= 0 && room && v > 14) { AMB.tMwR = rnd(12, 26);  // right-lane car ahead that pulls away
-        const from = Math.min(b0, d + rnd(230, 300)), to = Math.min(b0, d + 520); if (from - d > 200 && to - from > 80) { const a = ambSpawn('car', from, to, 1.75, { f: 1.2 }); a.cruise = Math.max(v + 3, 31); a._v = a.cruise; } }
+      AMB.tMwR -= dt; if (AMB.tMwR <= 0 && room && v > 14) { AMB.tMwR = rnd(12, 26) / K;  // right-lane car ahead that pulls away
+        const slow = K >= 2 && Math.random() < 0.4;   // density: now and then a slower lorry / van ahead in the right lane (follow it or, in free steering, overtake)
+        const from = Math.min(b0, d + rnd(230, 300)), to = Math.min(b0, d + (slow ? 1600 : 520)); if (from - d > 200 && to - from > 80) { const a = ambSpawn(slow ? (Math.random() < 0.6 ? 'truck' : 'van') : 'car', from, to, 1.75, { f: 1.2 }); a.cruise = slow ? rnd(23.5, 26.5) : Math.max(v + 3, 31); a._v = a.cruise; } }
     } else if (!inZone(Z.noOnc, d) || lim < 100) {
       // oncoming traffic in the other lane
       AMB.tOnc -= dt;
-      if (AMB.tOnc <= 0 && room) { AMB.tOnc = lim <= 30 ? rnd(9, 22) : lim <= 50 ? rnd(6, 16) : rnd(3.5, 11);
+      if (AMB.tOnc <= 0 && room) { AMB.tOnc = (lim <= 30 ? rnd(9, 22) : lim <= 50 ? rnd(6, 16) : rnd(3.5, 11)) / K;
         const here = inZone(Z.noOnc, d);
         if (!here) { let from = Math.min(Z.len - 30, d + rnd(300, 400)), to = Math.max(0, d - 190);
           for (const z of Z.noOnc) { if (z[0] > d && z[0] - 4 < from) from = z[0] - 4; if (z[1] < d && z[1] + 4 > to) to = z[1] + 4; }
           if (from - d > 110) { const kind = pickKind(SIM.limitAt(from) || lim); ambSpawn(kind, from, to, kind === 'bike' ? -2.7 : -1.65, kind === 'bike' ? { speed: rnd(4.5, 7), f: 1 } : {}); } } }
       // sometimes a car ahead in the learner's lane
       AMB.tLead -= dt;
-      if (!AMB.lead && AMB.tLead <= 0 && room && v > 4) { AMB.tLead = rnd(45, 100);
-        const from = d + rnd(170, 230), to = Math.min(Z.len - 40, from + rnd(500, 1100)), mz = Z.noOnc.find(z => z[1] - z[0] > 400 && from < z[1] && to > z[0]);
+      if (!AMB.lead && AMB.tLead <= 0 && room && v > 4) { AMB.tLead = rnd(45, 100) / K;
+        const from = d + (K >= 2 ? rnd(120, 170) : rnd(170, 230)), to = Math.min(Z.len - 40, from + rnd(500, 1100)), mz = Z.noOnc.find(z => z[1] - z[0] > 400 && from < z[1] && to > z[0]);
         if (to - from > 200 && !mz && (SIM.limitAt(from) || 50) < 100) { const stops = r.steps.filter(s => s.stop && s.d > from + 10 && s.d < to).map(s => ({ at: s.d - from - 2.5, wait: 1.6 }));
-          const a = AMB.lead = ambSpawn(Math.random() < 0.8 ? 'car' : 'van', from, to, 1.6, { f: 1, stopAt: stops }); a.limF = 0.8; a._v *= 0.8; a.life = rnd(45, 90); } }
+          const a = AMB.lead = ambSpawn(Math.random() < 0.8 ? 'car' : 'van', from, to, 1.6, { f: 1, stopAt: stops }); a.limF = 0.8; a._v *= 0.8; a.life = rnd(45, 90) * (K >= 2 ? 1.6 : 1);
+          if (K >= 2) { a.busy = true; a.limF = 0.9;   // density: a real slower car ahead (does not make way), often with one or two more in front of it
+            for (let j = 1, m = K > 3 ? 1 + ((Math.random() * 2) | 0) : (Math.random() < 0.5 ? 1 : 0); j <= m; j++) { const f2 = from + j * rnd(16, 24); if (to - f2 < 150) break;
+              ambSpawn(Math.random() < 0.8 ? 'car' : 'van', f2, to, 1.6, { f: 0.93, stopAt: r.steps.filter(s => s.stop && s.d > f2 + 10 && s.d < to).map(s => ({ at: s.d - f2 - 2.5, wait: 1.6 })) }); } } } }
     }
     const L = AMB.lead;
-    if (L && !L.removed) { const gap = L.d - d; L.life -= dt;   // keeps clear of the learner, then pulls away
+    if (L && !L.removed && L.busy) { const gap = L.d - d; L.life -= dt; if (L.life <= 0) { L.limF = 1.3; L.capF = 1.4; }   // density: stays in the way until its time is up
+      if (gap > 330 || gap < -30) { L.remove(); AMB.lead = null; AMB.tLead = Math.max(AMB.tLead, rnd(4, 12)); } }
+    else if (L && !L.removed) { const gap = L.d - d; L.life -= dt;   // keeps clear of the learner, then pulls away
       const close = gap < Math.max(24, v * 2.3);
       if (L.life <= 0) L.limF = 1.3; else if (close) L.limF = 1.15; else if (gap < Math.max(40, v * 3.2)) L.limF = 1.0; else if (gap > 90) L.limF = 0.8;
       L.capF = close || L.life <= 0 ? 1.5 : 1;
@@ -491,7 +533,35 @@
       if (gap < 14 + v * 1.1 && L._v < v + 0.5 && L.waitT <= 0 && !(L.si < L.stops.length && L.stops[L.si].at - L._s < 25)) L._v = v + 0.5;
       if (gap > 330 || gap < -30) { L.remove(); AMB.lead = null; AMB.tLead = Math.max(AMB.tLead, rnd(20, 60)); } }
   }
-  T.ambient = on => { if (on === undefined) return AMB.on; AMB.on = !!on; if (!AMB.on) { for (const a of actors) if (a.tag === 'ambient') a.remove(); compact(); AMB.lead = null; if (AMB.zones) for (const p of AMB.zones.parked) p.a = null; } return AMB.on; };
+  // density: heavy / rush-hour extras — cars behind the learner, standing queues at STOP lines and roundabouts, cyclists at the right edge
+  function busy(dt, r, Z, d, v, lim, room, inMw) {
+    // queues already standing: release them one by one once the learner has joined the tail
+    for (let k = AMB.queues.length - 1; k >= 0; k--) { const q = AMB.queues[k]; q.cars = q.cars.filter(c => !c.removed);
+      if (!q.cars.length || q.d < d - 60) { AMB.queues.splice(k, 1); continue; }
+      const tail = q.cars[q.cars.length - 1], g = tail.d - d;
+      if (!q.go && (g < 22 || (g < 45 && v < 2))) { q.go = true; q.t = rnd(1.5, 3); }
+      if (q.go) { q.t -= dt; if (q.t <= 0) { const c = q.cars.find(c => c.waiting); if (c) { c.go(); q.t = q.kind === 'stop' ? rnd(2.6, 4) : rnd(2, 4.5); } else if (!q.cars.some(c => !c.waiting && c.d < q.d - 1)) { AMB.queues.splice(k, 1); } else q.t = 0.5; } } }
+    if (!DN.queue && !DN.fol && !DN.bike) return;
+    // a queue ahead at the next STOP / give-way / roundabout (drawn once per approach)
+    for (const q of Z.qp || []) { const g = q.d - d; if (g < -80 || g > 420) { q.pass = false; continue; }
+      if (q.pass || g < 24 || g > 240) continue; q.pass = true;
+      if (Math.random() >= DN.queue * (q.kind === 'give' ? 0.6 : 1)) continue;
+      let n = DN.qn[0] + ((Math.random() * (DN.qn[1] - DN.qn[0] + 1)) | 0); n = Math.min(n, Math.floor((g - 14) / 7)); if (n < 1) continue;
+      const cars = [], to = Math.min(Z.len - 20, q.d + rnd(380, 560)); let p0 = q.d;
+      for (let j = 0; j < n; j++) { const kind = Math.random() < 0.82 ? 'car' : 'van'; p0 -= (j ? rnd(6.6, 7.6) : 0.4) + (kind === 'van' ? 0.6 : 0);
+        const a = ambSpawn(kind, p0, to, 1.6, { f: rnd(0.9, 1), v0: 0, stopAt: [{ at: Math.max(0.3, q.d - p0), wait: Infinity }] }); a.inQueue = true; cars.push(a); }
+      AMB.queues.push({ d: q.d, kind: q.kind, cars, go: false, t: 0 }); }
+    // cars behind the learner (they follow with a normal gap: visible in the mirrors)
+    AMB.tFol -= dt;
+    if (DN.fol && AMB.tFol <= 0 && room) { AMB.tFol = rnd(5, 14); let have = 0, back = 0; for (const a of actors) if (a.fol && !a.removed) { have++; back = Math.max(back, d - a.d); }
+      if (have < DN.fol && v > 4 && d > 130 && d < Z.len - 200) { const from = d - Math.max(rnd(70, 95), back + rnd(18, 30));
+        if (from > 20 && !actors.some(a => !a.removed && a.solid && a.P.route === r && a.P.dir > 0 && Math.abs(a.d - from) < 14)) { const a = ambSpawn(Math.random() < 0.8 ? 'car' : 'van', from, Z.len - 15, SIM.laneAt ? Math.max(1.0, SIM.laneAt(d)) : 1.6, { f: 1.08 }); a._v = Math.max(v, 5); a.fol = true; } } }
+    // a cyclist ahead at the right edge of the lane (to be passed with room)
+    AMB.tBike -= dt;
+    if (DN.bike && AMB.tBike <= 0 && room && !inMw && lim <= 60 && v > 4) { AMB.tBike = rnd(50, 110) / DN.bike; const from = d + rnd(170, 240), to = Math.min(Z.len - 30, from + rnd(250, 500));
+      if (to - from > 120 && !inZone(Z.noOnc, from) && (SIM.limitAt(from) || 50) <= 60) ambSpawn('bike', from, to, 3.2, { speed: rnd(4.5, 6.5), f: 1 }); }
+  }
+  T.ambient = on => { if (on === undefined) return AMB.on; AMB.on = !!on; if (!AMB.on) { for (const a of actors) if (a.tag === 'ambient') a.remove(); compact(); AMB.lead = null; AMB.queues.length = 0; if (AMB.zones) for (const p of AMB.zones.parked) p.a = null; } return AMB.on; };
 
   // ------------------------------------------------------------------ wiring
   function tick(dt) {
@@ -507,7 +577,8 @@
   T.init = sim => {
     SIM = sim; C = SIM.Cesium; viewer = SIM.viewer; globe = viewer.scene.globe; carto = new C.Cartographic(); scratchPos = new C.Cartesian3();
     SIM.onTick(tick);
-    SIM.onRoute(r => { for (const a of actors) if (a.tag === 'ambient') a.remove(); compact(); AMB.lead = null; AMB.zones = buildZones(r); AMB.lastD = SIM.d; AMB.tOnc = 2.5; AMB.tLead = rnd(10, 25); });
+    if (window.SETTINGS) { setDensity(SETTINGS.get('traffic')); SETTINGS.on('traffic', l => { setDensity(l, true); SIM.toast({ light: 'Traffic: light', normal: 'Traffic: normal', heavy: 'Traffic: heavy', rush: 'Traffic: rush hour (queues, cars behind you)' }[l] || 'Traffic: ' + l, '', 2000); }); }   // density
+    SIM.onRoute(r => { for (const a of actors) if (a.tag === 'ambient') a.remove(); compact(); AMB.lead = null; AMB.queues.length = 0; AMB.zones = buildZones(r); AMB.lastD = SIM.d; AMB.tOnc = 2.5 / DN.k; AMB.tLead = rnd(10, 25) / DN.k; AMB.tFol = 6; });
     addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.key.toLowerCase() !== 't') return;
       SIM.toast(T.ambient(!AMB.on) ? 'Ambient traffic ON' : 'Ambient traffic OFF', '', 1500); });
     // warm the model cache so the first cars appear instantly

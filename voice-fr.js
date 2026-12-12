@@ -57,16 +57,40 @@
     voice = vs.find(v => /fr[-_]CH/i.test(v.lang)) || vs.find(v => /^fr/i.test(v.lang) && /google|natural|online/i.test(v.name)) || vs.find(v => /^fr/i.test(v.lang)) || null;
   }
   if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-  function speak(text) {
-    if (!on || !window.speechSynthesis) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.lang = voice ? voice.lang : 'fr-CH'; if (voice) u.voice = voice; u.rate = 0.95; u.pitch = 1;
-    speechSynthesis.speak(u);
+  // ElevenLabs recordings (voice/manifest.js: { text: file }) when available, else the browser's French voice.
+  const BASE = (() => { const s = [...document.scripts].find(x => /voice-fr\.js/.test(x.src)); return s ? s.src.replace(/voice-fr\.js.*$/, '') : ''; })();
+  let cur = null, curText = '', curUrgent = false, curStart = 0; const queue = [];
+  function finished() { cur = null; curText = ''; curUrgent = false; const n = queue.shift(); if (n) play(n.text, n.urgent); }
+  function play(text, urgent) {
+    curText = text; curUrgent = urgent; curStart = performance.now();
+    const file = window.VOICE_MANIFEST && window.VOICE_MANIFEST[text];
+    if (file) { const a = new Audio(BASE + 'voice/' + file); a.volume = 1; cur = a; a.onended = finished; a.onerror = () => { cur = null; tts(text, urgent); }; a.play().catch(() => { cur = null; tts(text, urgent); }); return; }
+    tts(text, urgent);
+  }
+  function tts(text, urgent) {
+    if (!window.speechSynthesis) { finished(); return; }
+    const u = new SpeechSynthesisUtterance(text); u.lang = voice ? voice.lang : 'fr-CH'; if (voice) u.voice = voice;
+    const shout = /!\s*$|!!|\?!/.test(text); u.rate = shout ? 1.12 : 0.95; u.pitch = shout ? 0.85 : 0.9;
+    u.onend = finished; u.onerror = finished; cur = { pause() { speechSynthesis.cancel(); } }; speechSynthesis.speak(u);
+  }
+  function stopCurrent() { if (cur) { try { cur.pause(); } catch {} } if (window.speechSynthesis) speechSynthesis.cancel(); cur = null; }
+  // urgent (examiner reactions) interrupt; an interrupted direction is repeated afterwards
+  function speak(text, urgent = false) {
+    if (!on || !text) return;
+    if (urgent) {
+      if (cur && !curUrgent && curText) queue.unshift({ text: curText, urgent: false });
+      if (cur && curUrgent) { queue.unshift({ text, urgent: true }); return; }   // don't cut the examiner off mid-shout
+      stopCurrent(); play(text, true); return;
+    }
+    if (cur) { if (curUrgent) { queue.push({ text, urgent: false }); return; } stopCurrent(); }
+    play(text, false);
   }
   const VOICE_FR = window.VOICE_FR = {
     phrase, announceAt, speak,
     get on() { return on; },
-    toggle() { on = !on; try { localStorage.setItem('voiceFr', JSON.stringify(on)); } catch {} if (!on && window.speechSynthesis) speechSynthesis.cancel(); return on; },
+    toggle() { on = !on; try { localStorage.setItem('voiceFr', JSON.stringify(on)); } catch {} if (!on) { queue.length = 0; stopCurrent(); } return on; },
+    say: (text, urgent) => speak(text, urgent),
+    get busy() { return !!cur; },
     hasVoice: () => !!voice,
     // call every frame/step with the current route turns, position d (m) and speed (km/h); returns the current French line (or '')
     _spoken: new Set(), _routeKey: null, _last: '',

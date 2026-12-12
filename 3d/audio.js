@@ -16,7 +16,8 @@
   let slew = 1;   // > 1 when the frame rate is low: longer ramps, so pitch and volume glide instead of stepping
   const sp = (p, v, t, tc) => p.setTargetAtTime(v, t, tc * slew);   // smooth ramp: no zipper noise
   // per-bus trims (AUDIO.mix.engine = 0 … to solo things while tuning)
-  const mix = { engine: 1, road: 1, wind: 1, brakes: 1, traffic: 1, ui: 1, amb: 1 };
+  const mix = { engine: 1, road: 1, wind: 1, brakes: 1, traffic: 1, ui: 1, amb: 1,
+    wet: 0, rain: 1 };   // weather: wet = 0..1 extra tyre hiss on a wet road (set by weather.js), rain = trim of weather.js's rain / wiper sounds
 
   // ------------------------------------------------------------------ engine / gearbox model (no audio in here)
   const KPH1000 = [0, 7.6, 13.8, 20.5, 27.5, 35.5];   // km/h per 1000 rpm in gears 1–5 (small petrol hatchback)
@@ -117,7 +118,7 @@
         sp(ibp.frequency, 380 + rpm * 0.18, t, 0.08); sp(ig.gain, dbg.intake = on * mix.engine * L * (0.04 + 0.12 * rn), t, 0.06);
         const road = on * mix.road;
         sp(rlp.frequency, 150 + v * 7, t, 0.2); sp(rg.gain, dbg.rumble = road * 0.22 * Math.pow(Math.min(v, 38) / 14, 0.9), t, 0.12);
-        sp(hg.gain, dbg.hiss = road * 0.05 * Math.pow(clamp((v - 12) / 22, 0, 1.3), 1.6), t, 0.15);
+        sp(hg.gain, dbg.hiss = road * (0.05 * Math.pow(clamp((v - 12) / 22, 0, 1.3), 1.6) + (mix.wet || 0) * 0.075 * Math.pow(clamp(v / 16, 0, 1.4), 1.2)), t, 0.15);   // weather: + spray hiss on the wet road, already at town speeds
         sp(wbp.frequency, 380 + v * 13, t, 0.3); sp(wg.gain, dbg.wind = on * mix.wind * 0.45 * Math.pow(clamp((v - 18) / 16, 0, 1.3), 2), t, 0.25);
         sp(dg.gain, dbg.drone = road * 0.12 * clamp((v - 27) / 7, 0, 1), t, 0.4);
         const grip = clamp(v / 4, 0, 1) * on * mix.brakes, dec = s.decel || 0;
@@ -365,6 +366,7 @@
       SIM.onTick(tick);
     },
     toggleMute, setVolume,
+    get graph() { return G; },   // weather: the live audio graph (null before the first key press) so weather.js can add rain / wiper sounds to G.duck
     get muted() { return A.muted; }, get volume() { return A.vol; }, get muteKey() { return A.key.toUpperCase(); },
     _debug() {
       return { ctx: G ? G.ctx.state : 'none', muted: A.muted, volume: A.vol, muteKey: A.key.toUpperCase(),

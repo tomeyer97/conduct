@@ -61,6 +61,7 @@
       const sch = t.amenity === 'school' || t.amenity === 'kindergarten', bus = t.highway === 'bus_stop'; if (!sch && !bus) continue;
       for (const ps of passesOf(Q, X(lon), Y(lat), sch ? 20 : 12)) (sch ? R.schools : R.buses).push(ps.d); }
     for (const s of r.steps || []) if (/roundabout|rotary/.test(s.type)) R.excl.push([s.d - 34, s.d + 46]);
+    for (let d = 20; d < Q.len - 20; d += 8) if (Math.abs(((SIM.headingAt(d + 9) - SIM.headingAt(d - 9)) % 360 + 540) % 360 - 180) > 38) R.excl.push([d - 14, d + 14]);
     R.zebras.sort((a, b) => a - b);
     // pedestrian slots: where somebody may appear on this pass (denser in 30 zones and near zebras / schools / bus stops)
     for (let d = 60; d < Q.len - 60;) { const hot = near(R.zebras, d, 50) || near(R.schools, d, 90) || near(R.buses, d, 40);
@@ -69,6 +70,9 @@
     console.log(`life: route ${r.id}: ${R.zebras.length} zebras, ${R.schools.length} school spots, ${R.slots.length} pedestrian slots, ${R.juncs.length} side roads (seed ${seed})`);
   }
 
+  function resample(line, st) { const out = [line[0]]; let need = st;
+    for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], L2 = SIM.dist(a, b); let t = need; while (t <= L2) { out.push([a[0] + (b[0] - a[0]) * t / L2, a[1] + (b[1] - a[1]) * t / L2]); t += st; } need = t - L2; }
+    return out; }
   // side roads = where another route joins / leaves this one at an angle
   function buildJunctions(r, Q) {
     const cell = 25, grid = new Map(), key = (a, b) => a * 100003 + b;
@@ -77,16 +81,16 @@
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const g = grid.get(key(cx + a, cy + b)); if (g) for (const i of g) { const dd = (px - Q.x[i]) ** 2 + (py - Q.y[i]) ** 2; if (dd < bd) { bd = dd; bi = i; } } }
       return bi < 0 ? null : { i: bi, dist: Math.sqrt(bd) }; };
     const stops = [...(r.steps || []).filter(s => s.stop).map(s => s.d), ...(r.labels || []).filter(l => /^(stop|give_way|priority_right)$/.test(l.kind)).map(l => l.d)];
-    for (const r2 of SIM.ROUTES) { if (r2 === r || !r2._len) continue; const st2 = 5, m = Math.floor(r2._len / st2), pts = [], dd = new Float32Array(m + 1), ii = new Int32Array(m + 1);
-      for (let k = 0; k <= m; k++) { const p = SIM.pointAt(k * st2, r2); pts.push(p); const q = nearestI(X(p[0]), Y(p[1])); dd[k] = q ? q.dist : 99; ii[k] = q ? q.i : -1; }
+    for (const r2 of SIM.ROUTES) { if (r2 === r) continue; const pts = resample(r2.line, 5), m = pts.length - 1, dd = new Float32Array(m + 1), ii = new Int32Array(m + 1);
+      for (let k = 0; k <= m; k++) { const p = pts[k]; const q = nearestI(X(p[0]), Y(p[1])); dd[k] = q ? q.dist : 99; ii[k] = q ? q.i : -1; }
       for (let k = 1; k <= m; k++) { const join = dd[k - 1] >= 6 && dd[k] < 6, leave = dd[k - 1] < 6 && dd[k] >= 6; if (!join && !leave) continue;
         const k0 = join ? k : k - 1, sgn = join ? -1 : 1, far = k0 + sgn * 18; if (far < 0 || far > m || ii[k0] < 0) continue;   // 90 m out along the side road
-        let ok = dd[far] > 30; for (let j = 4; j <= 18 && ok; j++) if (dd[k0 + sgn * j] < 9) ok = false; if (!ok) continue;
-        const jd = ii[k0] * STEP; if (jd < 150 || jd > Q.len - 150 || lim(jd) > 60 || inExcl(jd) || near(stops, jd, 60) || R.juncs.some(j => Math.abs(j.d - jd) < 30)) continue;
+        let ok = dd[far] > 22; for (let j = 5; j <= 18 && ok; j++) if (dd[k0 + sgn * j] < 9) ok = false; if (!ok) continue;
+        const jd = ii[k0] * STEP; if (jd < 150 || jd > Q.len - 150 || lim(jd) > 60 || inExcl(jd) || near(stops, jd, 40) || R.juncs.some(j => Math.abs(j.d - jd) < 30)) continue;
         if (Math.abs(((SIM.headingAt(jd + 15) - SIM.headingAt(jd - 15)) % 360 + 540) % 360 - 180) > 25) continue;   // the learner turns here: not a simple side road
         const side = []; for (let j = 18; j >= 0; j--) side.push(pts[k0 + sgn * j]);                                  // towards the junction
         const out = pts[k0 + sgn * 4], pr = project(Q, X(out[0]), Y(out[1]), ii[k0], 12), hSide = SIM.bearing(pts[k0 + sgn * 4], pts[k0 + sgn]), rel = ((hSide - SIM.headingAt(jd)) % 360 + 540) % 360 - 180;
-        if (Math.abs(rel) < 40 || Math.abs(rel) > 140 || Math.abs(pr.lat) < 8) continue;
+        if (Math.abs(rel) < 35 || Math.abs(rel) > 145 || Math.abs(pr.lat) < 8) continue;
         R.juncs.push({ d: jd, pts: side, right: pr.lat > 0, pass: -1, car: null }); } }
     R.juncs.sort((a, b) => a.d - b.d);
   }
@@ -180,7 +184,7 @@
       if (zg > 0 && zg < 320 && zg / Math.max(v, 3) < walkT + 2 + p.trigT) { a.go(); a.setSpeed(p.speed); p.st = 'toKerb'; p.kd = p.zd; } }
     else if (p.st === 'walk') {
       if (p.intent === 'hesitant' && gap > v * 4 + 10 && gap < v * 8 + 28 && pedOK(p.d + p.dir * 5) && !near(R.zebras, p.d, 20)) goKerb(p, p.d + p.dir * 4.5);
-      else if (p.intent === 'distracted' && p.plan !== 'none' && v > 2.5 && gap > 14 && gap < v * 5.5 + 12 && !near(R.zebras, p.d, 10)) {
+      else if (p.intent === 'distracted' && p.plan !== 'none' && v > 2.5 && gap > 14 && gap < v * 4.4 + 10 && !near(R.zebras, p.d, 10)) {
         if (p.plan === 'step' && fair(p)) startCross(p, 1.25);
         else if (p.plan === 'stepCue' && fair(p, 0.9)) { a.stopIn(0.3); startTurn(p, 0.7); } }
       else if (p.intent === 'child' && p.plan !== 'none' && gap > v * 2.5 + 8 && gap < v * 5.5 + 25 && (p.plan === 'fake' || fair(p, 1.2))) goKerb(p, p.d + p.dir * 2.5, 2.8);

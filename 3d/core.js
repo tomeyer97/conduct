@@ -79,7 +79,7 @@
     });
     const sc = viewer.scene, g = sc.globe;
     g.baseColor = C.Color.fromCssColorString('#7d8f6b');   // outside Switzerland (no imagery): hazy green instead of blue
-    g.depthTestAgainstTerrain = true; g.tileCacheSize = 1200; g.preloadSiblings = !Q.has('nops'); g.preloadAncestors = true;
+    g.depthTestAgainstTerrain = true; g.tileCacheSize = (navigator.deviceMemory || 8) >= 8 ? 500 : 250;   // teardown 3d-r1: 1200 blew past 1 GiB g.preloadSiblings = !Q.has('nops'); g.preloadAncestors = true;
     g.enableLighting = false; g.showGroundAtmosphere = true;
     sc.fog.enabled = true; sc.fog.density = 0.00016; sc.fog.minimumBrightness = 0.35; sc.skyAtmosphere.show = true;
     sc.highDynamicRange = false;
@@ -87,7 +87,7 @@
     viewer.clock.shouldAnimate = false;
     // more parallel tile downloads: the default 6 per server starves the road ahead when driving
     if (!Q.has('nors')) C.RequestScheduler.maximumRequestsPerServer = 18; if (!Q.has('nors')) C.RequestScheduler.requestsByServer['wmts.geo.admin.ch:443'] = 18; C.RequestScheduler.requestsByServer['3d.geo.admin.ch:443'] = 18;
-    const add = async (url, opts = {}) => { try { const t = await C.Cesium3DTileset.fromUrl(url, { maximumScreenSpaceError: 8, dynamicScreenSpaceError: true, cacheBytes: 768e6, maximumCacheOverflowBytes: 512e6, ...opts }); sc.primitives.add(t); return t; } catch (e) { console.warn('tileset failed', url, e); } };
+    const add = async (url, opts = {}) => { try { const t = await C.Cesium3DTileset.fromUrl(url, { maximumScreenSpaceError: 8, dynamicScreenSpaceError: true, cacheBytes: (navigator.deviceMemory || 8) >= 8 ? 256e6 : 128e6, maximumCacheOverflowBytes: 128e6, ...opts }); sc.primitives.add(t); return t; } catch (e) { console.warn('tileset failed', url, e); } };
     const [bld, trees, tlm] = await Promise.all([
       add('https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json', { maximumScreenSpaceError: 3 }),
       add('https://3d.geo.admin.ch/ch.swisstopo.vegetation.3d/v1/tileset.json', { maximumScreenSpaceError: 6 }),
@@ -102,7 +102,7 @@
     viewer.shadowMap.size = 2048; viewer.shadowMap.maximumDistance = 260; viewer.shadowMap.softShadows = true; viewer.shadowMap.darkness = 0.5;
     viewer.terrainShadows = C.ShadowMode.RECEIVE_ONLY;
     SIM.viewer = viewer;
-    setQuality(Q.has('q') ? +Q.get('q') : store.get('q', 3));
+    setQuality(Q.has('q') ? +Q.get('q') : store.get('q', (navigator.deviceMemory || 8) >= 8 ? 2 : 1));   // first visit: 2 on ≥8 GB devices, else 1; G raises it
   }
   // quality levels: 3 = everything, 2 = no shadows, 1 = no MSAA + coarser tiles, 0 = low resolution
   const QN = ['low', 'medium', 'high', 'full'];

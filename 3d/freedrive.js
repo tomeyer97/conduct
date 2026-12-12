@@ -174,7 +174,7 @@
 
   // ---------------- pose for core ----------------
   function pose(dt) {
-    const r = S.r; if (!r) return null;
+    const r = S.r; if (!r) return null; dt = clamp(dt || 0, 0, 0.1);
     if (r !== lastR || Math.abs(S.d - expD) > 0.05) { lastR = r; snapToRails(S.d, Math.min(S.v, 8)); }      // route change / N, B, J, Home jumps
     if (Math.abs(S.v - outV) > 1e-6) car.v = (car.gear === 'R' ? -1 : 1) * S.v;                              // traffic guard / scenarios clamped the speed
     if (!S.paused && !S.loading) step(dt);

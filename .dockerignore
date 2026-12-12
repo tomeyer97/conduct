@@ -4,5 +4,6 @@
 !routes.js
 !advice.js
 !voice-fr.js
+!data/osm-nodes.json
 !3d/
 !3d/**

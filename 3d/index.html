@@ -98,6 +98,8 @@
 <script src="cockpit.js"></script>
 <script src="freedrive.js"></script>
 <script src="parking.js"></script>
-<script>SIM.start();</script>
+<script src="spike/facades.js"></script>
+<script src="spike/landmarks.js"></script>
+<script>SIM.start().then(() => { for (const m of [window.FACADES, window.LANDMARKS]) if (m && m.init) try { m.init(SIM); } catch (e) { console.error(e); } });</script>
 </body>
 </html>

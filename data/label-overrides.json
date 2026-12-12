@@ -1,0 +1,4 @@
+[
+ {"match": "Planter narrows road; warning sign: unsigned junctions, priority to the right", "text": "Dizy: priority to the right at every side road", "sev": 3, "kind": "priority_right"},
+ {"match": "Turn right into Chemin du Mare: unmarked junction, priority to the right", "text": "Unmarked junction: priority to the right", "sev": 3}
+]

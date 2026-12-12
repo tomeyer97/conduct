@@ -47,6 +47,9 @@
   #spin { position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; z-index: 2;
     border: 3px solid rgba(255,255,255,.25); border-top-color: #fff; animation: spin .8s linear infinite; display: none; pointer-events: none; }
   #spin.on { display: block; }
+  #toast { position: absolute; top: 50%; left: 50%; transform: translate(-50%, 30px); background: rgba(0,0,0,.8); padding: 6px 12px; border-radius: 8px;
+    font-size: 13px; z-index: 3; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #toast.on { opacity: 1; }
   @keyframes spin { to { transform: rotate(360deg); } }
   #shield { position: absolute; inset: 0 0 52px 0; cursor: pointer; }
 
@@ -175,6 +178,7 @@
   <main id="main">
     <div id="sv"></div>
     <div id="spin"></div>
+    <div id="toast"></div>
     <div id="shield" title="Click to drive forward"></div>
     <div id="speed" title="Speed limit">–</div>
     <div id="speedNext"></div>
@@ -202,7 +206,7 @@
   <table>
     <tr><td><kbd>W</kbd> / click</td><td>Drive forward (hold <kbd>W</kbd> to keep going)</td></tr>
     <tr><td><kbd>S</kbd></td><td>Back</td></tr>
-    <tr><td><kbd>A</kbd> <kbd>D</kbd> / drag</td><td>Look left / right (<kbd>Q</kbd> <kbd>E</kbd> = fully, for checks at stops) · <kbd>R</kbd> look ahead again</td></tr>
+    <tr><td><kbd>A</kbd> <kbd>D</kbd> / drag</td><td>Look left / right (<kbd>Q</kbd> <kbd>E</kbd> = fully, for checks at stops) · <kbd>R</kbd> look ahead / reload a black view</td></tr>
     <tr><td><kbd>N</kbd> <kbd>B</kbd></td><td>Next / previous turn · <kbd>Space</kbd> autoplay (<kbd>+</kbd> <kbd>−</kbd> speed) · <kbd>M</kbd> map · <kbd>C</kbd> coach on/off · <kbd>1</kbd>–<kbd id="hN">7</kbd> route</td></tr>
   </table>
   <div class="small">Red ring = speed limit. Red/amber notes under the instruction = stops, priority to the right, crossings, schools… coming up.
@@ -286,7 +290,8 @@
   function road(s) { if (s.name) return s.name; const ref = s.ref ? s.ref.split(';')[0].trim() : ''; return /^\d+$/.test(ref) ? 'route ' + ref : ref; }
   function describe(s, r) {
     const k = r.turns.indexOf(s), nxt = r.turns[k + 1];
-    const target = road(s) || (s.dest ? s.dest.split(',')[0] : '') || (nxt && nxt.d - s.d < 400 ? road(nxt) : '');
+    const ahead = r.turns.slice(k + 1).find(t => road(t) && t.d - s.d < 3000);
+    const target = road(s) || (s.dest ? s.dest.split(',')[0] : '') || (ahead ? road(ahead) : '');
     const onto = target ? ` → ${target}` : '';
     let ic = ARROW[s.mod] || '⬆', txt;
     switch (s.type) {
@@ -295,7 +300,7 @@
       case 'roundabout': case 'rotary': case 'roundabout turn':
         ic = '🔄';
         txt = s.exit ? `Roundabout: ${ORD[s.exit] || s.exit + 'th'} exit${onto}`
-          : s.mod === 'straight' ? `Roundabout: straight across${onto}` : `Roundabout: exit to the ${/left/.test(s.mod) ? 'left' : 'right'}${onto}`; break;
+          : s.mod === 'straight' ? `Roundabout: straight across${onto}` : /left/.test(s.mod) ? `Roundabout: exit left (go round)${onto}` : `Roundabout: 1st exit (right)${onto}`; break;
       case 'merge': {
         ic = '🛣'; const h = bearing(pointAt(r, s.d), pointAt(r, s.d + 300));
         txt = s._ramp != null ? 'Merge onto the A1' : `Join the A1 towards ${h > 270 || h < 90 ? 'Yverdon' : 'Lausanne'}`; break; }
@@ -347,6 +352,11 @@
     const old = shown; shown = f;
     if (old) setTimeout(() => { if (old !== shown) old.classList.remove('show'); prune(); }, 260); else prune();
   }
+  function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3500); }
+  function reloadView() {   // Google sometimes answers 503 and leaves a black frame: rebuild the current one
+    if (shown) { for (const [k, f] of pool) if (f === shown) pool.delete(k); shown.remove(); shown = null; }
+    want = null; showView();
+  }
   function prune() { for (const [k, f] of pool) if (!keepKeys.has(k) && f !== shown && f !== want) { f.remove(); pool.delete(k); } }
   let keepKeys = new Set();
   function showView() {
@@ -355,7 +365,7 @@
     for (const j of [i + 1, i + 2, i - 1, i - 2]) { if (j < 0 || j >= S.length) continue; const k = `${ri}:${j}:${Math.round(S[j].h)}`; keepKeys.add(k); frameFor(k, svUrl(S[j].img || S[j].p, S[j].h)); }   // ahead AND behind, so S is instant too
     if (cur.dataset.ok || !shown) { swapTo(cur); return; }
     $('#spin').classList.add('on'); prune();
-    clearTimeout(giveUp); giveUp = setTimeout(() => { if (want === cur) swapTo(cur); }, 4000);   // never wait forever
+    clearTimeout(giveUp); giveUp = setTimeout(() => { if (want === cur) { swapTo(cur); toast('Street View is slow here · press R to reload the view'); } }, 4000);   // never wait forever
   }
 
   // ---------- map ----------
@@ -463,19 +473,23 @@
       // become ONE detail line; a STOP turn already says STOP in the banner, so STOP labels add nothing there
       const prevD = n > 0 ? r.turns[n - 1].d : -1;
       const street = (road(st) || '').toLowerCase();
+      const turnTalk = l => /\bturn( sharp| slight(ly)?)? (left|right)\b|\bexit\b|roundabout/i.test(l.text);
       const aboutTurn = l => (/stop|give_way|priority_right/.test(l.kind) && l.d <= st.d + 15 && st.d - l.d <= 70)
-        || (AT.has(l.kind) && Math.abs(l.d - st.d) <= 25)
-        || (Math.abs(l.d - st.d) <= 80 && (/\bturn (left|right)\b/i.test(l.text) || (street.length > 4 && l.text.toLowerCase().includes(street))));
-      const cands = r.labels.filter(l => l.d > prevD && aboutTurn(l) && !restates(l) && !(st.stop && l.kind === 'stop'))
-        .sort((a, b) => b.sev - a.sev || Math.abs(a.d - st.d) - Math.abs(b.d - st.d));
-      const atTurn = m <= approachOf(st) + 40 ? cands[0] : null;
-      const atLine = m <= 6 && (st.type === 'end of road' || st.stop || (atTurn && /stop|priority_right|give_way|junction/.test(atTurn.kind)));
-      if (atLine) chips.push({ ic: '👀', t: 'At the line: Q look left · E look right · then go', d: null, sev: 3 });
+        || (AT.has(l.kind) && !/stop|give_way/.test(l.kind) && Math.abs(l.d - st.d) <= 25)
+        || (turnTalk(l) && st.d - l.d <= 150 && l.d - st.d <= 20);
+      const isRb = /roundabout|rotary/.test(st.type), isMw = /merge|ramp/.test(st.type);
+      const rank = l => (isRb && /roundabout|lane/.test(l.kind) ? 3 : 0) + (/priority_right|give_way|junction/.test(l.kind) ? 2 : 0) + l.sev;
+      const cands = r.labels.filter(l => l.d > prevD && aboutTurn(l) && !restates(l) && !(st.stop && l.kind === 'stop') && (isMw || l.kind !== 'motorway'))
+        .sort((a, b) => rank(b) - rank(a) || Math.abs(a.d - st.d) - Math.abs(b.d - st.d));
+      const atTurn = st.stop ? { text: 'Full stop at the line · look left, right, left', sev: 3, kind: 'stop', d: st.d } : (m <= approachOf(st) + 40 ? cands[0] : null);
+      const prio = atTurn && /priority_right|give_way/.test(atTurn.kind) && Math.abs(atTurn.d - st.d) <= 20;
+      const atLine = m <= 6 && (st.stop || st.type === 'end of road' || prio);
+      if (atLine) chips.push({ ic: '👀', t: st.stop || st.type === 'end of road' ? 'At the line: Q look left · E look right · then go' : 'Q look left · E look right before you go', d: null, sev: 3 });
       const sub = $('#mSub'); sub.textContent = atTurn ? atTurn.text : ''; sub.className = atTurn ? 's' + atTurn.sev : '';
       // a reviewed label that says this plain "turn" is really a mini roundabout wins over the OSM maneuver type
-      if (atTurn && atTurn.kind === 'roundabout' && !/roundabout|rotary/.test(st.type)) { $('#mIc').textContent = '🔄'; if (!/roundabout/i.test($('#mTxt').textContent)) $('#mTxt').textContent = 'Mini roundabout: ' + $('#mTxt').textContent.replace(/^Turn /, 'turn '); }
+      if (atTurn && (atTurn.kind === 'roundabout' || /mini[ -]roundabout/i.test(atTurn.text)) && !isRb) { $('#mIc').textContent = '🔄'; if (!/roundabout/i.test($('#mTxt').textContent)) $('#mTxt').textContent = 'Mini roundabout: ' + $('#mTxt').textContent.replace(/^Turn /, 'turn '); }
       // then what else is coming (never things before the turn we just passed), up to 2 chips in total
-      const rest = r.labels.filter(l => l.d > prevD && !aboutTurn(l) && !restates(l) && l.d >= s.d - 12 && l.d - s.d <= (l.sev >= 2 ? 150 : 40))
+      const rest = r.labels.filter(l => l.d > prevD && !aboutTurn(l) && !restates(l) && !turnTalk(l) && l.d >= s.d - 12 && l.d - s.d <= (l.sev >= 2 ? 150 : 40))
         .sort((a, b) => b.sev - a.sev || a.d - b.d);
       for (const l of rest) { if (chips.length >= 2) break; chips.push({ ic: ICON[l.kind] || '⚠️', t: l.text, d: l.d - s.d, sev: l.sev }); }
       const tip = tipFor(st);
@@ -554,7 +568,7 @@
       case 'd': case 'D': case 'ArrowRight': lookBy(look + 45); break;
       case 'q': case 'Q': lookBy(-90); break;
       case 'e': case 'E': lookBy(90); break;
-      case 'r': case 'R': lookBy(0); break;
+      case 'r': case 'R': if (look) lookBy(0); else reloadView(); break;
       case 'c': case 'C': coachOn = !coachOn; store.set('coach', coachOn); update(); break;
       case 'n': case 'N': { const cur = S[i].d; let n = r.turns.findIndex(t => t.d > cur + 2);
         if (n >= 0 && approachPoint(n) <= cur + 2) n++;      // already at (or past) this turn's approach: next one

@@ -9,6 +9,7 @@ const read = f => JSON.parse(readFileSync(here + f, 'utf8'));
 const routes = read('data/routes-base.json');
 const ways = read('data/osm-maxspeed.json').elements;
 const nodes = read('data/osm-nodes.json').elements;
+const overrides = existsSync(here + 'data/label-overrides.json') ? read('data/label-overrides.json') : [];
 const suppress = existsSync(here + 'data/suppress.json') ? read('data/suppress.json') : [];   // OSM objects proven wrong by Street View
 
 // local metric projection (good enough over 20 km)
@@ -167,6 +168,17 @@ for (const r of routes) {
     if (/priority to the right/i.test(l.text) || l.kind === 'priority_right') l.sev = 3;
     l.text = l.text.replace(/\bblue (A1|motorway)\b/gi, 'green $1').replace(/\s*\bin \d+ ?m\b/gi, '').replace(/\s{2,}/g, ' ');
   }
+  // overrides from review rounds (exact text → new text/sev/kind, or delete)
+  for (const o of overrides) for (let k = labels.length - 1; k >= 0; k--) if (labels[k].text.includes(o.match)) {
+    if (o.delete) labels.splice(k, 1); else Object.assign(labels[k], { text: o.text ?? labels[k].text, sev: o.sev ?? labels[k].sev, kind: o.kind ?? labels[k].kind });
+  }
+  // noise the learner can't act on
+  for (let k = labels.length - 1; k >= 0; k--) {
+    const l = labels[k];
+    if (/\bthey give way|\bit gives way/i.test(l.text)) { labels.splice(k, 1); continue; }
+    if (l.kind === 'crossing' && l.src === 'osm') { labels.splice(k, 1); continue; }   // zebras are visible in Street View
+    if (l.kind === 'roundabout' && /give way/i.test(l.text) && !/mini|lane|zebra|two|bypass|tight|small|island|truck|careful|blind|exit [a-z]/i.test(l.text)) { labels.splice(k, 1); continue; }
+  }
   // Street View labels are specific; generic OSM labels next to them are noise
   const vis = labels.filter(l => l.src === 'visual');
   for (let k = labels.length - 1; k >= 0; k--) {
@@ -199,6 +211,13 @@ for (const r of routes) {
     const m = /\b([1-5])(st|nd|rd|th) exit\b/i.exec(labels[k].text); if (!m) continue;
     const rb = r.steps.filter(x => x.exit && Math.abs(x.d - labels[k].d) < 80).sort((a, b) => Math.abs(a.d - labels[k].d) - Math.abs(b.d - labels[k].d))[0];
     if (rb && rb.exit !== +m[1]) labels.splice(k, 1);
+  }
+  // one label per kind per 100 m for the chatty kinds (keep the most severe)
+  labels.sort((a, b) => a.d - b.d);
+  for (const kind of ['crossing', 'hazard', 'roundabout', 'junction', 'note', 'bus']) {
+    const ks = labels.filter(l => l.kind === kind); const keep = new Set();
+    for (const l of ks) { const clash = [...keep].find(o => Math.abs(o.d - l.d) < 100); if (!clash) keep.add(l); else if (l.sev > clash.sev) { keep.delete(clash); keep.add(l); } }
+    for (let k = labels.length - 1; k >= 0; k--) if (labels[k].kind === kind && !keep.has(labels[k])) labels.splice(k, 1);
   }
   // de-duplicate same kind within 40 m (keep the highest severity / visual first)
   labels.sort((a, b) => a.d - b.d);

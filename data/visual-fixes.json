@@ -86,5 +86,27 @@
   "lat": 46.62836,
   "lon": 6.52431,
   "src": "fable-part-6"
+ },
+ {
+  "route": "L-A1-N",
+  "d": 21280,
+  "kind": "speed",
+  "v": 60,
+  "text": "60 sign on Route de Dizy",
+  "sev": 2,
+  "lat": 46.619976,
+  "lon": 6.505948,
+  "src": "fable-part-2"
+ },
+ {
+  "route": "R-A1-S",
+  "d": 3790,
+  "kind": "speed",
+  "v": 60,
+  "text": "60 sign on Route de Dizy",
+  "sev": 2,
+  "lat": 46.62239,
+  "lon": 6.503846,
+  "src": "fable-part-2"
  }
 ]

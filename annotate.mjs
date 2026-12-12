@@ -9,6 +9,7 @@ const read = f => JSON.parse(readFileSync(here + f, 'utf8'));
 const routes = read('data/routes-base.json');
 const ways = read('data/osm-maxspeed.json').elements;
 const nodes = read('data/osm-nodes.json').elements;
+const stepOverrides = existsSync(here + 'data/step-overrides.json') ? read('data/step-overrides.json') : [];
 const overrides = existsSync(here + 'data/label-overrides.json') ? read('data/label-overrides.json') : [];
 const suppress = existsSync(here + 'data/suppress.json') ? read('data/suppress.json') : [];   // OSM objects proven wrong by Street View
 
@@ -239,6 +240,11 @@ for (const r of routes) {
     r.speed = merged.filter((s, k) => k === 0 || s.v !== merged[k - 1].v);
   }
   r.labels = out.filter(l => l.kind !== 'speed');   // speed is shown by the roundel, not as a label
+  // per-turn corrections from the Street View reviews
+  for (const o of stepOverrides.filter(o => o.route === r.id)) {
+    const st = r.steps.filter(x => (!o.type || x.type.startsWith(o.type)) && Math.abs(x.d - o.d) <= (o.tol || 100)).sort((a, b) => Math.abs(a.d - o.d) - Math.abs(b.d - o.d))[0];
+    if (st) Object.assign(st, o.set); else console.error('step override not matched', o);
+  }
   // a STOP 5–60 m before a turn IS that turn's stop line: snap the turn there so the banner counts down to the line
   for (const st of r.steps) {
     if (st.type === 'depart' || st.type === 'arrive') continue;

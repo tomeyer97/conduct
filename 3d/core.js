@@ -34,7 +34,8 @@
   const curvAt = (r, d) => r._k[Math.max(0, Math.min(r._k.length - 1, Math.round(d / 5)))];
   const bendSpeedAt = (r, d) => r._vb[Math.max(0, Math.min(r._vb.length - 1, Math.round(d / 5)))];
   // highest speed (m/s) at d from which every bend in the next 150 m can still be reached at its bend speed with gentle braking
-  function bendCap(r, d) { let cap = 99; for (let s = 0; s <= 150; s += 5) { const vb = bendSpeedAt(r, d + s); if (vb < 59) cap = Math.min(cap, Math.sqrt(vb * vb + 2 * 2.8 * s)); } return cap; }
+  let capBend = 60;   // bend speed (m/s) of the bend that currently limits the car
+  function bendCap(r, d) { let cap = 99; capBend = 60; for (let s = 0; s <= 150; s += 5) { const vb = bendSpeedAt(r, d + s); if (vb < 59) { const c = Math.sqrt(vb * vb + 2 * 2.8 * s); if (c < cap) { cap = c; capBend = vb; } } } return cap; }
   // metres right of the centreline where the car drives at d (right lane; ~0 on one-lane slip roads)
   function laneAt(r, d) { let o = S.laneOffset; for (const [a, b] of r._ramps || []) { if (d > a - 40 && d < b + 40) { const t = Math.min(1, (d - (a - 40)) / 40, ((b + 40) - d) / 40); o = Math.min(o, S.laneOffset * (1 - t) + 0.2 * t); } } return o; }
   // heading for the driver's eyes: average of several chords, biased ahead (a driver looks into the bend); no steps at polyline vertices
@@ -67,7 +68,7 @@
     C.Ion.defaultAccessToken = '';
     const imagery = new C.UrlTemplateImageryProvider({
       url: 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg',
-      minimumLevel: 8, maximumLevel: 20,   // level 20 = the native 10 cm pixels; 21+ does not exist (400)
+      maximumLevel: 20,   // level 20 = the native 10 cm pixels; 21+ does not exist (400)
       rectangle: C.Rectangle.fromDegrees(...CH), credit: '© swisstopo' });
     viewer = new C.Viewer('cesium', {
       baseLayer: new C.ImageryLayer(imagery, { rectangle: C.Rectangle.fromDegrees(...CH) }),
@@ -78,14 +79,14 @@
     });
     const sc = viewer.scene, g = sc.globe;
     g.baseColor = C.Color.fromCssColorString('#7d8f6b');   // outside Switzerland (no imagery): hazy green instead of blue
-    g.depthTestAgainstTerrain = true; g.tileCacheSize = 1200; g.preloadSiblings = true; g.preloadAncestors = true;
+    g.depthTestAgainstTerrain = true; g.tileCacheSize = 1200; g.preloadSiblings = !Q.has('nops'); g.preloadAncestors = true;
     g.enableLighting = false; g.showGroundAtmosphere = true;
     sc.fog.enabled = true; sc.fog.density = 0.00016; sc.fog.minimumBrightness = 0.35; sc.skyAtmosphere.show = true;
     sc.highDynamicRange = false;
     viewer.clock.currentTime = C.JulianDate.fromIso8601('2026-06-15T10:30:00Z');   // pleasant midday sun, like the aerial photos
     viewer.clock.shouldAnimate = false;
     // more parallel tile downloads: the default 6 per server starves the road ahead when driving
-    C.RequestScheduler.maximumRequestsPerServer = 18; C.RequestScheduler.requestsByServer['wmts.geo.admin.ch:443'] = 18; C.RequestScheduler.requestsByServer['3d.geo.admin.ch:443'] = 18;
+    if (!Q.has('nors')) C.RequestScheduler.maximumRequestsPerServer = 18; if (!Q.has('nors')) C.RequestScheduler.requestsByServer['wmts.geo.admin.ch:443'] = 18; C.RequestScheduler.requestsByServer['3d.geo.admin.ch:443'] = 18;
     const add = async (url, opts = {}) => { try { const t = await C.Cesium3DTileset.fromUrl(url, { maximumScreenSpaceError: 8, dynamicScreenSpaceError: true, cacheBytes: 768e6, maximumCacheOverflowBytes: 512e6, ...opts }); sc.primitives.add(t); return t; } catch (e) { console.warn('tileset failed', url, e); } };
     const [bld, trees, tlm] = await Promise.all([
       add('https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json', { maximumScreenSpaceError: 3 }),
@@ -126,7 +127,7 @@
   const warmed = new Set(); let warmQ = [], warmBusy = 0, warmFrom = -1e9;
   function tileXY(lon, lat, z) { const n = 2 ** z; return [Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.asinh(Math.tan(toRad(lat))) / Math.PI) / 2 * n)]; }
   function warmAhead() {
-    const r = S.r; if (!r || Math.abs(S.d - warmFrom) < 40) return; warmFrom = S.d; warmQ = [];
+    const r = S.r; if (!r || Q.has('nowarm') || Math.abs(S.d - warmFrom) < 40) return; warmFrom = S.d; warmQ = [];
     for (const [z, reach, stepM] of [[20, 320, 12], [19, 700, 25], [18, 1200, 50]]) for (let s = 0; s <= reach; s += stepM) {
       const p = pointAt(r, S.d + s), [x, y] = tileXY(p[0], p[1], z);
       for (const [dx, dy] of z === 20 ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] : [[0, 0]]) { const k = `${z}/${x + dx}/${y + dy}`; if (!warmed.has(k)) { warmed.add(k); warmQ.push(k); } } }
@@ -214,7 +215,7 @@
       if (k.s) S.v -= (S.v < 3 ? 4.5 : 6.5) * dt; else if (k.w) S.v += Math.max(0, 2.75 * (1 - S.v / 46)) * dt; else S.v -= (0.35 + 0.0007 * S.v * S.v) * dt;
       S.v = Math.max(0, Math.min(S.v, 38));
       // too fast for a bend ahead: the car slows itself (as an instructor's foot would) and says why
-      if (S.v > cap + 0.4) { S.v = Math.max(cap, S.v - 5 * dt); bendWarn(true, `Too fast for the bend: ${Math.round(Math.max(bendSpeedAt(r, S.d), Math.min(cap, S.v)) * 3.6 / 5) * 5} km/h max`); }
+      if (S.v > cap + 0.4) { S.v = Math.max(cap, S.v - 5 * dt); bendWarn(true, `Too fast for the bend ahead: slowing to ${Math.max(15, Math.round(capBend * 3.6 / 5) * 5)} km/h`); }
       else bendWarn(false);
     }
     S.d = Math.min(r._len, S.d + S.v * dt);
@@ -252,7 +253,7 @@
   function initMouseLook() {
     const cv = viewer.canvas; cv.style.touchAction = 'none';
     cv.addEventListener('pointerdown', e => { if (S.mode !== 'drive' || e.button > 0) return; drag = { x: e.clientX, y: e.clientY, look: S.look, p: S.lookPitch || 0 }; try { cv.setPointerCapture(e.pointerId); } catch {} cv.style.cursor = 'grabbing'; });
-    cv.addEventListener('pointermove', e => { if (!drag || S.mode !== 'drive') return; const k = toDeg(viewer.camera.frustum.fov) / cv.clientWidth;
+    cv.addEventListener('pointermove', e => { if (!drag || S.mode !== 'drive') return; const k = 2.4 * toDeg(viewer.camera.frustum.fov) / cv.clientWidth;
       S.look = Math.max(-170, Math.min(170, drag.look - (e.clientX - drag.x) * k)); S.lookPitch = Math.max(-35, Math.min(40, drag.p + (e.clientY - drag.y) * k)); mouseLook = true; recentreT = 1.2; });
     const up = () => { drag = null; cv.style.cursor = 'grab'; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.style.cursor = 'grab';
     cv.addEventListener('dblclick', () => { if (S.mode === 'drive') { S.look = 0; S.lookPitch = 0; mouseLook = false; } });
@@ -324,15 +325,18 @@
     if (k === 's' || k === 'arrowdown') { S.keys.s = down; if (down) S.auto = false; e.preventDefault(); return; }
     if (!down) return;
     switch (k) {
-      case 'a': case 'arrowleft': S.look = Math.max(-150, S.look - 45); break;
-      case 'd': case 'arrowright': S.look = Math.min(150, S.look + 45); break;
-      case 'q': S.look = -90; break; case 'e': S.look = 90; break; case 'r': S.look = 0; S.lookPitch = 0; mouseLook = false; break;
+      case 'a': case 'arrowleft': S.look = Math.max(-150, Math.round(S.look / 45) * 45 - 45); mouseLook = false; break;
+      case 'd': case 'arrowright': S.look = Math.min(150, Math.round(S.look / 45) * 45 + 45); mouseLook = false; break;
+      case 'q': S.look = -90; mouseLook = false; break; case 'e': S.look = 90; mouseLook = false; break; case 'r': S.look = 0; S.lookPitch = 0; mouseLook = false; break;
       case 'g': setQuality((S.quality + 1) % 4); store.set('q', S.quality); toast('Graphics: ' + QN[S.quality] + (S.quality === 3 ? ' (shadows on)' : ''), '', 1500); break;
       case ' ': e.preventDefault(); S.auto = !S.auto; toast(S.auto ? 'Autopilot: follows the coach speeds, stops at STOP lines' : 'Manual: hold W / S', '', 1500); break;
       case 'n': { const n = S.r.turns.findIndex(t => t.d - approachOf(t) > S.d + 5); if (n >= 0) { S.d = Math.max(0, S.r.turns[n].d - approachOf(S.r.turns[n])); S.v = Math.min(S.v, 8); } break; }
       case 'b': { let n = -1; S.r.turns.forEach((t, j) => { if (t.d - approachOf(t) < S.d - 10) n = j; }); S.d = n >= 0 ? Math.max(0, S.r.turns[n].d - approachOf(S.r.turns[n])) : 0; S.v = Math.min(S.v, 8); break; }
       case 'home': S.d = 0; S.v = 0; break;
-      case 'f': S.mode = S.mode === 'drive' ? 'fly' : 'drive'; viewer.scene.screenSpaceCameraController.enableInputs = S.mode === 'fly'; document.body.classList.toggle('fly', S.mode === 'fly'); cam.d = -1e9; S.v = 0;
+      case 'f': S.mode = S.mode === 'drive' ? 'fly' : 'drive'; viewer.scene.screenSpaceCameraController.enableInputs = S.mode === 'fly'; document.body.classList.toggle('fly', S.mode === 'fly'); cam.d = -1e9; S.v = 0; S.auto = false;
+        if (S.mode === 'fly') try { const p = pointAt(S.r, S.d), h = toRad(cam.h + 180), back = 140, cl = Math.cos(toRad(p[1]));   // lift off: bird's view from behind the car
+          viewer.camera.flyTo({ destination: C.Cartesian3.fromDegrees(p[0] + Math.sin(h) * back / (111320 * cl), p[1] + Math.cos(h) * back / 110540, (cam.g || 500) + 110), orientation: { heading: toRad(cam.h), pitch: toRad(-35), roll: 0 }, duration: 0.9 }); } catch (e) { console.warn(e); }
+        else viewer.camera.cancelFlight();
         toast(S.mode === 'fly' ? 'Fly mode: drag / wheel to move around the map · F to drive again' : 'Drive mode', '', 1800); break;
       case 'h': $('#help').style.display = $('#help').style.display === 'none' ? '' : 'none'; break;
       default: if (/^[1-9]$/.test(k) && +k <= R.length) selectRoute(+k - 1);
@@ -349,7 +353,9 @@
     // ground height at lon/lat: terrain under the route if known, else the loaded terrain tile
     groundAt(lon, lat, r, d) {
       const g = viewer.scene.globe.getHeight(C.Cartographic.fromDegrees(lon, lat));
-      if (g != null) return g; if (r && d != null) { const t = terrainAt(r, d); if (t != null) return t; } return 450; },
+      const t = r && d != null ? terrainAt(r, d) : null;
+      if (g != null && (t == null || Math.abs(g - t) < 12)) return g;   // coarse tiles still loading can be far off: trust the sampled road height then
+      return t != null ? t : g != null ? g : 450; },
     onTick: fn => tickFns.push(fn),          // fn(dt, SIM) every frame, after the car moved
     onRoute: fn => routeFns.push(fn),        // fn(route) when a route is (re)selected
     pause(msg, cls) { S.paused = msg || true; S.v = 0; if (msg) toast(msg, cls, 0); },

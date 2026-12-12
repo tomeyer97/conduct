@@ -14,7 +14,8 @@ const overrides = existsSync(here + 'data/label-overrides.json') ? read('data/la
 const suppress = existsSync(here + 'data/suppress.json') ? read('data/suppress.json') : [];   // OSM objects proven wrong by Street View
 
 // local metric projection (good enough over 20 km)
-const LAT0 = 46.6, KX = 111320 * Math.cos(LAT0 * Math.PI / 180), KY = 110540;
+// local metric frame for geometry tests (accurate around 46.6°N); along-route distances use the SAME haversine as the apps
+const LAT0 = 46.6, KX = 111412.84 * Math.cos(LAT0 * Math.PI / 180) - 93.5 * Math.cos(3 * LAT0 * Math.PI / 180), KY = 111132.95 - 559.82 * Math.cos(2 * LAT0 * Math.PI / 180);
 const xy = ([lon, lat]) => [lon * KX, lat * KY];
 function segDist(p, a, b) { // distance from p to segment ab, and t along it
   const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1;
@@ -79,8 +80,10 @@ for (const f of existsSync(here + 'data') ? readdirSync(here + 'data') : []) {
   if (/^visual-.*\.json$/.test(f)) { try { visual.push(...read('data/' + f)); } catch (e) { console.error('bad', f, e.message); } }
 }
 
+function hav(a, b) { const R0 = 6371000, t = Math.PI / 180, dLat = (b[1] - a[1]) * t, dLon = (b[0] - a[0]) * t;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * t) * Math.cos(b[1] * t) * Math.sin(dLon / 2) ** 2; return 2 * R0 * Math.asin(Math.sqrt(h)); }
 for (const r of routes) { r._xy = r.line.map(xy); r._cum = [0];
-  for (let i = 1; i < r._xy.length; i++) r._cum.push(r._cum[i - 1] + Math.hypot(r._xy[i][0] - r._xy[i - 1][0], r._xy[i][1] - r._xy[i - 1][1])); }
+  for (let i = 1; i < r.line.length; i++) r._cum.push(r._cum[i - 1] + hav(r.line[i - 1], r.line[i])); }
 function ptAt(r, d) { const c = r._cum, L = r._xy; d = Math.max(0, Math.min(d, c[c.length - 1]));
   let lo = 0, hi = c.length - 1; while (lo < hi - 1) { const m = (lo + hi) >> 1; if (c[m] <= d) lo = m; else hi = m; }
   const t = (d - c[lo]) / ((c[hi] - c[lo]) || 1); return [L[lo][0] + (L[hi][0] - L[lo][0]) * t, L[lo][1] + (L[hi][1] - L[lo][1]) * t]; }
@@ -171,7 +174,9 @@ for (const r of routes) {
   }
   // overrides from review rounds (exact text → new text/sev/kind, or delete)
   for (const o of overrides) for (let k = labels.length - 1; k >= 0; k--) if (labels[k].text.includes(o.match)) {
-    if (o.delete) labels.splice(k, 1); else Object.assign(labels[k], { text: o.text ?? labels[k].text, sev: o.sev ?? labels[k].sev, kind: o.kind ?? labels[k].kind, d: labels[k].d + (o.shift || 0) });
+    if (o.delete) labels.splice(k, 1); else { let nd = labels[k].d + (o.shift || 0);
+      if (o.at) { const ps = passes(r, xy(o.at), 40).sort((x, y) => Math.abs(x.d - labels[k].d) - Math.abs(y.d - labels[k].d)); if (ps[0]) nd = Math.round(ps[0].d); }
+      Object.assign(labels[k], { text: o.text ?? labels[k].text, sev: o.sev ?? labels[k].sev, kind: o.kind ?? labels[k].kind, d: nd }); }
   }
   // noise the learner can't act on
   for (let k = labels.length - 1; k >= 0; k--) {

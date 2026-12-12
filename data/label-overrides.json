@@ -12,8 +12,11 @@
  },
  {
   "match": "STOP at end of exit ramp: full stop, then turn left",
-  "shift": 65,
-  "why": "fable part 1: real STOP line at frame 474-475 (~65 m later)"
+  "why": "fable part 1: real STOP line between frames 474 and 475",
+  "at": [
+   6.565765,
+   46.645384
+  ]
  },
  {
   "match": "Rue des Paquis",

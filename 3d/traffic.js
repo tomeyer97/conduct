@@ -422,7 +422,10 @@
       carto.longitude = lon; carto.latitude = lat; carto.height = 0;
       // same rule as core's groundAt: loaded terrain tile, unless it is a coarse far-off tile => sampled road height
       const P = this.P, t = P.h ? P.h[this.i] + (P.h[this.i + 1] - P.h[this.i]) * clamp((s1 - P.cum[this.i]) / ((P.cum[this.i + 1] - P.cum[this.i]) || 1), 0, 1) : P.route && P.route._h ? SIM.terrainAt(this.d, P.route) : null;
-      let g = globe.getHeight(carto); if (g == null || (t != null && Math.abs(g - t) >= 12)) g = t ?? g ?? this.h ?? LRN.h ?? 450;
+      // perf run: globe.getHeight is ~1 ms per call; re-sample only after moving ~2 m (heights change slowly along a road)
+      let g;
+      if (this._gh != null && Math.abs(this.x - this._gx) + Math.abs(this.y - this._gy) < 2) g = this._gh;
+      else { g = globe.getHeight(carto); if (g == null || (t != null && Math.abs(g - t) >= 12)) g = t ?? g ?? this.h ?? LRN.h ?? 450; this._gh = g; this._gx = this.x; this._gy = this.y; }
       if (t != null && P.route && this.d != null && SIM.onBridge && SIM.onBridge(this.d, P.route)) g = t;   // bridges: ride on the deck (core corrects route heights on bridge spans)
       if (this.h == null || !moving) this.h = g; else this.h += (g - this.h) * Math.min(1, dt * 12);
       if (moving && this.lastS != null) { const ds = s1 - this.lastS; if (ds > 0.03) this.pitch += (clamp((g - this.lastG) / ds, -0.2, 0.2) - this.pitch) * Math.min(1, dt * 3); }

@@ -156,7 +156,7 @@ body.ck-mirrors #ck .ckFrame{display:none}
       sc.renderError.addEventListener((s, e) => { console.warn('cockpit: mirror render error, falling back to 2D mirrors', e); wFailed = true; });
       sc.camera.frustum.near = 0.4; sc.camera.frustum.far = 6000;
       C.Cesium3DTileset.fromUrl('https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json',
-        { maximumScreenSpaceError: 6, dynamicScreenSpaceError: true, cacheBytes: 96e6, maximumCacheOverflowBytes: 64e6 })
+        { maximumScreenSpaceError: 6, dynamicScreenSpaceError: true, cacheBytes: 64e6, maximumCacheOverflowBytes: 32e6 })
         .then(t => { if (W) { wBld = t; sc.primitives.add(t); wQuality = -1; } }).catch(e => console.warn('cockpit: mirror buildings failed', e));
       wReady = true; CK.stats.live = true; CK._widget = W; CK._twins = twins; CK._M = M;
     } catch (e) { console.warn('cockpit: live mirrors unavailable, using 2D mirrors:', e && e.message || e); wFailed = true; W = null; CK.stats.live = false; }
@@ -336,7 +336,8 @@ body.ck-mirrors #ck .ckFrame{display:none}
     if (!live) { if (frame % 3 === 0) for (const k in M) if (M[k].vis) sketch(M[k], pose); return; }
     tuneWidget();
     if (q === 0) { if (frame % 6 === 1) { if (M.left.vis) sketch(M.left, pose); if (M.right.vis) sketch(M.right, pose); } }
-    const every = q >= 2 ? 1 : q === 1 ? 2 : 3; if (frame % every && !big) return;
+    // perf run: mirror passes on a time budget (~15/s at q3, ~8/s at q2, ~5/s below) instead of one per frame
+    const tPass = performance.now(), gapMs = q >= 3 ? 66 : q === 2 ? 125 : 200; if (!big && tPass - (CK._lastPass || 0) < gapMs) return; CK._lastPass = tPass;
     // pick the mirror for this pass: the usual round-robin, skipping mirrors that are out of view; never-drawn ones first
     let pick = null; const seq = q === 0 ? ['rear'] : ORDER, n = (frame / every) | 0;
     for (let i = 0; i < seq.length && !pick; i++) { const m = M[seq[(n + i) % seq.length]]; if (m.vis || !m.drawn) pick = m; }

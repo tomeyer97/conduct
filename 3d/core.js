@@ -81,7 +81,7 @@
     });
     const sc = viewer.scene, g = sc.globe;
     g.baseColor = C.Color.fromCssColorString('#7d8f6b');   // outside Switzerland (no imagery): hazy green instead of blue
-    g.depthTestAgainstTerrain = true; g.tileCacheSize = (navigator.deviceMemory || 8) >= 8 ? 500 : 250; g.preloadSiblings = !Q.has('nops'); g.preloadAncestors = true;   // tileCacheSize: teardown 3d-r1 (1200 blew past 1 GiB)
+    g.depthTestAgainstTerrain = true; g.tileCacheSize = (navigator.deviceMemory || 8) >= 8 ? 320 : 200; g.preloadSiblings = !Q.has('nops'); g.preloadAncestors = true;   // tileCacheSize: teardown 3d-r1 (1200 blew past 1 GiB)
     g.enableLighting = false; g.showGroundAtmosphere = true;
     sc.fog.enabled = true; sc.fog.density = 0.00016; sc.fog.minimumBrightness = 0.35; sc.skyAtmosphere.show = true;
     sc.highDynamicRange = false;
@@ -89,7 +89,7 @@
     viewer.clock.shouldAnimate = false;
     // more parallel tile downloads: the default 6 per server starves the road ahead when driving
     if (!Q.has('nors')) C.RequestScheduler.maximumRequestsPerServer = 18; if (!Q.has('nors')) C.RequestScheduler.requestsByServer['wmts.geo.admin.ch:443'] = 18; C.RequestScheduler.requestsByServer['3d.geo.admin.ch:443'] = 18;
-    const add = async (url, opts = {}) => { try { const t = await C.Cesium3DTileset.fromUrl(url, { maximumScreenSpaceError: 8, dynamicScreenSpaceError: true, cacheBytes: (navigator.deviceMemory || 8) >= 8 ? 256e6 : 128e6, maximumCacheOverflowBytes: 128e6, ...opts }); sc.primitives.add(t); return t; } catch (e) { console.warn('tileset failed', url, e); } };
+    const add = async (url, opts = {}) => { try { const t = await C.Cesium3DTileset.fromUrl(url, { maximumScreenSpaceError: 8, dynamicScreenSpaceError: true, cacheBytes: (navigator.deviceMemory || 8) >= 8 ? 160e6 : 96e6, maximumCacheOverflowBytes: 64e6, ...opts }); sc.primitives.add(t); return t; } catch (e) { console.warn('tileset failed', url, e); } };
     const [bld, trees, tlm] = await Promise.all([
       add('https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json', { maximumScreenSpaceError: 3 }),
       add('https://3d.geo.admin.ch/ch.swisstopo.vegetation.3d/v1/tileset.json', { maximumScreenSpaceError: 6 }),
@@ -111,18 +111,18 @@
   function setQuality(q) {
     q = Math.max(0, Math.min(3, q | 0)); S.quality = q; const sc = viewer.scene;
     viewer.shadows = q >= 3 && Q.get('shadows') !== '0';
-    sc.msaaSamples = q >= 2 ? 4 : 1; sc.postProcessStages.fxaa.enabled = q < 2;
-    sc.globe.maximumScreenSpaceError = [2.4, 1.8, 1.2, 1.1][q];
-    if (SIM.buildings) SIM.buildings.maximumScreenSpaceError = [8, 5, 3, 3][q];
-    if (SIM.trees) SIM.trees.maximumScreenSpaceError = [16, 10, 6, 6][q]; if (SIM.tlm) SIM.tlm.maximumScreenSpaceError = [16, 10, 6, 6][q];
-    const dpr = devicePixelRatio || 1; viewer.resolutionScale = (q === 0 ? 0.75 : Math.min(dpr, 1.5)) / dpr;
+    sc.msaaSamples = q >= 3 ? 4 : q === 2 ? 2 : 1; sc.postProcessStages.fxaa.enabled = q < 2;
+    sc.globe.maximumScreenSpaceError = [3, 2.4, 1.8, 1.2][q];
+    if (SIM.buildings) SIM.buildings.maximumScreenSpaceError = [16, 10, 6, 3][q];
+    if (SIM.trees) SIM.trees.maximumScreenSpaceError = [32, 20, 12, 6][q]; if (SIM.tlm) SIM.tlm.maximumScreenSpaceError = [32, 20, 12, 6][q];
+    const dpr = devicePixelRatio || 1; viewer.resolutionScale = (q === 0 ? 0.7 : q === 1 ? 0.85 : q === 2 ? Math.min(dpr, 1) : Math.min(dpr, 1.5)) / dpr;
   }
   // governor: if the frame rate stays low, step the quality down (never up by itself; G cycles by hand)
   let fps = 60, slowT = 0, readyAt = 0;
   function govern(dt) {
     fps += (1 / Math.max(dt, 1e-3) - fps) * Math.min(1, dt * 2); SIM._fps = Math.round(fps);
     if (S.loading || Q.has('q') || document.hidden || performance.now() - readyAt < 10000) { slowT = 0; return; }
-    slowT = fps < 17 ? slowT + dt : 0;
+    slowT = fps < 24 ? slowT + dt : 0;   // perf run: react before it becomes a slideshow
     if (slowT > 4 && S.quality > 0) { slowT = 0; setQuality(S.quality - 1); store.set('q', S.quality); console.info('3d: slow frames, quality →', QN[S.quality]); }
   }
   // warm the browser cache with the sharpest aerial tiles along the road ahead, so they are there when Cesium asks
@@ -218,6 +218,7 @@
     return best ? ADV.ranges[best[3]] : null; }
   const AOI_IC = { crossing: '🚶', school: '🏫', bus: '🚌', junction: '⚠️', priority_right: '⚠️', stop: '🛑', give_way: '🔻', roundabout: '🔄', cyclists: '🚲', parked: '🅿️', narrow: '↔', bend: '↪', sign: '🪧', motorway: '🛣', other: '•' };
 
+  let hudAcc = 1;   // perf run: the HUD is refreshed 10× per second, not every frame (forced layout each write)
   function hud() {
     const r = S.r, d = S.d;
     const kmh = Math.round(S.v * 3.6), lim = limitAt(r, d);
@@ -492,7 +493,7 @@
         const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
         try { step(dt); recentre(dt); } catch (e) { console.error(e); }
         for (const fn of tickFns) try { fn(dt, SIM) } catch (e) { console.error(e); }
-        try { placeCamera(dt); hud(); slowTick(dt); govern(dt); } catch (e) { console.error(e); }
+        try { placeCamera(dt); hudAcc += dt; if (hudAcc >= 0.1) { hudAcc = 0; hud(); } slowTick(dt); govern(dt); } catch (e) { console.error(e); }
       });
       viewer.scene.postRender.addEventListener(() => { for (const fn of afterFns) try { fn(SIM) } catch (e) { console.error(e); } });
       // loading screen until the first view has its tiles (or 20 s at most)

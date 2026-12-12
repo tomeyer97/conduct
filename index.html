@@ -209,6 +209,7 @@
     raw.forEach((s, k) => {
       const prev = turns[turns.length - 1], nx = raw[k + 1];
       if (s.type === 'on ramp' && nx && nx.type === 'merge' && nx.d - s.d < 800) { nx._ramp = s.d; return; }
+      if (prev && s.d - prev.d < 40 && /turn|end of road/.test(prev.type) && /turn|end of road/.test(s.type) && !prev.exit && !s.exit) { turns[turns.length - 1] = s; return; }
       if (prev && s.d - prev.d < 60 && (s.mod === 'straight' || s.type === 'fork' || s.type === 'continue' || s.type === 'arrive' || (road(s) && road(s) === road(prev)))) return;
       turns.push(s);
     });
@@ -257,8 +258,7 @@
     let ic = ARROW[s.mod] || '⬆', txt;
     switch (s.type) {
       case 'end of road': {
-        const isStop = r.labels.some(l => l.kind === 'stop' && Math.abs(l.d - s.d) < 30);
-        ic = isStop ? '🛑' : ic; txt = `${isStop ? 'STOP, then turn' : 'End of road: turn'} ${s.mod}${onto}`; break; }
+        ic = s.stop ? '🛑' : ic; txt = `${s.stop ? 'STOP, then turn' : 'End of road: turn'} ${s.mod}${onto}`; break; }
       case 'roundabout': case 'rotary': case 'roundabout turn':
         ic = '🔄';
         txt = s.exit ? `Roundabout: ${ORD[s.exit] || s.exit + 'th'} exit${onto}`
@@ -271,11 +271,12 @@
       case 'fork': txt = `Keep ${/left/.test(s.mod) ? 'left' : 'right'}${onto}`; break;
       case 'arrive': ic = '🏁'; txt = 'Back at the TCS: park'; break;
       case 'continue': txt = s.mod === 'straight' ? `Continue${onto}` : `Keep ${s.mod.replace('slight ', '')}${onto}`; break;
-      default: txt = s.mod === 'straight' ? `Straight on${onto}` : `Turn ${s.mod.replace('slight ', 'slightly ')}${onto}`;
+      default: txt = s.stop ? `STOP, then turn ${s.mod.replace('slight ', '')}${onto}` : s.mod === 'straight' ? `Straight on${onto}` : `Turn ${s.mod.replace('slight ', 'slightly ')}${onto}`; if (s.stop) ic = '🛑';
     }
     return { ic, txt };
   }
   function tipFor(s) {
+    if (s.stop) return '';
     switch (s.type) {
       case 'roundabout': case 'rotary': case 'roundabout turn':
         return s.exit === 1 || (!s.exit && /right/.test(s.mod)) ? 'Signal right on approach · give way to traffic on the roundabout'
@@ -299,7 +300,7 @@
   const svUrl = (p, h) => `https://www.google.com/maps/embed?origin=mfe&pb=!6m7!1m6!2m2!1d${p[1].toFixed(6)}!2d${p[0].toFixed(6)}!3f${h.toFixed(1)}!4f-3!5f0.78`;
   function frameFor(key, url) {
     let f = pool.get(key);
-    if (!f) { if (++made > 140 && !playing) { store.set('pos:' + r.id, S[i].d); location.reload(); } f = document.createElement('iframe'); f.src = url; f.tabIndex = -1; f.title = 'Street View'; sv.appendChild(f); pool.set(key, f); }
+    if (!f) { if (++made > 220) { store.set('pos:' + r.id, S[i].d); store.set('resume', { look, playing }); location.reload(); } f = document.createElement('iframe'); f.onload = () => { f.dataset.ok = 1; }; f.src = url; f.tabIndex = -1; f.title = 'Street View'; sv.appendChild(f); pool.set(key, f); }
     return f;
   }
   function showView() {
@@ -377,7 +378,7 @@
     if (lastSpeed != null && v !== lastSpeed) { sp.classList.remove('flash'); void sp.offsetWidth; sp.classList.add('flash'); }
     lastSpeed = v;
     const sn = $('#speedNext');
-    if (nextV && v && nextV.d - s.d < 250) { sn.style.display = 'block'; sn.textContent = `${nextV.v} in ${fmtD(nextV.d - s.d)}`; } else sn.style.display = 'none';
+    if (nextV && v && nextV.v !== v && nextV.d - s.d < 250) { sn.style.display = 'block'; sn.textContent = `${nextV.v} in ${fmtD(nextV.d - s.d)}`; } else sn.style.display = 'none';
     // next maneuver
     const n = r.turns.findIndex(x => x.d > s.d + 2), ban = $('#banner');
     let chips = [];
@@ -386,15 +387,23 @@
       const st = r.turns[n], d = describe(st, r), m = st.d - s.d;
       $('#mIc').textContent = d.ic; $('#mDist').textContent = fmtD(m); $('#mTxt').textContent = d.txt;
       ban.className = m < 40 ? 'now' : m < 150 ? 'soon' : '';
-      // labels AT the turn (±25 m) describe the turn itself: show the most severe one as its detail, without a 2nd distance
       const AT = new Set(['stop', 'junction', 'note', 'roundabout', 'lane', 'priority_right', 'give_way', 'sign', 'motorway']);
       const restates = l => l.kind === 'note' && /^(leave|turn|keep|signal|exit)\b/i.test(l.text);
-      const atTurn = r.labels.filter(l => AT.has(l.kind) && Math.abs(l.d - st.d) <= 25 && !restates(l)).sort((a, b) => b.sev - a.sev)[0];
-      const atLine = m <= 6 && (st.type === 'end of road' || (atTurn && /stop|priority_right|give_way|junction/.test(atTurn.kind)));
+      // labels about THIS turn (stop/give-way up to 70 m before it, others ±25 m, or anything restating it within 80 m)
+      // become ONE detail line; a STOP turn already says STOP in the banner, so STOP labels add nothing there
+      const prevD = n > 0 ? r.turns[n - 1].d : -1;
+      const street = (road(st) || '').toLowerCase();
+      const aboutTurn = l => (/stop|give_way|priority_right/.test(l.kind) && l.d <= st.d + 15 && st.d - l.d <= 70)
+        || (AT.has(l.kind) && Math.abs(l.d - st.d) <= 25)
+        || (Math.abs(l.d - st.d) <= 80 && (/\bturn (left|right)\b/i.test(l.text) || (street.length > 4 && l.text.toLowerCase().includes(street))));
+      const cands = r.labels.filter(l => l.d > prevD && aboutTurn(l) && !restates(l) && !(st.stop && l.kind === 'stop'))
+        .sort((a, b) => b.sev - a.sev || Math.abs(a.d - st.d) - Math.abs(b.d - st.d));
+      const atTurn = m <= approachOf(st) + 40 ? cands[0] : null;
+      const atLine = m <= 6 && (st.type === 'end of road' || st.stop || (atTurn && /stop|priority_right|give_way|junction/.test(atTurn.kind)));
       if (atLine) chips.push({ ic: '👀', t: 'At the line: Q look left · E look right · then go', d: null, sev: 3 });
-      if (atTurn && m <= approachOf(st) + 40) chips.push({ ic: ICON[atTurn.kind] || '⚠️', t: atTurn.text, d: null, sev: atTurn.sev });
-      // then what else is coming in the next 150 m (most severe first), up to 2 chips in total
-      const rest = r.labels.filter(l => l !== atTurn && !restates(l) && !(AT.has(l.kind) && Math.abs(l.d - st.d) <= 25) && l.d >= s.d - 12 && l.d - s.d <= (l.sev >= 2 ? 150 : 40))
+      if (atTurn) chips.push({ ic: ICON[atTurn.kind] || '⚠️', t: atTurn.text, d: null, sev: atTurn.sev });
+      // then what else is coming (never things before the turn we just passed), up to 2 chips in total
+      const rest = r.labels.filter(l => l.d > prevD && !aboutTurn(l) && !restates(l) && l.d >= s.d - 12 && l.d - s.d <= (l.sev >= 2 ? 150 : 40))
         .sort((a, b) => b.sev - a.sev || a.d - b.d);
       for (const l of rest) { if (chips.length >= 2) break; chips.push({ ic: ICON[l.kind] || '⚠️', t: l.text, d: l.d - s.d, sev: l.sev }); }
       const tip = tipFor(st);
@@ -423,7 +432,9 @@
   function setPlay(on) { playing = on; clearTimeout(playT); if (on) tick(); update(); }
   function tick() {   // autoplay: one step per playMs, but stop 2.5 s at the line before every turn and at STOPs
     if (!playing) return; if (i >= S.length - 1) return setPlay(false);
-    go(1); const d = S[i].d, nt = nextTurn(r, d - 0.5);
+    const cur = sv.querySelector('iframe.show');   // never outrun Street View: wait (max 4 s) until the current view has loaded
+    if (cur && !cur.dataset.ok && (tick.waited = (tick.waited || 0) + 1) < 20) { playT = setTimeout(tick, 200); return; }
+    tick.waited = 0; go(1); const d = S[i].d, nt = nextTurn(r, d - 0.5);
     const atLine = (nt && nt.d - d <= 6) || r.labels.some(l => l.sev >= 3 && l.d - d >= 0 && l.d - d < 8);
     playT = setTimeout(tick, atLine ? 2500 : playMs);
   }
@@ -471,7 +482,7 @@
       case 'b': case 'B': { const cur = S[i].d; let n = -1; r.turns.forEach((t, k2) => { if (approachPoint(k2) < cur - 2) n = k2; });
         if (n >= 0) jumpToTurn(n); else moveTo(0); break; }
       case ' ': e.preventDefault(); setPlay(!playing); break;
-      case '+': case '=': playMs = Math.max(250, playMs - 150); store.set('playMs', playMs); setPlay(playing); break;
+      case '+': case '=': playMs = Math.max(600, playMs - 150); store.set('playMs', playMs); setPlay(playing); break;
       case '-': case '_': playMs = Math.min(3000, playMs + 150); store.set('playMs', playMs); setPlay(playing); break;
       case 'm': case 'M': setBig(!bigMap); break;
       case 'Escape': setBig(false); $('#app').classList.remove('list'); break;
@@ -485,6 +496,7 @@
   window.addEventListener('blur', () => setTimeout(() => window.focus(), 0));
 
   selectRoute(ri);
+  { const rs = store.get('resume', null); if (rs) { store.set('resume', null); hintGone = true; $('#hint').style.display = 'none'; if (rs.look) lookBy(rs.look); if (rs.playing) setPlay(true); } }
   if (!store.get('seenHelp', false)) help.classList.add('show'); else $('#hint').style.display = '';
 })();
 </script>

@@ -190,6 +190,12 @@ for (const r of routes) {
       if (l.d > mg.d - 2500 && l.d < mg.d + 300 && /\bA1\b|motorway/i.test(l.text) && wrong.test(l.text)) labels.splice(k, 1);
     }
   }
+  // roundabout advice naming an exit number must match the route's exit at that roundabout
+  for (let k = labels.length - 1; k >= 0; k--) {
+    const m = /\b([1-5])(st|nd|rd|th) exit\b/i.exec(labels[k].text); if (!m) continue;
+    const rb = r.steps.filter(x => x.exit && Math.abs(x.d - labels[k].d) < 80).sort((a, b) => Math.abs(a.d - labels[k].d) - Math.abs(b.d - labels[k].d))[0];
+    if (rb && rb.exit !== +m[1]) labels.splice(k, 1);
+  }
   // de-duplicate same kind within 40 m (keep the highest severity / visual first)
   labels.sort((a, b) => a.d - b.d);
   const out = [];
@@ -210,6 +216,23 @@ for (const r of routes) {
     r.speed = merged.filter((s, k) => k === 0 || s.v !== merged[k - 1].v);
   }
   r.labels = out.filter(l => l.kind !== 'speed');   // speed is shown by the roundel, not as a label
+  // a STOP 5–60 m before a turn IS that turn's stop line: snap the turn there so the banner counts down to the line
+  for (const st of r.steps) {
+    if (st.type === 'depart' || st.type === 'arrive') continue;
+    const stop = r.labels.find(l => l.kind === 'stop' && st.d - l.d >= 5 && st.d - l.d <= 60);
+    if (stop) { st.d = stop.d + 2; st.stop = true; }
+  }
+  // the motorway limit ends at the off-ramp (unless a seen sign says otherwise soon after)
+  for (const st of r.steps.filter(x => x.type === 'off ramp')) {
+    const cur = (() => { let v = null; for (const x of r.speed) if (x.d <= st.d) v = x.v; return v; })();
+    if (cur === 120) {
+      r.speed = r.speed.filter(x => !(x.d > st.d && x.d < st.d + 700 && x.v === 80 && !x.seen));
+      r.speed.push({ d: st.d + 60, v: 80 }); r.speed.sort((a, b) => a.d - b.d);
+    }
+  }
+  // nothing on the TCS access road (private-ish, unsigned): the first limit starts after the exit STOP
+  r.speed = r.speed.map(x => x.d < 100 ? { ...x, d: 100 } : x).filter((x, k, a) => !(a[k + 1] && a[k + 1].d <= x.d));
+  r.speed = r.speed.filter((x, k, a) => k === 0 || x.v !== a[k - 1].v);
 
   // ---- clean up maneuvers: unnamed turns into the TCS at the end
   const arrive = r.steps[r.steps.length - 1];

@@ -108,5 +108,16 @@
   "lat": 46.62239,
   "lon": 6.503846,
   "src": "fable-part-2"
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 15950,
+  "kind": "speed",
+  "v": 50,
+  "text": "Vufflens-la-Ville village sign: 50",
+  "sev": 2,
+  "lat": 46.574634,
+  "lon": 6.540618,
+  "src": "fable-part-4"
  }
 ]

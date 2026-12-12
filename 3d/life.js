@@ -86,7 +86,7 @@
       for (let k = 1; k <= m; k++) { const join = dd[k - 1] >= 6 && dd[k] < 6, leave = dd[k - 1] < 6 && dd[k] >= 6; if (!join && !leave) continue;
         const k0 = join ? k : k - 1, sgn = join ? -1 : 1, far = k0 + sgn * 18; if (far < 0 || far > m || ii[k0] < 0) continue;   // 90 m out along the side road
         R.jdbg.tr++; let ok = dd[far] > 22; for (let j = 5; j <= 18 && ok; j++) if (dd[k0 + sgn * j] < 9) ok = false; if (!ok) continue; R.jdbg.side++;
-        const jd = ii[k0] * STEP; if (jd < 150 || jd > Q.len - 150 || lim(jd) > 60 || inExcl(jd) || near(stops, jd, 40) || R.juncs.some(j => Math.abs(j.d - jd) < 30)) continue; R.jdbg.place++;
+        const jd = ii[k0] * STEP; if (jd < 150 || jd > Q.len - 150 || lim(jd) > 80 || inExcl(jd) || near(stops, jd, 40) || R.juncs.some(j => Math.abs(j.d - jd) < 30)) continue; R.jdbg.place++;
         if (Math.abs(((SIM.headingAt(jd + 15) - SIM.headingAt(jd - 15)) % 360 + 540) % 360 - 180) > 25) continue; R.jdbg.straight++;   // (past here: the learner goes straight on)
         const side = []; for (let j = 18; j >= 0; j--) side.push(pts[k0 + sgn * j]);                                  // towards the junction
         const out = pts[k0 + sgn * 4], pr = project(Q, X(out[0]), Y(out[1]), ii[k0], 12), hSide = SIM.bearing(pts[k0 + sgn * 4], pts[k0 + sgn]), rel = ((hSide - SIM.headingAt(jd)) % 360 + 540) % 360 - 180;
@@ -164,7 +164,7 @@
     const gap = p.d - L.d - 2.7; p.stepTTC = L.v > 0.5 && gap > 0 ? gap / L.v : Infinity; p.stepGap = gap; p.stepV = L.v;
     if (p.intent !== 'crosser') { stats.stepOuts++; if (gap > 0 && gap < 150) stats.minStepTTC = Math.min(stats.minStepTTC, p.stepTTC); note('info', `${p.child ? 'child' : p.intent} #${p.id} steps out: gap ${gap.toFixed(0)} m, learner ${kmh(L.v)} km/h, TTC ${p.stepTTC.toFixed(1)} s`); } }
   function goBack(p) { const len = reach(p.d, p.dir, rnd(70, 140)), pts = [cur(p), off(p.d + p.dir * 2.5, pavLat(p, p.d + p.dir * 2.5))]; if (len >= 10) pts.push(...along(p, p.d + p.dir * 6, p.d + p.dir * len));
-    p.a.setPath(pts); p.a.face(null); p.a.setSpeed(p.speed); resolve(p); p.st = 'walk'; p.intent0 = p.intent; p.intent = 'done'; }
+    p.a.setPath(pts); p.a.face(null); p.a.setSpeed(p.speed); p.resolveAt = tNow + 2; p.st = 'walk'; p.intent0 = p.intent; p.intent = 'done'; }
   // fairness: a step-out must leave the learner at least 3.3 s (to the front bumper) at the current speed
   const fair = (p, extra = 0) => { const gap = p.d - L.d - 2.7; return gap > 0 && gap >= L.v * (3.3 + extra) + 1; };
   function resolve(p) {   // the uncertain moment is over: credit good anticipation
@@ -201,10 +201,11 @@
       if (p.t <= 0 && (zg < -8 || zg > Math.max(45, v * 6 + 10) || (v < 3.5 && zg > 10) || (v < 0.8 && zg > 3))) startCross(p, p.child ? 1.9 : Math.max(1.2, p.speed)); }
     else if (p.st === 'cross') { if (p.from * p.lat < -(hw(p.d) + 0.25) || a.arrived) {
         if (p.stopped && !p.flags.fault && !S.auto) note('good', `You stopped and let the ${who(p)} cross`);
-        else if (p.intent !== 'crosser' && !p.flags.fault && !S.auto && p.drop - (p.dropPre || 0) >= 10 * KMH) note('good', `You reacted in time to the ${who(p)} who stepped out (hardest braking needed: ${(p.req || 0).toFixed(1)} m/s²)`);
+        else if (p.intent !== 'crosser' && !p.flags.fault && !S.auto && p.drop - (p.dropPre || 0) >= 10 * KMH) note('good', `You reacted in time to the ${who(p)} who stepped out${p.req > 0.5 ? ` (hardest braking needed: ${p.req.toFixed(1)} m/s²)` : ''}`);
         resolve(p); p.st = 'walk'; p.intent0 = p.intent0 || p.intent; p.intent = 'done'; a.setSpeed(p.speed); } }
     // ---- judging ----
-    if (gap > 0 && gap < 60 && p.intent !== 'walker' && p.intent !== 'done') { p.seen = true; p.vHi = Math.max(p.vHi, v); p.drop = Math.max(p.drop, p.vHi - v); }
+    if (p.resolveAt && tNow > p.resolveAt) resolve(p);
+    if (gap > 0 && gap < 60 && p.intent !== 'walker' && !p.flags.resolved && p.st !== 'idle' && (p.intent !== 'done' || p.resolveAt)) { p.seen = true; p.vHi = Math.max(p.vHi, v); p.drop = Math.max(p.drop, p.vHi - v); }
     if ((p.st === 'kerbWait' || p.st === 'turn' || blocking(p)) && v < 0.5 && gap > 0 && gap < 30) p.stopped = true;
     if (crash) return;
     const adx = Math.max(0, Math.abs(f) - 2.2), ady = Math.max(0, Math.abs(l) - 0.9), clr = Math.hypot(adx, ady);
@@ -220,7 +221,7 @@
       else if (p.st === 'kerbWait' || p.st === 'turn') note('info', `crosser #${p.id} reached the kerb too late for the learner to stop (no fault)`); }
     if (!p.onRoad && !p.flags.fast && v > 30 * KMH && Math.abs(f) < 3 && ady < 1.5 && l > 0) { p.flags.fast = true;
       if (!S.auto && tNow - lastFast > 6) { lastFast = tNow; note('warn', `Too fast past pedestrians: ${kmh(v)} km/h with only ${ady.toFixed(1)} m to the ${who(p)} at the kerb (aim for 30 or less, or leave more room)`); } }
-    if (gap < -3 && !p.flags.resolved && p.st !== 'cross' && (p.st === 'turn' || p.st === 'toKerb' || p.st === 'kerbWait')) { if (p.st !== 'kerbWait') resolve(p); }
+    if (gap < -3 && !p.flags.resolved && p.st !== 'cross' && p.st !== 'kerbWait' && p.seen) resolve(p);
   }
   let lastFast = -99;
 

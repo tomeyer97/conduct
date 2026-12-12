@@ -194,7 +194,7 @@
   let el, wheelEl, dotEl, zoneEl, txtEl, warnEl, arrowEl, lastTxt = '';
   function makeHud() {
     const css = document.createElement('style');
-    css.textContent = `#free{position:absolute;left:12px;bottom:104px;z-index:10;padding:6px 10px;display:flex;gap:10px;align-items:center;font-size:12px;color:#9aa3b2;background:rgba(15,17,21,.9);border:1px solid #2a2f3a;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none}
+    css.textContent = `#free{position:absolute;left:12px;top:232px;z-index:10;padding:6px 10px;display:flex;gap:10px;align-items:center;font-size:12px;color:#9aa3b2;background:rgba(15,17,21,.9);border:1px solid #2a2f3a;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none}
 #free b{color:#e8eaed}#free.on{border-color:#2ecc71}#free.warn{border-color:#ff4d4f}
 #free svg{width:34px;height:34px;display:none;flex:none}#free.on svg{display:block}
 #fdLane{display:none;position:relative;width:120px;height:14px;border-radius:4px;background:#2b3038;overflow:hidden}#free.on #fdLane{display:block}

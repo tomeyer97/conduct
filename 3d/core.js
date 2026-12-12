@@ -37,7 +37,7 @@
   let capBend = 60;   // bend speed (m/s) of the bend that currently limits the car
   function bendCap(r, d) { let cap = 99; capBend = 60; for (let s = 0; s <= 150; s += 5) { const vb = bendSpeedAt(r, d + s); if (vb < 59) { const c = Math.sqrt(vb * vb + 2 * 2.8 * s); if (c < cap) { cap = c; capBend = vb; } } } return cap; }
   // metres right of the centreline where the car drives at d (right lane; ~0 on one-lane slip roads)
-  function laneAt(r, d) { let o = S.laneOffset; for (const [a, b] of r._ramps || []) { if (d > a - 40 && d < b + 40) { const t = Math.min(1, (d - (a - 40)) / 40, ((b + 40) - d) / 40); o = Math.min(o, S.laneOffset * (1 - t) + 0.2 * t); } } return o; }
+  function laneAt(r, d) { let o = S.laneOffset; for (const [a, b] of r._ramps || []) { if (d > a - 40 && d < b + 40) { const t = Math.min(1, (d - (a - 40)) / 40, ((b + 40) - d) / 40); o = Math.min(o, S.laneOffset * (1 - t) + 1.0 * t); } } return o; }
   // heading for the driver's eyes: average of several chords, biased ahead (a driver looks into the bend); no steps at polyline vertices
   function camHeadingAt(r, d) { let sx = 0, sy = 0; for (const o of [-6, -2, 2, 6, 10, 14]) { const a = pointAt(r, Math.max(0, d + o - 7)), b = pointAt(r, Math.min(r._len, d + o + 7)); if (a[0] === b[0] && a[1] === b[1]) continue;
       const h = toRad(bearing(a, b)); sx += Math.sin(h); sy += Math.cos(h); } return sx || sy ? (toDeg(Math.atan2(sx, sy)) + 360) % 360 : headingAt(r, d); }
@@ -254,7 +254,7 @@
     const r = S.r; if (isFinite(p.v)) S.v = Math.max(0, p.v);
     if (r) { const [d, off] = projectNear(r, p.lon, p.lat, S.d); if (off <= 40) { S.d = d; S.offRoute = false; } else S.offRoute = true; }
     let h = p.height; if (h == null || !isFinite(h)) { const gT = SIM.groundAt(p.lon, p.lat, S.offRoute ? null : r, S.offRoute ? null : S.d);
-      const snap = cam.g == null || Math.abs(gT - cam.g) > 8; cam.g = snap ? gT : cam.g + (gT - cam.g) * (1 - Math.exp(-dt / 0.18)); h = cam.g + S.eye; }
+      const snap = cam.g == null; cam.g = snap ? gT : cam.g + (gT - cam.g) * (1 - Math.exp(-dt / 0.18)); h = cam.g + S.eye; }
     easeLook(dt, false); cam.h = ((p.heading || 0) % 360 + 360) % 360; cam.d = S.d; cam.ri = S.ri;
     const away = Math.min(1, Math.abs(cam.look) / 60);
     setCam(p.lon, p.lat, h, cam.h + cam.look, (p.pitch == null ? -3.2 : p.pitch) * (1 - away * 0.5) + cam.lookP, (p.roll || 0) * (1 - away), cam.h);
@@ -296,7 +296,7 @@
       S.look = drag.look - (e.clientX - drag.x) * k; S.pitchLook = drag.p + (e.clientY - drag.y) * k; clampLook(); });
     const up = () => { const d = drag; drag = null; if (d && d.moved < 4 && !d.touch && S.mode === 'drive' && !locked() && cv.requestPointerLock) { try { const pr = cv.requestPointerLock(); if (pr && pr.catch) pr.catch(() => {}); } catch {} } };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { drag = null; });
-    document.addEventListener('mousemove', e => { if (!locked() || S.mode !== 'drive') return; S.look += (e.movementX || 0) * 0.15; S.pitchLook = (S.pitchLook || 0) - (e.movementY || 0) * 0.15; clampLook(); });
+    document.addEventListener('mousemove', e => { if (!locked() || S.mode !== 'drive' || Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return; S.look += (e.movementX || 0) * 0.15; S.pitchLook = (S.pitchLook || 0) - (e.movementY || 0) * 0.15; clampLook(); });
     document.addEventListener('pointerlockchange', () => { document.body.classList.toggle('locked', locked()); if (locked()) lookHint('Mouse turns your head · R = straight ahead · Esc to release', 3500); });
   }
   function showLookHint() { if (hinted) return; hinted = true; lookHint('Click to look with the mouse · Esc to release'); }
@@ -429,7 +429,7 @@
       addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e => onKey(e, false));
       addEventListener('blur', () => { S.keys.w = S.keys.s = false; });
       initMouseLook(); initMini();
-      for (const m of [window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.COCKPIT, window.FREEDRIVE]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
+      for (const m of [window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.LIFE, window.AUDIO, window.COCKPIT, window.FREEDRIVE]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
       say('Measuring the road…');
       await selectRoute(S.ri, 0);
       let last = performance.now();

@@ -30,6 +30,11 @@ spec:
     vans, PostBuses, trucks, bikes, pedestrians; ambient traffic), scenarios.js (dynamic situations at the hard
     junctions with JUDGING: full stop at STOP + looking left AND right, priority to the right, pedestrians on
     zebras, roundabout give-way, motorway merge, speeding, collisions; debrief + score panel).
+    STATE OF THIS BUILD: signs.js, traffic.js, scenarios.js and the core (world, driving feel, mouse look with
+    pointer lock: click the view, Esc releases; minimap; bonnet overlay; bend speeds; quality governor G) are
+    finished. life.js (random pedestrians/cars), audio.js (engine SFX), cockpit.js (mirrors) and freedrive.js
+    (free steering, key V) are being written RIGHT NOW: if they are missing, partial or broken, note it once
+    and move on — focus the teardown on the finished parts. Append ?fast to the URL to skip the loading wait.
     Read state with browser_evaluate: SIM.d (metres along route), SIM.v (m/s), SIM.route.name, SIM.look,
     SIM.state (raw), TRAFFIC.actors.length, window.SCENARIOS. Teleport with SIM.state.d = <metres> (use
     SIM.route.turns to find turns: each has d, type, mod, name, stop). The headless browser renders WebGL in

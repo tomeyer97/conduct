@@ -362,10 +362,10 @@
   function showView() {
     const s = S[i], h = (s.h + look + 360) % 360, key = `${ri}:${i}:${Math.round(h)}`;
     const cur = frameFor(key, svUrl(s.img || s.p, h)); keepKeys = new Set([key]); want = cur;
-    for (const j of [i + 1, i + 2, i - 1, i - 2]) { if (j < 0 || j >= S.length) continue; const k = `${ri}:${j}:${Math.round(S[j].h)}`; keepKeys.add(k); frameFor(k, svUrl(S[j].img || S[j].p, S[j].h)); }   // ahead AND behind, so S is instant too
+    for (const j of [i + 1, i + 2, i - 1]) { if (j < 0 || j >= S.length) continue; const k = `${ri}:${j}:${Math.round(S[j].h)}`; keepKeys.add(k); frameFor(k, svUrl(S[j].img || S[j].p, S[j].h)); }   // ahead AND behind, so S is instant too
     if (cur.dataset.ok || !shown) { swapTo(cur); return; }
     $('#spin').classList.add('on'); prune();
-    clearTimeout(giveUp); giveUp = setTimeout(() => { if (want === cur) { swapTo(cur); toast('Street View is slow here · press R to reload the view'); } }, 4000);   // never wait forever
+    clearTimeout(giveUp); giveUp = setTimeout(() => { if (want === cur) { swapTo(cur); if (playing) setPlay(false); toast(playing ? 'Street View stopped loading (Google limit?) · autoplay paused · wait a bit, then R' : 'Street View is slow here · press R to reload the view'); } }, 4000);   // never wait forever
   }
 
   // ---------- map ----------
@@ -390,7 +390,7 @@
   function renderTurns() {
     let prev = 0;
     $('#turns').innerHTML = r.turns.map((s, k) => { const d = describe(s, r), hz = hazardsBetween(prev, s.d); prev = s.d;
-      return `<div class="turn" role="button" tabindex="0" data-k="${k}"><div class="num">${k + 1}</div><div>${d.ic} ${esc(d.txt)}</div><div class="km">${(s.d / 1000).toFixed(1)}</div>${hz ? `<div class="hz">${hz}</div>` : ''}</div>`; }).join('');
+      return `<div class="turn" role="button" tabindex="0" data-k="${k}"><div class="num">${k + 1}</div><div>${d.ic} ${esc(d.txt)}</div><div class="km">${(s.d / 1000).toFixed(1)}</div></div>`; }).join('');
     $('#turns').querySelectorAll('.turn').forEach(el => { el.onclick = () => { jumpToTurn(+el.dataset.k); $('#app').classList.remove('list'); };
       el.onkeydown = e => { if (e.key === 'Enter') { e.stopPropagation(); el.click(); } }; });
   }
@@ -423,8 +423,8 @@
   const nearestIdx = d => { let b = 0; for (let j = 0; j < S.length; j++) if (Math.abs(S[j].d - d) < Math.abs(S[b].d - d)) b = j; return b; };
   const approachPoint = n => { const s = r.turns[n], prev = r.turns[n - 1];   // never before the previous turn
     return Math.max(0, s.d - approachOf(s), prev ? Math.min(prev.d + 8, s.d - 6) : 0); };
-  function jumpToTurn(n) { if (!r.turns[n]) return; const d = approachPoint(n);
-    let j = nearestIdx(d); if (S[j].d < d - 1 && j < S.length - 1) j++; moveTo(j); }
+  function approachIdx(n) { const d = approachPoint(n); let j = nearestIdx(d); if (S[j].d < d - 1 && j < S.length - 1) j++; return j; }
+  function jumpToTurn(n) { if (!r.turns[n]) return; moveTo(approachIdx(n)); }
   function moveTo(j) { i = Math.max(0, Math.min(S.length - 1, j)); look = 0; follow = true; update(); }
 
   // ---------- per-frame coaching (advice.js, keyed by position + heading) ----------
@@ -570,10 +570,9 @@
       case 'e': case 'E': lookBy(90); break;
       case 'r': case 'R': if (look) lookBy(0); else reloadView(); break;
       case 'c': case 'C': coachOn = !coachOn; store.set('coach', coachOn); update(); break;
-      case 'n': case 'N': { const cur = S[i].d; let n = r.turns.findIndex(t => t.d > cur + 2);
-        if (n >= 0 && approachPoint(n) <= cur + 2) n++;      // already at (or past) this turn's approach: next one
+      case 'n': case 'N': { let n = r.turns.findIndex((t, k2) => approachIdx(k2) > i);
         if (n >= 0 && n < r.turns.length) jumpToTurn(n); break; }
-      case 'b': case 'B': { const cur = S[i].d; let n = -1; r.turns.forEach((t, k2) => { if (approachPoint(k2) < cur - 2) n = k2; });
+      case 'b': case 'B': { let n = -1; r.turns.forEach((t, k2) => { if (approachIdx(k2) < i) n = k2; });
         if (n >= 0) jumpToTurn(n); else moveTo(0); break; }
       case ' ': e.preventDefault(); setPlay(!playing); break;
       case '+': case '=': playMs = Math.max(600, playMs - 150); store.set('playMs', playMs); setPlay(playing); break;

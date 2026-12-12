@@ -18,8 +18,9 @@ for (const f of readdirSync(here + 'data/advice').filter(f => /^part-\d+\.json$/
     if (!(a.from <= a.to) || !a.keep) continue;
     const k = ranges.length;
     const lim = Math.min(...[...Array(a.to - a.from + 1)].map((_, j) => frames[a.from + j]).filter(Boolean).map(limitAt).filter(Boolean), 999);
-    ranges.push({ keep: clampKeep(String(a.keep).replace(/\s*km\/h/i, ''), lim < 999 ? lim : null), do: a.do || '', look: a.look || '', aoi: (a.aoi || []).slice(0, 2), sev: a.sev || 1, quiet: !!a.quiet });
-    for (let i = a.from; i <= a.to; i++) { const fr = frames[i]; if (fr) pts.push([fr.lat, fr.lon, fr.h, k]); }
+    const nod = t => String(t || '').replace(/\b(is|are)\s+(in |about |approx\.? |~)?\d+(\.\d+)? ?(m|km)\b( ahead| away)?/gi, '$1 ahead').replace(/\s*\b(in )?(about |approx\.? |~)?\d+(\.\d+)? ?(m|km)\b( ahead| away| later)?/gi, '').replace(/\s+([,;:.])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+    ranges.push({ keep: clampKeep(String(a.keep).replace(/\s*km\/h/i, ''), lim < 999 ? lim : null), do: nod(a.do), look: nod(a.look), aoi: (a.aoi || []).slice(0, 2), sev: a.sev || 1, quiet: !!a.quiet });
+    for (let i = a.from; i <= a.to; i++) { const fr = frames[i]; if (fr) pts.push([fr.lat, fr.lon, fr.h, k, fr.h50 ?? -1]); }
   }
 }
 writeFileSync(here + 'advice.js', 'window.ADVICE = ' + JSON.stringify({ ranges, pts }) + ';\n');

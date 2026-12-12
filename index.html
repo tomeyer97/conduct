@@ -83,7 +83,7 @@
     border-radius: 12px; padding: 8px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
   #coach.s2 { border-left-color: var(--sev2); } #coach.s3 { border-left-color: var(--sev3); }
   #coach.quiet { opacity: .8; } #coach.quiet #cLook, #coach.quiet #cAoi { display: none; }
-  #coach .ck { text-align: center; min-width: 56px; } #coach .ck b { display: block; font-size: 20px; line-height: 1.1; white-space: nowrap; }
+  #coach .ck { text-align: center; min-width: 56px; } #coach .ck b { display: block; font-size: 16px; line-height: 1.1; white-space: nowrap; color: #c9d1dc; }
   #coach .ck small { color: var(--muted); font-size: 10px; }
   #cDo { font-size: 14px; font-weight: 600; } #cLook { font-size: 13px; color: #c9d1dc; } #cLook:empty, #cAoi:empty { display: none; }
   #cAoi { font-size: 12px; color: #ffc861; margin-top: 2px; }
@@ -183,7 +183,7 @@
     <div id="speed" title="Speed limit">–</div>
     <div id="speedNext"></div>
     <div id="banner"><div id="mrow"><div id="mIc"></div><div id="mDist"></div><div id="mTxt"></div></div><div id="mSub"></div><div id="chips"></div></div>
-    <div id="coach" style="display:none"><div class="ck"><b id="cKeep"></b><small>km/h</small></div>
+    <div id="coach" style="display:none"><div class="ck"><small>aim</small><b id="cKeep"></b><small>km/h</small></div>
       <div class="ct"><div id="cDo"></div><div id="cLook"></div><div id="cAoi"></div></div></div>
     <div id="look"></div>
     <div id="hint" style="display:none">Click or press <b>W</b> to drive · drag or <b>A</b>/<b>D</b> to look around</div>
@@ -434,18 +434,21 @@
   let coachOn = store.get('coach', true);
   const AOI_IC = { crossing: '🚶', school: '🏫', bus: '🚌', junction: '⚠️', priority_right: '⚠️', stop: '🛑', give_way: '🔻', roundabout: '🔄',
     cyclists: '🚲', parked: '🅿️', driveway: '↪', narrow: '↔', bend: '↪', sign: '🪧', motorway: '🛣', other: '•' };
-  function adviceAt(p, h) {
+  function adviceAt(p, h, h100) {   // h100: where THIS route goes next (heading to the point 100 m ahead)
     if (!ADV) return null; const a = Math.round(p[1] * 1500), b = Math.round(p[0] * 1000); let best = null, bd = 35;
     for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (const q of advGrid.get(`${a + x}:${b + y}`) || []) {
       const dh = Math.abs(((q[2] - h) % 360 + 540) % 360 - 180); if (dh > 45) continue;
+      if (h100 != null && q[4] >= 0 && Math.abs(((q[4] - h100) % 360 + 540) % 360 - 180) > 35) continue;   // advice written for a route that turns elsewhere
       const dd = dist(p, [q[1], q[0]]) + dh / 6; if (dd < bd) { bd = dd; best = q; } }
     return best ? ADV.ranges[best[3]] : null;
   }
   function renderCoach(s) {
-    const c = $('#coach'), a = coachOn ? adviceAt(s.p, s.h) : null;
+    const nt = r.turns.find(t => t.d > s.d + 2), pt = [...r.turns].reverse().find(t => t.d <= s.d + 2);
+    const atStop = (nt && nt.stop && nt.d - s.d <= 40) || (pt && pt.stop && s.d - pt.d < 20);   // the banner owns the STOP moment
+    const c = $('#coach'), a = coachOn && !atStop ? adviceAt(s.p, s.h, bearing(pointAt(r, s.d), pointAt(r, Math.min(s.d + 100, r._len)))) : null;
     if (!a) { c.style.display = 'none'; return; }
     c.style.display = ''; c.className = (a.quiet ? 'quiet ' : '') + 's' + a.sev;
-    $('#cKeep').textContent = a.keep; $('#cDo').textContent = a.do; $('#cLook').textContent = a.look ? '👀 ' + a.look : '';
+    $('#cKeep').textContent = /^0\b/.test(String(a.keep)) ? 'STOP' : a.keep; if (!hintGone) { hintGone = true; $('#hint').style.display = 'none'; } $('#cDo').textContent = a.do; $('#cLook').textContent = a.look ? '👀 ' + a.look : '';
     $('#cAoi').textContent = (a.aoi || []).map(x => `${AOI_IC[x.kind] || '•'} ${x.text}`).join('   ');
   }
 
@@ -453,7 +456,7 @@
   function update() {
     const s = S[i]; showView(); store.set('pos:' + r.id, s.d);
     // speed limit
-    let v = null, nextV = null; for (const x of r.speed) { if (x.d <= s.d + 5) v = x.v; else { nextV = x; break; } }
+    let v = null, nextV = null; for (const x of r.speed) { if (x.d <= s.d + 5) v = x.v; else if (x.v !== v) { nextV = x; break; } }
     const sp = $('#speed'); sp.textContent = v ?? ''; sp.style.display = v ? '' : 'none';
     if (lastSpeed != null && v !== lastSpeed) { sp.classList.remove('flash'); void sp.offsetWidth; sp.classList.add('flash'); }
     lastSpeed = v;

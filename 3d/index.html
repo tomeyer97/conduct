@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cossonay 3D Drive</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🚙%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.120.0/Build/Cesium/Widgets/widgets.css">
+<script>window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.120.0/Build/Cesium/';</script>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.120.0/Build/Cesium/Cesium.js"></script>
+<script src="../routes.js"></script>
+<script src="../advice.js"></script>
+<style>
+  :root { --bg: #0f1115; --panel: rgba(15,17,21,.9); --line: #2a2f3a; --text: #e8eaed; --muted: #9aa3b2; --accent: #4f8cff; --sev2: #ffb020; --sev3: #ff4d4f; --ok: #2ecc71; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  #cesium { position: absolute; inset: 0; }
+  .cesium-viewer-bottom { display: none; }
+  .hud { position: absolute; z-index: 10; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #top { top: 12px; left: 50%; transform: translateX(-50%); padding: 8px 14px; min-width: 380px; max-width: 640px; }
+  #top.soon { border-color: var(--sev2); } #top.now { border-color: var(--sev3); }
+  #mrow { display: flex; gap: 12px; align-items: center; } #mIc { font-size: 28px; } #mDist { font-size: 20px; font-weight: 800; white-space: nowrap; } #mTxt { font-weight: 600; font-size: 15px; }
+  #pills { top: 12px; left: 12px; display: flex; gap: 4px; padding: 6px; }
+  #pills button, .btn { font: inherit; font-weight: 700; color: var(--text); background: #1f232c; border: 1px solid var(--line); border-radius: 8px; height: 30px; min-width: 30px; cursor: pointer; }
+  #pills button.on { background: var(--accent); border-color: var(--accent); }
+  #dash { left: 12px; bottom: 12px; padding: 10px 14px; display: flex; gap: 14px; align-items: center; }
+  #spd { font-size: 40px; font-weight: 800; line-height: 1; min-width: 70px; text-align: right; } #spd small { font-size: 12px; color: var(--muted); display: block; text-align: right; font-weight: 600; }
+  #spd.over { color: var(--sev3); }
+  #lim { width: 56px; height: 56px; border-radius: 50%; background: #fff; border: 7px solid #e3141b; color: #111; font: 800 21px/42px system-ui; text-align: center; box-sizing: border-box; }
+  #coach { left: 50%; transform: translateX(-50%); bottom: 12px; padding: 8px 12px; display: none; gap: 12px; align-items: center; max-width: 620px; border-left: 4px solid var(--accent); }
+  #coach.s2 { border-left-color: var(--sev2); } #coach.s3 { border-left-color: var(--sev3); } #coach.quiet { opacity: .8; }
+  #coach .ck b { display: block; font-size: 20px; white-space: nowrap; } #coach .ck small { color: var(--muted); font-size: 10px; }
+  #cDo { font-weight: 600; } #cLook { font-size: 13px; color: #c9d1dc; } #cAoi { font-size: 12px; color: #ffc861; } #cLook:empty, #cAoi:empty { display: none; }
+  #help { right: 12px; top: 12px; padding: 10px 14px; font-size: 12px; color: var(--muted); max-width: 260px; }
+  #help b { color: var(--text); } kbd { background: #1f232c; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; font: 600 11px ui-monospace, monospace; color: var(--text); }
+  #toast { left: 50%; top: 38%; transform: translate(-50%, -50%); padding: 12px 18px; font-size: 16px; font-weight: 700; display: none; max-width: 560px; text-align: center; }
+  #toast.s3 { border-color: var(--sev3); } #toast.ok { border-color: var(--ok); }
+  #load { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: #0f1115; font-size: 16px; color: var(--muted); }
+  #look { position: absolute; top: 0; bottom: 0; width: 120px; z-index: 5; pointer-events: none; display: none; }
+  #look.l { left: 0; background: linear-gradient(90deg, rgba(79,140,255,.45), transparent); display: block; }
+  #look.r { right: 0; background: linear-gradient(270deg, rgba(79,140,255,.45), transparent); display: block; }
+</style>
+</head>
+<body>
+<div id="cesium"></div>
+<div id="load">Loading Switzerland in 3D (swisstopo terrain, buildings, trees, aerial imagery)…</div>
+<div id="pills" class="hud"></div>
+<div id="top" class="hud"><div id="mrow"><span id="mIc"></span><span id="mDist"></span><span id="mTxt"></span></div></div>
+<div id="dash" class="hud"><div id="spd">0<small>km/h</small></div><div id="lim" style="display:none"></div></div>
+<div id="coach" class="hud"><div class="ck"><b id="cKeep"></b><small>km/h</small></div><div><div id="cDo"></div><div id="cLook"></div><div id="cAoi"></div></div></div>
+<div id="help" class="hud"><b>Drive</b>: hold <kbd>W</kbd> gas · <kbd>S</kbd> brake · <kbd>Space</kbd> autopilot<br><b>Look</b>: <kbd>A</kbd>/<kbd>D</kbd>, <kbd>Q</kbd>/<kbd>E</kbd> full, <kbd>R</kbd> ahead<br><kbd>N</kbd>/<kbd>B</kbd> next/prev turn · <kbd>1</kbd>–<kbd>7</kbd> route · <kbd>F</kbd> fly/drive · <kbd>H</kbd> hide this</div>
+<div id="toast" class="hud"></div>
+<div id="look"></div>
+<script src="core.js"></script>
+<script src="signs.js"></script>
+<script src="traffic.js"></script>
+<script src="scenarios.js"></script>
+<script>SIM.start();</script>
+</body>
+</html>

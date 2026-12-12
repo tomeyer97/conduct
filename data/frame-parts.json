@@ -58,5 +58,18 @@
    "L-DAILLENS",
    "L-TOWN"
   ]
+ },
+ {
+  "part": 7,
+  "from": 3972,
+  "to": 3995,
+  "n": 24,
+  "routes": [
+   "R-A1-S",
+   "L-A1-LSN",
+   "R-COUNTRY",
+   "L-DAILLENS",
+   "L-TOWN"
+  ]
  }
 ]

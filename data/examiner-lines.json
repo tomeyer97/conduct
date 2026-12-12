@@ -314,5 +314,34 @@
  ],
  "park_exit_ok": [
   "Très bien, on continue."
+ ],
+ "light_red": [
+  "C'était rouge !",
+  "Vous avez brûlé le feu rouge ! C'est éliminatoire !",
+  "Le feu était rouge ! On s'arrête !"
+ ],
+ "light_amber": [
+  "Orange, ça veut dire s'arrêter si on peut !",
+  "C'était orange. Vous aviez la place de vous arrêter."
+ ],
+ "light_line": [
+  "Vous avez dépassé la ligne d'arrêt.",
+  "On s'arrête avant la ligne, pas dessus."
+ ],
+ "light_early": [
+  "Attendez le vert !",
+  "Pas encore ! On démarre au vert."
+ ],
+ "light_meter": [
+  "Un seul véhicule par vert !",
+  "C'est un véhicule par feu vert. Vous deviez attendre."
+ ],
+ "light_good": [
+  "Bien, vous avez attendu le vert.",
+  "Bien. Arrêt au feu, départ au vert."
+ ],
+ "park_traffic": [
+  "Attention, une voiture arrive en face !",
+  "Attendez, il y a du trafic."
  ]
 }

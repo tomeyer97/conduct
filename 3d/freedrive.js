@@ -110,6 +110,7 @@
     if (car.off > 4 && Math.abs(car.side - SIM.laneAt(d)) > 4) tgt = Math.min(tgt, 5);   // far from the lane: rejoin slowly
     if (autoHold > 0) { autoHold -= dt; tgt = 0; if (autoHold <= 0 && sp) { stopDone = sp.d; goUntil = d + 40; car.v = Math.max(car.v, 1.5); } }
     else if (tgt === 0 && car.v < 0.3) autoHold = 2.5;
+    if (SIM.autoCap) try { tgt = Math.min(tgt, SIM.autoCap()); } catch (e) { console.error(e); }   // lights: the autopilot stops at a red / amber traffic light (lights.js)
     const a = tgt > car.v ? 2.3 * (1 - car.v / 60) : -Math.min(4 * bk, 1.2 + (car.v - tgt) * 0.9); car.v = Math.max(0, car.v + a * dt); if ((a > 0 && car.v > tgt) || (a < 0 && car.v < tgt)) car.v = tgt;
     if (d >= r._len - 1) { car.v = 0; S.auto = false; } }
   const lockAt = v => Math.min(P.maxSteer * rad, Math.atan(P.L * P.latMax / Math.max(v * v, 0.01)));   // usable steering lock (rad) at speed v

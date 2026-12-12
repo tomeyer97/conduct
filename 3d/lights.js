@@ -182,7 +182,7 @@
         if (!near && !(p.released && !a.arrived)) a.remove(); }
       cr.tSpawn -= dt; const want = LIGHTS.peds != null ? LIGHTS.peds : level() === 'light' ? 1 : 2;
       if (near && cr.tSpawn <= 0 && cr.peds.filter(p => !p.released).length < want && cr.peds.length < want + 2 && cr.d - d > 25) { cr.tSpawn = rnd(5, 12);
-        const sg = Math.random() < 0.5 ? 1 : -1, w = cr.w || 3.9, along = rnd(-0.8, 0.8), path = [LL(cr.d + along, sg * (w + 2.6)), LL(cr.d + along, sg * (w + 0.3)), LL(cr.d + along, -sg * (w + 0.3)), LL(cr.d + along + rnd(-2, 2), -sg * (w + 4.5))];
+        const sg = Math.random() < 0.5 ? 1 : -1, w = cr.w || 3.9, along = sg * rnd(0.7, 0.95), path = [LL(cr.d + along, sg * (w + 2.6)), LL(cr.d + along, sg * (w + 0.3)), LL(cr.d + along, -sg * (w + 0.3)), LL(cr.d + along, -sg * (w + 4.5))];   // two tracks 1.6 m apart: walkers coming the other way do not block each other
         try { const a = T.spawn({ kind: 'ped', path, speed: rnd(1.25, 1.5), tag: 'lights', sampleTerrain: false, atEnd: 'stop', solid: false, stopAt: [{ at: 2.25, wait: Infinity }] }); cr.peds.push({ a, released: false, react: rnd(0.3, 1.2) }); } catch (e) { console.warn('lights: pedestrian', e); } } }
   }
 
@@ -216,7 +216,7 @@
   function autoCap() { let cap = Infinity; if (!zr || SIM.route !== zr) return cap; const f = frontOf(), v = SIM.v;
     for (const s of sites) { if (!s.on || s.st === 'off') continue; const X = s.stopD; if (f > X + 0.3 || f < X - 170) continue;
       const go = (s.st === 'G' && !(s.kind === 'meter' && s.served >= 1)) || (s.st === 'A' && (!s.j.amber || !s.j.amber.stoppable));
-      if (go) continue; const gap = X - 1.2 - f; cap = Math.min(cap, gap <= 0.25 ? 0 : Math.sqrt(2 * 1.8 * gap) + 0.3);
+      if (go) continue; const gap = X - 2.3 - f; cap = Math.min(cap, gap <= 0.25 ? 0 : Math.sqrt(2 * 1.8 * gap) + 0.3);   // the autopilot's own braking lags ~1 m: it ends about 1 m before the line
       if (cap < 3.2 && window.SCENARIOS && SCENARIOS.hold) SCENARIOS.hold(); }
     void v; return cap; }
 
@@ -241,7 +241,7 @@
     if (!panelHooked) { panelHooked = true; hookPanel(); }
     const r = SIM.route; if (!r || r !== zr || !sites.length || SIM.loading) return;
     const run = !S.paused && S.mode === 'drive'; if (run) tNow += dt;
-    const d = SIM.d, f = frontOf(); if (Math.abs(d - prevD) > 60) { prevD = d; for (const s of sites) { s.j = newJ(); s.queued = false; } }
+    const d = SIM.d, f = frontOf(); if (Math.abs(d - prevD) > 60 || d < prevD - 3) { prevD = d; for (const s of sites) { s.j = newJ(); s.queued = false; } }   // jumped (N / B / J / Home / Backspace)
     const pf = f - (d - prevD);
     for (const s of sites) { try { if (run) { cycle(s, dt); if (Math.abs(s.stopD - d) < 450) control(s, dt); judge(s, pf); } if (LIGHTS.built) show(s); } catch (e) { console.error('lights', e); } }
     prevD = d;
@@ -256,7 +256,7 @@
     stateAt, panelHtml, queue: null, peds: null, _tick: dt => tick(dt),
     force(id, st) { const s = sites.find(s => s.id === id); if (s) { s.forced = st || null; if (st) { if (st === 'off') { s.st = 'off'; s.on = false; } else { s.on = true; if (s.st !== st) enter(s, st); } } } return s; },
     phase(id, st) { const s = sites.find(s => s.id === id); if (s) { s.on = true; enter(s, st); } return s; },
-    exclFor(r) { const out = []; for (const D of DEFS) if (D.routeId === r.id) for (const c of D.cross || []) out.push([c[2] - 45, c[2] + 45]); return out; },
+    exclFor(r) { const out = []; if (r === zr) { for (const s of sites) for (const c of s.cross) out.push([c.d - 45, c.d + 45]); } else for (const D of DEFS) if (D.routeId === r.id) for (const c of D.cross || []) out.push([c[2] - 45, c[2] + 75]); return out; },
     init(sim) {
       SIM = sim; C = SIM.Cesium; viewer = SIM.viewer; S = SIM.state; T = window.TRAFFIC; if (!T) { console.warn('lights: needs traffic.js'); return; }
       IMG.glow = glowImg(); IMG.manR = manImg(false, '#ff3a2a'); IMG.manG = manImg(true, '#38ff7a');

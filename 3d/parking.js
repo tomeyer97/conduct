@@ -115,8 +115,8 @@
   const carOf = () => F._car;
   function place(sp, x, y, th = 0) { const car = carOf(), [lon, lat] = toLonLat(sp, x, y); car.lon = lon; car.lat = lat; car.h = ((sp.hdg + th) % 360 + 360) % 360; car.v = 0; car.steer = 0; car.gear = 'D'; S.v = 0; F._sync(); }
   function startPose(e) { const sp = e.sp; if (sp.type === 'bay') place(sp, sp.x0 - 16, -2.6, 0); else { S.d = Math.max(0, sp.d0 - 38); S.v = 0; F._snap(S.d); } }   // créneau: S.d jump = freedrive snaps into the lane there
-  function fresh(e) { Object.assign(e, { phase: 'approach', t0: now, corr: 0, dir: 0, reversed: false, faults: [], warns: [], blind: 0, blindFault: false, sigRight: false, stillT: 0, safe: null,
-      hitT: {}, touch: false, ap: null, res: null, lockSaid: false, nagT: -1e9, passT: 0, passers: [], judged: false, turnChecked: false, okT: 0 }); for (const k in look) look[k] = -1e9; return e; }
+  function fresh(e) { releaseHeld(e); Object.assign(e, { phase: 'approach', t0: now, corr: 0, dir: 0, reversed: false, faults: [], warns: [], blind: 0, blindFault: false, sigRight: false, stillT: 0, safe: null,
+      hitT: {}, touch: false, held: [], ap: null, res: null, lockSaid: false, nagT: -1e9, passT: 0, passers: [], judged: false, turnChecked: false, okT: 0 }); for (const k in look) look[k] = -1e9; return e; }
   function start(type, opt = {}) {
     if (ex) abort('restart'); const sp = type === 'bay' ? bay : par;
     if (!S.r || S.loading || S.paused || S.mode !== 'drive') return false;
@@ -131,7 +131,7 @@
     else { bayDone = true; SIM.toast('🅿 Marche arrière en case: reverse into the free bay on the right · A / D wheel, S again = reverse · Space = demo', 'ok', 6500); say('park_bay', true); }
     if (wasAuto || opt.demo) setAuto(true);
     renderHud(true); renderPanel(); return true; }
-  function cleanup() { wrapPose(false); if (PK) { PK.vCmd = PK.steerCmd = null; } if (F) F.parking = null; PK = null; S.lookMax = 0; if (T) for (const a of T.actors) if (a.tag === 'parkpass' && ex && ex.type === 'bay') a.remove(); }
+  function cleanup() { wrapPose(false); releaseHeld(ex); if (PK) { PK.vCmd = PK.steerCmd = null; } if (F) F.parking = null; PK = null; S.lookMax = 0; if (T) for (const a of T.actors) if (a.tag === 'parkpass' && ex && ex.type === 'bay') a.remove(); }
   function finish(label) { const e = ex; if (!e) return; const r = e.res || {}; cleanup(); ex = null;
     const row = { type: e.type, auto: e.autoUsed || false, ok: !!e.res && !e.faults.length, parked: !!e.res, label: label || '', corr: e.corr, kerb: r.kerb, ang: r.ang, margin: r.margin, time: Math.round((e.res ? e.res.t : now) - e.t0), faults: e.faults.slice(), warns: e.warns.slice() };
     P.results.push(row); if (P.results.length > 12) P.results.shift();
@@ -174,7 +174,10 @@
     else note('fault', sp.type === 'bay' ? 'Bordure touchée (you hit the kerb behind the bay)' : 'Trottoir touché (the wheel hit the kerb)', 'park_kerb_fault', 4500); }
   // traffic coming from behind / along the aisle: seconds until it is level with the learner (Infinity = nothing coming)
   function gapS(e, L) { let best = Infinity; if (!T) return best; const sp = e.sp;
-    for (const a of T.actors) { if (a.removed || a.tag === 'parking' || a.kind === 'ped' || !(a._v > 0.8)) continue; const q = a.lonlat, [ax, ay] = toLocal(sp, q[0], q[1]), fwd = a.hx * sp.sh + a.hy * sp.ch;
+    for (const a of T.actors) { if (a.removed || a.tag === 'parking' || a.kind === 'ped' || !(a._v > 0.8)) continue;
+      if (sp.type === 'parallel' && a.P && a.P.route === sp.r) {   // vehicles on the route: measured in route metres (the street may bend behind the spot)
+        if (a.P.dir <= 0 || Math.abs(a.P.side - SIM.laneAt(sp.d0, sp.r)) > 1.7) continue; const al = sp.d0 + L.x - a.d - (a.hl || 2.2) - CAR.hl; if (al < -9 || al > 200) continue; best = Math.min(best, Math.max(0, al) / a._v); continue; }
+      const q = a.lonlat, [ax, ay] = toLocal(sp, q[0], q[1]), fwd = a.hx * sp.sh + a.hy * sp.ch;
       if (sp.type === 'parallel') { if (fwd < 0.7 || ay < 0 || ay > STRIP) continue; } else if (Math.abs(fwd) < 0.7 || ay > 0 || ay < -7) continue;
       const along = (L.x - ax) * Math.sign(fwd) - (a.hl || 2.2) - CAR.hl; if (along < -9) continue; best = Math.min(best, Math.max(0, along) / a._v); }
     return best; }
@@ -185,6 +188,15 @@
       else { const rev = Math.random() < 0.4, a = [sp.x0 - 42, -2.9], b = [-sp.x0 + 38, -2.9]; const pa = toLonLat(sp, ...(rev ? b : a)), pb = toLonLat(sp, ...(rev ? a : b));
         T.spawn({ kind: 'car', path: [pa, pb], speed: 4.5, v0: 4.5, tag: 'parkpass', atEnd: 'remove' }); } } catch (err) { console.warn('parking: passer', err); } }
 
+  // créneau: the vehicles behind wait ~10 m back while you manoeuvre in the lane (they see the indicator and the reversing lights) and drive on once you are in the place
+  function holdFollowers(e, L) { if (!T) return; const sp = e.sp, lane = SIM.laneAt(sp.d0, sp.r);
+    if (P.offLane) { releaseHeld(e); return; }
+    for (const a of T.actors) { if (a.removed || a._pkHold || a.kind === 'ped' || !a.P || a.P.route !== sp.r || a.P.dir <= 0 || typeof a.stopIn !== 'function') continue; const q = a.lonlat, [ax, ay] = toLocal(sp, q[0], q[1]);
+      if (ax > L.x - 2 || ax < L.x - 70 || Math.abs(ay - lane) > 1.6) continue; a.stopIn(Math.max(0, L.x - 13 - ax - (a.hl || 2.2))); a._pkHold = true; e.held.push(a); } }
+  function releaseHeld(e) { if (!e || !e.held) return; for (const a of e.held) { a._pkHold = false; if (!a.removed) try { a.go(); } catch (err) {} } e.held.length = 0; }
+  // seconds until an oncoming vehicle reaches the car (the nose swings into the other lane while you reverse in)
+  function oncomingS(e, L) { let best = Infinity; if (!T) return best; const sp = e.sp; for (const a of T.actors) { if (a.removed || a.kind === 'ped' || !(a._v > 1)) continue; const q = a.lonlat, [ax, ay] = toLocal(sp, q[0], q[1]);
+      if (a.hx * sp.sh + a.hy * sp.ch > -0.7 || ay > 1.2 || ay < -5 || ax < L.x - 4) continue; best = Math.min(best, (ax - L.x) / a._v); } return best; }
   function looks() { const l = S.look || 0; if (Math.abs(l) >= 120) look.back = now; if (l <= -100) look.shL = now; if (l >= 100) look.shR = now; if (l <= -35 && l > -100) look.mL = now; if (l >= 35 && l < 100) look.mR = now; }
   const rearMirror = () => { const CK = window.COCKPIT, t = CK && CK.lastGlance && CK.lastGlance.rear; return !!t && performance.now() - t < 1500; };
 
@@ -208,6 +220,8 @@
         if (now - look.back < 3 || rearMirror()) { if (now - look.back < 3) e.blind = Math.max(0, e.blind - sp0 * dt * 0.5); } else e.blind += sp0 * dt;
         if (e.blind > 0.6 && !e.auto) { if (e.blind > 2.5 && !e.blindFault) { e.blindFault = true; note('fault', 'Marche arrière sans regarder derrière (reversing without looking back: turn your head with the mouse)', 'park_look'); }
           else if (now - (said.park_look ?? -1e9) > 6) { say('park_look'); if (!e.blindFault) SIM.toast('🅿 ⚠ Regardez derrière vous ! (turn your head: mouse, beyond 120°)', '', 2200); } } }
+      if (sp.type === 'parallel') { holdFollowers(e, L);
+        if (dir < 0 && !e.auto && L.th < -6 && L.th > -40 && oncomingS(e, L) < 5 && now - (said.park_traffic ?? -1e9) > 8) { say('park_traffic'); SIM.toast('🅿 ⚠ Oncoming traffic: your nose swings into the other lane — wait', '', 2500); } }
       coach(e, L, dir, sp0);
       // parked? standing still after at least one reverse
       if (sp0 < 0.03 && e.reversed) { e.stillT += dt; const E = e.E = evaluate(sp, L);
@@ -222,7 +236,7 @@
       if (done) { const row = finish(); if (row) SIM.toast(`🅿 ${row.ok ? '✓' : '✗'} ${row.type === 'bay' ? 'Marche arrière en case' : 'Créneau'} · ${row.corr} correction${row.corr === 1 ? '' : 's'} · ${row.faults.length ? row.faults.length + ' fault(s)' : 'no fault'}${row.auto ? ' (demo)' : ''}`, row.ok ? 'ok' : '', 4500); return; } }
     if (e.auto) try { autopilot(e, L, dt); } catch (err) { console.error(err); }
   }
-  function parked(e, E) { const sp = e.sp; e.phase = 'exit'; e.res = { kerb: E.kerb, ang: E.ang, margin: E.margin, t: now }; e.passT = rnd(1.2, 3); e.exitT = now; e.dir = 0;
+  function parked(e, E) { const sp = e.sp; e.phase = 'exit'; releaseHeld(e); e.res = { kerb: E.kerb, ang: E.ang, margin: E.margin, t: now }; e.passT = rnd(1.2, 3); e.exitT = now; e.dir = 0;
     const ideal = sp.type === 'parallel' ? E.kerb >= 0.1 && E.kerb <= 0.3 : E.margin >= 0.2;
     note('ok', sp.type === 'parallel' ? `C'est bon : ${Math.round(E.kerb * 100)} cm from the kerb${ideal ? '' : ' (aim for 10–30)'}, ${E.ang.toFixed(0)}°, ${e.corr} correction${e.corr === 1 ? '' : 's'}. Now leave: signal LEFT (Q), mirror, left shoulder, wait for a gap`
       : `C'est bon : ${Math.round(E.margin * 100)} cm to the line${ideal ? '' : ' (aim for 20+)'}, ${E.ang.toFixed(0)}°, ${e.corr} correction${e.corr === 1 ? '' : 's'}. Now leave: signal, look left and right, wait for a gap`, 'park_ok', 7000); }
@@ -264,7 +278,7 @@
         case 0: { if (L.x > -30) sig('right'); const al = Math.acos(clamp(1 - (yF - ra[1]) / (2 * RMIN), -1, 1)), xs = xF + 2 * RMIN * Math.sin(al), dist = xs - ra[0];   // stop with the rear bumper level with the rear bumper of the car in front
           const far = L.x < -20; S.auto = far;   // far from the spot: freedrive's own lane-following steering (the street may bend before the straight)
           set(vTo(dist, far ? 5 : 2.2), far ? null : follow(L, 2.1)); if (dist < 0.04 && still) { a.al = al * deg; next(); } break; }
-        case 1: set(0, 1); S.look = a.t < 0.8 ? -110 : a.t < 1.6 ? 125 : 155; if (a.t > 2 && car.steer > 0.985) { a.al = Math.acos(clamp(1 - (yF - ra[1]) / (2 * RMIN), -1, 1)) * deg; next(); } break;   // look around, full right lock
+        case 1: set(0, 1); S.look = a.t < 0.8 ? -110 : a.t < 1.6 ? 125 : 155; if (a.t > 2 && car.steer > 0.985 && oncomingS(e, L) > 10) { a.al = Math.acos(clamp(1 - (yF - ra[1]) / (2 * RMIN), -1, 1)) * deg; next(); } break;   // look around, full right lock
         case 2: S.look = 155; set(L.th < -a.al + 7 ? -0.28 : -0.8, 1); if (L.th <= -a.al + 0.15) next(); break;                          // reverse until ~45°…
         case 3: set(0, -1); S.look = a.t < 0.7 ? 25 : 155; if (still && car.steer < -0.985 && a.t > 0.9) next(); break;                    // …stop, full left lock (watch the front corner)
         case 4: S.look = 155; set(L.th > -7 ? -0.25 : -0.7, -1); if (L.th >= -0.25) next(); break;                                          // reverse until parallel

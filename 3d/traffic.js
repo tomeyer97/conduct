@@ -534,7 +534,7 @@
     // removed after 18 s, so the learner (on rails, unable to pass) is never trapped behind it
     for (const a of actors) {
       if (a.tag !== 'ambient' || a.removed || a.static || a.kind === 'ped' || a.kind === 'bike') continue;
-      if (a._rwHold) { a._stuckT = 0; continue; }   // roadworks: waiting at a temporary light / flagman is not a deadlock
+      if (a._rwHold || a._lgHold /* lights: waiting at a red traffic light */) { a._stuckT = 0; continue; }   // roadworks: waiting at a temporary light / flagman is not a deadlock
       const ahead = a.d != null ? a.d - d : null, blocking = ahead != null && ahead > 0 && ahead < 60 && a.P && a.P.route === r && a.P.dir > 0 && Math.abs((a.P.side ?? 1.6) - LRN.lane) < 1.5 && !a.pk;
       if (blocking && (a.v || 0) < 0.3) a._stuckT = (a._stuckT || 0) + dt; else a._stuckT = 0;
       if (a._stuckT > 8 && !a._nudged) { a._nudged = true; AMB.tOnc = Math.max(AMB.tOnc, 8); try { a.go(); } catch (e) {} }

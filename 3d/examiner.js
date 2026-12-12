@@ -3,6 +3,9 @@
 // Lines: ../data/examiner-lines.json (loaded at start). U toggles the examiner (directions stay on K).
 (() => {
   const RULES = [   // fault text (English, from the modules) -> line category
+    // lights: traffic lights (lights.js) — first, their texts also contain 'stop line', 'merge'…
+    [/ran a red light/i, 'light_red'],
+    [/one vehicle per green/i, 'light_meter'],
     // roadworks: road works (roadworks.js) — first, their texts also contain 'speeding', 'too close', 'overtaking', 'oncoming'…
     [/speeding in road works/i, 'works_speed'],
     [/temporary (red )?light|red light at the road works/i, 'works_red'],
@@ -45,6 +48,7 @@
     if (faults.length >= 3 && Math.random() < 0.7) { faults = []; setTimeout(() => { const e = pick('escalate'); if (e && on) VOICE_FR.say(e, true); }, 2600); }
   }
   const WARN_RULES = [   // ⚠ warnings (no colour class) -> line category
+    [/amber light at/i, 'light_amber'], [/over the stop line/i, 'light_line'], [/before green/i, 'light_early'],   // lights: (lights.js)
     [/road works ahead/i, 'works_ahead'],   // roadworks: heads-up ~200 m before a zone
     [/amber at the temporary light/i, 'works_amber'],   // roadworks:
     [/close pass|to the cyclist/i, 'bike_close'],   // bikes: passed a cyclist with 1.0–1.5 m
@@ -80,6 +84,7 @@
         if (/\bs3\b/.test(cls)) say(categorize(txt));
         else if (!/\bok\b/.test(cls) && (/^\s*⚠/.test(txt) || /too close|keep right|signal earlier|indicator still|visibility|too fast past/i.test(txt))) warnVoice(txt);
         else if (/\bok\b/.test(cls) && /road works|temporary red light|flagman/i.test(txt)) { if (!/autopilot/i.test(txt)) say('works_good', false); }   // roadworks: praise at the works
+        else if (/\bok\b/.test(cls) && /waited for green/i.test(txt)) { if (!/autopilot/i.test(txt)) say('light_good', false); }   // lights: waited for the green light
         else if (/\bok\b/.test(cls) && /waited behind the cyclist/i.test(txt)) say('patience', false);   // bikes: patience behind a cyclist gets its own praise
         else if (/\bok\b/.test(cls) && Math.random() < 0.35 && !/autopilot/i.test(txt)) say('good', false);
       }).observe(t, { attributes: true, childList: true, characterData: true, subtree: true });

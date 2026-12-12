@@ -264,6 +264,7 @@
       tgt = Math.min(tgt, cap);
       if (autoHold > 0) { autoHold -= dt; tgt = 0; if (autoHold <= 0 && sp) { stopDone = sp.d; goUntil = S.d + 40; S.v = Math.max(S.v, 1.5); } }
       else if (tgt === 0 && S.v < 0.3) autoHold = 2.5;
+      if (SIM.autoCap) try { tgt = Math.min(tgt, SIM.autoCap()); } catch (e) { console.error(e); }   // lights: the autopilot stops at a red / amber traffic light (lights.js)
       const a = tgt > S.v ? 2.3 * (1 - S.v / 60) : -Math.min(4 * bk, 1.2 + (S.v - tgt) * 0.9); S.v = Math.max(0, S.v + a * dt); if ((a > 0 && S.v > tgt) || (a < 0 && S.v < tgt)) S.v = tgt;
       bendWarn(false);
     } else {
@@ -483,7 +484,7 @@
       addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e => onKey(e, false));
       addEventListener('blur', () => { S.keys.w = S.keys.s = S.keys.left = S.keys.right = false; });   // bikes: + left / right
       initMouseLook(); initMini();
-      for (const m of [window.SETTINGS, window.WEATHER, window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.LIFE, window.AUDIO, window.VOICE_FR, window.EXAMINER, window.CALMUI, window.COCKPIT, window.FREEDRIVE, window.SIGNALS /* signals: */, window.BIKES /* bikes: */, window.ROADWORKS /* roadworks: last, its panel block wraps the others */, window.PARKING /* parking: */]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
+      for (const m of [window.SETTINGS, window.WEATHER, window.SIGNS, window.TRAFFIC, window.LIGHTS /* lights: before life.js (it asks LIGHTS.exclFor) */, window.SCENARIOS, window.LIFE, window.AUDIO, window.VOICE_FR, window.EXAMINER, window.CALMUI, window.COCKPIT, window.FREEDRIVE, window.SIGNALS /* signals: */, window.BIKES /* bikes: */, window.ROADWORKS /* roadworks: last, its panel block wraps the others */, window.PARKING /* parking: */]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
       say('Measuring the road…');
       await selectRoute(S.ri, 0);
       let last = performance.now();

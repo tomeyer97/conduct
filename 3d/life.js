@@ -57,6 +57,7 @@
     for (const l of r.labels || []) { if (l.kind === 'school') R.schools.push(l.d); if (l.kind === 'bus') R.buses.push(l.d);
       if (l.kind === 'crossing' && /zebra/i.test(l.text) && !near(R.zebras, l.d, 30)) R.zebras.push(l.d);
       if (l.kind === 'roundabout') R.excl.push([l.d - 32, l.d + 36]); }
+    if (window.LIGHTS && LIGHTS.exclFor) try { for (const z of LIGHTS.exclFor(r)) { R.excl.push(z); R.zebras = R.zebras.filter(d => d < z[0] || d > z[1]); } } catch (e) { console.error(e); }   // lights: signalised crossings have their own pedestrians (lights.js), who wait for their green
     for (const e of OSM) { const t = e.tags || {}, lon = e.lon ?? (e.center && e.center.lon), lat = e.lat ?? (e.center && e.center.lat); if (lon == null) continue;
       const sch = t.amenity === 'school' || t.amenity === 'kindergarten', bus = t.highway === 'bus_stop'; if (!sch && !bus) continue;
       for (const ps of passesOf(Q, X(lon), Y(lat), sch ? 20 : 12)) (sch ? R.schools : R.buses).push(ps.d); }
@@ -288,7 +289,7 @@
     const fs = follow();   // weather: "keep 2 seconds" becomes "keep 3 seconds" in rain (warns below half of that)
     if (best < fs / 2) { tailT += dt; if (tailT > 3 && tailCool <= 0 && !S.auto) { tailCool = 20; tailT = 0; note('warn', `Keep ${fs} seconds${fs > 2 ? ' on a wet road' : ''}: you followed ${best.toFixed(1)} s behind the vehicle ahead for over 3 s`); } } else tailT = 0;
     // collisions with life / ambient vehicles (free steering only: on rails the traffic guard holds the car back)
-    if (SIM.poseProvider && !crash && v > 0.5) for (const a of T.actors) { if (!a.solid || a.removed || a.kind === 'ped' || a.tag === 'scenario') continue; const [f, l] = rel(a.x, a.y), al = Math.abs(a.hx * L.hx + a.hy * L.hy) > 0.5;
+    if (SIM.poseProvider && !crash && v > 0.5) for (const a of T.actors) { if (!a.solid || a.removed || a.kind === 'ped' || a.tag === 'scenario' || a.tag === 'parking' /* parking: parking.js / freedrive judge contact with the parked cars of the parking spots (exact boxes) */) continue; const [f, l] = rel(a.x, a.y), al = Math.abs(a.hx * L.hx + a.hy * L.hy) > 0.5;
       if (Math.abs(f) < (al ? a.hl : a.hw) + 2.1 && Math.abs(l) < (al ? a.hw : a.hl) + 0.8) { crash = { a }; note('fault', 'Collision with a vehicle'); SIM.pause('💥 Collision with a vehicle: keep your distance and your lane.  —  press Enter to continue', 's3'); break; } }
   }
   let passId = 0;

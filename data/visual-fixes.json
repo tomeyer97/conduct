@@ -53,5 +53,38 @@
   "lat": 46.620512,
   "lon": 6.505619,
   "src": "lead-review"
+ },
+ {
+  "route": "L-A1-N",
+  "d": 250,
+  "kind": "speed",
+  "v": 50,
+  "text": "Cossonay town sign: 50",
+  "sev": 2,
+  "lat": 46.619556,
+  "lon": 6.506193,
+  "src": "fable-part-1"
+ },
+ {
+  "route": "L-TOWN",
+  "d": 6220,
+  "kind": "speed",
+  "v": 50,
+  "text": "Gollion village sign: 50",
+  "sev": 2,
+  "lat": 46.586395,
+  "lon": 6.512454,
+  "src": "fable-part-6"
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 11270,
+  "kind": "speed",
+  "v": 50,
+  "text": "Entering Lussery-Villars: village limit 50 (inferred)",
+  "sev": 2,
+  "lat": 46.62836,
+  "lon": 6.52431,
+  "src": "fable-part-6"
  }
 ]

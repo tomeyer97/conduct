@@ -3,7 +3,7 @@
 "from": 2648,
 "to": 2649,
 "keep": "40–45",
-"do": "Ease off through the station underpass; bus stop right, zebra at its exit: be ready to stop",
+"do": "Ease off through the station underpass; bus stop right, zebra at its exit: prepare to stop",
 "look": "Bus bay right, then both kerbs of the zebra",
 "aoi": [
 {
@@ -261,7 +261,7 @@
 "from": 2705,
 "to": 2707,
 "keep": "35–40",
-"do": "Take the left bend at 40 on your side of the line, no cutting; watch the track",
+"do": "Take the left bend at 40 on your side of the line; watch the track",
 "look": "Track mouth on the left, then the bend exit",
 "aoi": [
 {
@@ -307,7 +307,7 @@
 "from": 2720,
 "to": 2721,
 "keep": "40",
-"do": "Brake to 40 before the left bend; layby and track on the left, cars may pull out",
+"do": "Brake to 40 before the left bend; cars may leave the layby on the left",
 "look": "Layby on the left, then the bend",
 "aoi": [
 {
@@ -407,12 +407,12 @@
 "from": 2750,
 "to": 2750,
 "keep": "10–15",
-"do": "Walking pace: no priority sign seen, so yield to the right and oncoming, then turn",
+"do": "Walking pace: check your lane for give-way teeth, yield to right and oncoming, then turn left",
 "look": "Right first, then left and ahead, mirror on the left",
 "aoi": [
 {
 "kind": "priority_right",
-"text": "Unmarked village crossroads: vehicles from the right go first"
+"text": "No sign seen on your approach: be ready to yield right"
 },
 {
 "kind": "junction",
@@ -439,7 +439,7 @@
 "from": 2752,
 "to": 2755,
 "keep": "40–45",
-"do": "Pass right of the island, give parked cars a door's width, hold 45 to the last house",
+"do": "Pass right of the island, give parked cars a door's width, hold 45 through the houses",
 "look": "Island bollard, parked cars right, driveway by the house",
 "aoi": [
 {
@@ -818,6 +818,1396 @@
 {
 "kind": "sign",
 "text": "End of 50 just ahead: 80 begins"
+}
+],
+"sev": 2
+},
+{
+"from": 2930,
+"to": 2937,
+"keep": "70–80",
+"do": "Past the end-of-50 sign: mirror, accelerate briskly to 80, stay off the yellow cycle strip",
+"look": "Far ahead, mirrors for motorbikes closing fast",
+"aoi": [
+{
+"kind": "sign",
+"text": "End of 50: 80 applies from here"
+},
+{
+"kind": "cyclists",
+"text": "Yellow line marks a cycle strip on your right"
+}
+],
+"sev": 2
+},
+{
+"from": 2938,
+"to": 2942,
+"keep": "65–70",
+"do": "Ease to 70 for the left bend at the guardrail; stay off the cycle strip",
+"look": "Through the bend, oncoming bikes leaning in",
+"aoi": [
+{
+"kind": "bend",
+"text": "Left bend with guardrail on the outside"
+}
+],
+"sev": 2
+},
+{
+"from": 2943,
+"to": 2950,
+"keep": "75–80",
+"do": "Hold 80 on the straight; overtake cyclists only with 1.5 m and a clear view",
+"look": "Far ahead, cycle strip, mirrors",
+"aoi": [
+{
+"kind": "cyclists",
+"text": "Popular cycling and motorbike road"
+}
+],
+"sev": 1,
+"quiet": true
+},
+{
+"from": 2951,
+"to": 2955,
+"keep": "75",
+"do": "Side road joins from the left behind the tree: ease slightly, be ready",
+"look": "Side road mouth on the left",
+"aoi": [
+{
+"kind": "junction",
+"text": "Side road from the left with give-way line"
+}
+],
+"sev": 2
+},
+{
+"from": 2956,
+"to": 2967,
+"keep": "75–80",
+"do": "Steady 80, keep right, 2-second gap behind any vehicle ahead",
+"look": "Far ahead; gravel works coming up on the right",
+"sev": 1,
+"quiet": true
+},
+{
+"from": 2968,
+"to": 2976,
+"keep": "65–70",
+"do": "Ease to 70 past the gravel works entrance; lorries turn in and out, stay in lane",
+"look": "Works entrance right, oncoming lorries waiting to turn",
+"aoi": [
+{
+"kind": "junction",
+"text": "Gravel works entrance right with turning lane markings"
+},
+{
+"kind": "other",
+"text": "Slow lorries and dust on the road"
+}
+],
+"sev": 2
+},
+{
+"from": 2977,
+"to": 2982,
+"keep": "75–80",
+"do": "Back to 80 along the fence; lights on and eyes up before the forest shade",
+"look": "Forest entry ahead, fence line on the right",
+"sev": 1
+},
+{
+"from": 2983,
+"to": 2997,
+"keep": "70–75",
+"do": "Forest: 70–75, keep off the yellow strip, expect cyclists in the shade",
+"look": "Deep into the shade for cyclists and oncoming cars",
+"aoi": [
+{
+"kind": "cyclists",
+"text": "Cycle strips both sides, riders hard to see in shade"
+},
+{
+"kind": "bend",
+"text": "Gentle shaded bends, patches may be damp"
+}
+],
+"sev": 2
+},
+{
+"from": 2998,
+"to": 3007,
+"keep": "65–70",
+"do": "Ease to 70 past the forest layby on the right: forestry machines and parked cars",
+"look": "Layby right, oncoming heavy vehicles",
+"aoi": [
+{
+"kind": "driveway",
+"text": "Gravel layby and forest track on the right"
+},
+{
+"kind": "other",
+"text": "Tractors and forestry lorries use this stretch"
+}
+],
+"sev": 2
+},
+{
+"from": 3008,
+"to": 3020,
+"keep": "70–75",
+"do": "Hold 70–75 through the last forest bends, keep right of the centre line",
+"look": "Bend exits, bright light after the trees",
+"aoi": [
+{
+"kind": "bend",
+"text": "Light and shade alternate: eyes need a moment"
+}
+],
+"sev": 1
+},
+{
+"from": 3021,
+"to": 3029,
+"keep": "70",
+"do": "Farm on the left: ease to 70, tractors and cars join from its yard",
+"look": "Farm yard exits on the left",
+"aoi": [
+{
+"kind": "driveway",
+"text": "Farm with silos, yard opens onto the road"
+}
+],
+"sev": 2
+},
+{
+"from": 3030,
+"to": 3036,
+"keep": "70–75",
+"do": "Crest between banks: keep right, do not overtake, view ahead is short",
+"look": "Over the crest, oncoming traffic",
+"aoi": [
+{
+"kind": "bend",
+"text": "Blind crest between high banks"
+}
+],
+"sev": 2
+},
+{
+"from": 3037,
+"to": 3047,
+"keep": "75–80",
+"do": "Open straight towards Cossonay: steady 80, plan for the roundabout ahead",
+"look": "Far ahead to the town edge",
+"sev": 1,
+"quiet": true
+},
+{
+"from": 3048,
+"to": 3051,
+"keep": "55–60",
+"do": "Mirror, lift off now: speed sign and roundabout ahead, come down smoothly",
+"look": "Sign on the right, vehicles slowing ahead",
+"aoi": [
+{
+"kind": "sign",
+"text": "Cossonay entry: limit drops before the roundabout"
+},
+{
+"kind": "roundabout",
+"text": "Roundabout 150 m ahead, give-way sign"
+}
+],
+"sev": 2
+},
+{
+"from": 3052,
+"to": 3054,
+"keep": "40–45",
+"do": "Brake gently to 40, third then second gear; you go straight on, 2nd exit",
+"look": "Roundabout sign, traffic circulating from the left",
+"aoi": [
+{
+"kind": "roundabout",
+"text": "Cossonay west roundabout: straight on, second exit"
+}
+],
+"sev": 2
+},
+{
+"from": 3055,
+"to": 3055,
+"keep": "25",
+"do": "Second gear, no signal yet, look left early and judge a gap",
+"look": "Left into the roundabout, cyclists at the edge",
+"aoi": [
+{
+"kind": "give_way",
+"text": "Give-way triangle: traffic on the roundabout goes first"
+}
+],
+"sev": 2
+},
+{
+"from": 3056,
+"to": 3056,
+"keep": "10–20",
+"do": "Give way to the left; stop at the line if needed, enter on a clear gap",
+"look": "Left, then ahead to your exit",
+"aoi": [
+{
+"kind": "give_way",
+"text": "Roundabout entry: priority to vehicles from the left"
+},
+{
+"kind": "roundabout",
+"text": "Flowered centre island hides cars coming round"
+}
+],
+"sev": 3
+},
+{
+"from": 3057,
+"to": 3057,
+"keep": "20–25",
+"do": "Pass the first exit, then mirror, signal right, shoulder check right",
+"look": "Your exit, cyclists on the right",
+"aoi": [
+{
+"kind": "roundabout",
+"text": "Signal right once past the first exit"
+},
+{
+"kind": "bus",
+"text": "Bicentenaire bus stop near the exit"
+}
+],
+"sev": 3
+},
+{
+"from": 3058,
+"to": 3058,
+"keep": "25–30",
+"do": "Exit into Route de la Vallée, cancel the signal, watch the island and bus stop",
+"look": "Exit lane, island, pedestrians near the bus stop",
+"aoi": [
+{
+"kind": "bus",
+"text": "Bicentenaire stop: bus pulling out has priority"
+}
+],
+"sev": 2
+},
+{
+"from": 3059,
+"to": 3061,
+"keep": "30",
+"do": "Zone 30 from the striped post: hold 30, keep right downhill, no centre line",
+"look": "Oncoming cars in the narrow section, side road right ahead",
+"aoi": [
+{
+"kind": "sign",
+"text": "Zone 30 starts here"
+},
+{
+"kind": "narrow",
+"text": "Narrow downhill street without centre line"
+}
+],
+"sev": 2
+},
+{
+"from": 3062,
+"to": 3062,
+"keep": "20–25",
+"do": "Side road from the right: in zone 30 it has priority, slow and be ready",
+"look": "Into the side road on the right",
+"aoi": [
+{
+"kind": "priority_right",
+"text": "Zone 30: side road on the right, yield to it"
+}
+],
+"sev": 3
+},
+{
+"from": 3063,
+"to": 3064,
+"keep": "25–30",
+"do": "Hold 25–30 along the wall; car park exits on the right, give-way sign ahead",
+"look": "Car park exits right, sign ahead",
+"aoi": [
+{
+"kind": "driveway",
+"text": "Residents' car park exits on the right"
+},
+{
+"kind": "give_way",
+"text": "Give-way sign with distance plate ahead"
+}
+],
+"sev": 2
+},
+{
+"from": 3065,
+"to": 3066,
+"keep": "15–20",
+"do": "Brake to 15, second gear, stay right; the building hides traffic from the right",
+"look": "Give-way line, gap past the building corner",
+"aoi": [
+{
+"kind": "give_way",
+"text": "Give-way line at Route d'Aubonne 30 m ahead"
+},
+{
+"kind": "junction",
+"text": "Wall left and building right block the view"
+}
+],
+"sev": 2
+},
+{
+"from": 3067,
+"to": 3067,
+"keep": "0–10",
+"do": "Creep to the line, stop if unsure; give way, then follow Rue des Chavannes",
+"look": "Left first, right past the wall, left again",
+"aoi": [
+{
+"kind": "give_way",
+"text": "Yield to all traffic on Route d'Aubonne and the mini roundabout"
+},
+{
+"kind": "junction",
+"text": "Blind corner: lean forward to see past the building"
+}
+],
+"sev": 3
+},
+{
+"from": 3068,
+"to": 3070,
+"keep": "20–25",
+"do": "Rue des Chavannes, zone 30 by the school: walking-pace readiness, stop at the zebra",
+"look": "Children on both pavements, zebra, side road right",
+"aoi": [
+{
+"kind": "school",
+"text": "Collège des Chavannes and kindergarten: children cross anywhere"
+},
+{
+"kind": "crossing",
+"text": "Zebra at the school entrance"
+},
+{
+"kind": "stop",
+"text": "Chemin des Terrailles on the right has a STOP"
+}
+],
+"sev": 3
+},
+{
+"from": 3071,
+"to": 3074,
+"keep": "25–30",
+"do": "Hold 25–30 in the zone; yield to the right at any unmarked side street",
+"look": "Side streets right, parked cars, children",
+"aoi": [
+{
+"kind": "priority_right",
+"text": "Zone 30: unmarked side streets from the right have priority"
+},
+{
+"kind": "school",
+"text": "School zone continues"
+}
+],
+"sev": 3
+},
+{
+"from": 3075,
+"to": 3077,
+"keep": "15–20",
+"do": "Old town centre: mirror, signal right, second gear, give way at the mini roundabout",
+"look": "Left for circulating traffic, pedestrians at the corners",
+"aoi": [
+{
+"kind": "roundabout",
+"text": "Mini roundabout at la Croisée: priority to the left"
+},
+{
+"kind": "crossing",
+"text": "Zebras on every arm, shoppers step out"
+},
+{
+"kind": "other",
+"text": "Lorries swing wide in the tight square"
+}
+],
+"sev": 3
+},
+{
+"from": 3078,
+"to": 3078,
+"keep": "10–15",
+"do": "Shoulder check right, turn right into Route de Morges, tight corner, stay in lane",
+"look": "Right pavement corner, zebra just after the turn",
+"aoi": [
+{
+"kind": "roundabout",
+"text": "Painted mini roundabout: first exit right"
+},
+{
+"kind": "crossing",
+"text": "Pedestrians at the shop corner on your right"
+}
+],
+"sev": 3
+},
+{
+"from": 3079,
+"to": 3079,
+"keep": "20",
+"do": "Straight after the turn a zebra: stop for anyone waiting, cancel the signal",
+"look": "Both ends of the zebra, car park entrance left",
+"aoi": [
+{
+"kind": "crossing",
+"text": "Zebra right at the start of Route de Morges"
+},
+{
+"kind": "driveway",
+"text": "Public car park entrance on the left"
+}
+],
+"sev": 3
+},
+{
+"from": 3080,
+"to": 3080,
+"keep": "30–40",
+"do": "Accelerate gently to 40, keep right past the garage doors and house fronts",
+"look": "Doors and arches on the right, oncoming lane",
+"aoi": [
+{
+"kind": "narrow",
+"text": "Buildings directly on the right edge"
+}
+],
+"sev": 2
+},
+{
+"from": 3081,
+"to": 3081,
+"keep": "35",
+"do": "Zebra by the cinema: off the gas, stop if anyone is waiting",
+"look": "Both kerbs, ivy wall hides the right side",
+"aoi": [
+{
+"kind": "crossing",
+"text": "Zebra at the cinema, right side hidden by a hedge"
+}
+],
+"sev": 3
+},
+{
+"from": 3082,
+"to": 3083,
+"keep": "40–45",
+"do": "Hold 40–45; side road and parking on the right have to yield, check them",
+"look": "Side road right, parked cars left",
+"aoi": [
+{
+"kind": "junction",
+"text": "Side road from the right with give-way line"
+},
+{
+"kind": "parked",
+"text": "Parking bays along the left"
+}
+],
+"sev": 2
+},
+{
+"from": 3084,
+"to": 3086,
+"keep": "35–40",
+"do": "Zebra with island, then bus stop: stop for pedestrians, let a signalling bus out",
+"look": "Zebra ends, bus bay right, people near the kerb",
+"aoi": [
+{
+"kind": "crossing",
+"text": "Zebra with centre island and bollards"
+},
+{
+"kind": "bus",
+"text": "Cossonay-Ville Centre stop on the right"
+}
+],
+"sev": 3
+},
+{
+"from": 3087,
+"to": 3091,
+"keep": "40–45",
+"do": "Residential blocks and a kindergarten: hold 40–45, cover the brake near entrances",
+"look": "Building entrances, gaps between parked cars",
+"aoi": [
+{
+"kind": "school",
+"text": "Kindergarten Espace Alfred Landry nearby"
+},
+{
+"kind": "driveway",
+"text": "Underground garage exits from the flats"
+}
+],
+"sev": 2
+},
+{
+"from": 3092,
+"to": 3098,
+"keep": "40",
+"do": "School area Pré aux Moines: 40, ready to stop at the zebra, watch for teenagers",
+"look": "Pavements both sides, school paths, zebra",
+"aoi": [
+{
+"kind": "school",
+"text": "Collège du Pré aux Moines: pupils at break and end of class"
+},
+{
+"kind": "crossing",
+"text": "Zebra near the school access"
+}
+],
+"sev": 3
+},
+{
+"from": 3099,
+"to": 3101,
+"keep": "45–50",
+"do": "Clear of the school: back up to 50, keep left of the yellow cycle strip",
+"look": "Cycle strip, side entrance on the right",
+"aoi": [
+{
+"kind": "cyclists",
+"text": "Yellow cycle strips both sides from here"
+}
+],
+"sev": 1
+},
+{
+"from": 3102,
+"to": 3103,
+"keep": "45–50",
+"do": "Hold 50; hedge on the right hides the next side road, walkers on the left path",
+"look": "Hedge end on the right, pedestrians left",
+"aoi": [
+{
+"kind": "junction",
+"text": "Side road hidden behind the hedge on the right"
+}
+],
+"sev": 2
+},
+{
+"from": 3104,
+"to": 3105,
+"keep": "35–40",
+"do": "Zebra at the side road: ease to 40, stop for anyone waiting on either side",
+"look": "Zebra kerbs, side road on the right",
+"aoi": [
+{
+"kind": "crossing",
+"text": "Zebra just after the side road"
+},
+{
+"kind": "junction",
+"text": "Side road from the right with give-way line"
+}
+],
+"sev": 3
+},
+{
+"from": 3106,
+"to": 3111,
+"keep": "45–50",
+"do": "Back to 50 along the building site; expect lorries and mud, driveways on the left",
+"look": "Site gate right, driveways and garages left",
+"aoi": [
+{
+"kind": "other",
+"text": "Construction site hoarding on the right, lorries pull out"
+},
+{
+"kind": "driveway",
+"text": "House driveways on the left"
+}
+],
+"sev": 2
+},
+{
+"from": 3112,
+"to": 3115,
+"keep": "45–50",
+"do": "Hold 50, keep right; garage ramp left and site pedestrians along the fence",
+"look": "Garage ramp left, people along the hoarding",
+"aoi": [
+{
+"kind": "driveway",
+"text": "Underground garage ramp on the left"
+}
+],
+"sev": 2
+},
+{
+"from": 3116,
+"to": 3117,
+"keep": "40–45",
+"do": "Bus stops both sides: ease to 45, a bus signalling out goes first",
+"look": "Bus bays left and right, people crossing behind a bus",
+"aoi": [
+{
+"kind": "bus",
+"text": "Chien-Boeuf stops with yellow zigzag both sides"
+}
+],
+"sev": 2
+},
+{
+"from": 3118,
+"to": 3121,
+"keep": "45–50",
+"do": "Side road and second bus bay on the right: hold 50, be ready to brake",
+"look": "Side road right, bus bay, flats' exits",
+"aoi": [
+{
+"kind": "junction",
+"text": "Side road from the right by the chalet-style flats"
+},
+{
+"kind": "bus",
+"text": "Second Chien-Boeuf bay on the right"
+}
+],
+"sev": 2
+},
+{
+"from": 3122,
+"to": 3122,
+"keep": "50",
+"do": "Last houses: stay at 50 until you pass the end-of-limit sign",
+"look": "Sign ahead, footpath on the right",
+"aoi": [
+{
+"kind": "sign",
+"text": "End of 50 ahead"
+}
+],
+"sev": 1
+},
+{
+"from": 3123,
+"to": 3126,
+"keep": "65–75",
+"do": "Past the sign: mirror, accelerate smoothly towards 80, keep right",
+"look": "Far ahead, bench and path on the right",
+"aoi": [
+{
+"kind": "sign",
+"text": "80 applies from the sign"
+}
+],
+"sev": 1
+},
+{
+"from": 3127,
+"to": 3135,
+"keep": "70–75",
+"do": "Open road below the bank: 70–75, keep right, give the footpath side a wide berth",
+"look": "Far ahead, walkers and bikes on the right path",
+"aoi": [
+{
+"kind": "cyclists",
+"text": "Separate path on the right, users cross to it"
+}
+],
+"sev": 1
+},
+{
+"from": 3136,
+"to": 3138,
+"keep": "65–70",
+"do": "Ease to 65–70 for the left bend, stay right of the centre",
+"look": "Round the bend, oncoming traffic",
+"aoi": [
+{
+"kind": "bend",
+"text": "Left bend with a short view"
+}
+],
+"sev": 1
+},
+{
+"from": 3139,
+"to": 3142,
+"keep": "55–60",
+"do": "Farm buildings and Allens ahead: lift off, be at 50 before the village sign",
+"look": "Village sign, side road on the right, greenhouses",
+"aoi": [
+{
+"kind": "sign",
+"text": "Allens entry: 50 limit ahead"
+}
+],
+"sev": 2
+},
+{
+"from": 3143,
+"to": 3145,
+"keep": "50",
+"do": "50 from the sign; side road on the right must yield, check it anyway",
+"look": "Side road right, hedge on the left",
+"aoi": [
+{
+"kind": "junction",
+"text": "Side road from the right with give-way dashes"
+},
+{
+"kind": "sign",
+"text": "Allens: 50"
+}
+],
+"sev": 2
+},
+{
+"from": 3146,
+"to": 3148,
+"keep": "45",
+"do": "Road joins from the left at the first house: ease to 45, zebra just after",
+"look": "Left side road, then the zebra",
+"aoi": [
+{
+"kind": "junction",
+"text": "Road joining from the left, it has to yield"
+},
+{
+"kind": "crossing",
+"text": "Zebra 30 m beyond the junction"
+}
+],
+"sev": 2
+},
+{
+"from": 3149,
+"to": 3149,
+"keep": "35–40",
+"do": "Zebra by the house with red shutters: cover the brake, stop if anyone waits",
+"look": "Both ends of the zebra, house corner left",
+"aoi": [
+{
+"kind": "crossing",
+"text": "Zebra with blue sign, left side hidden by the house"
+}
+],
+"sev": 3
+},
+{
+"from": 3150,
+"to": 3154,
+"keep": "40–45",
+"do": "Farm yards both sides: hold 45, expect tractors, dogs and people crossing the road",
+"look": "Yard exits left and right, parked machinery",
+"aoi": [
+{
+"kind": "driveway",
+"text": "Working farm yards open straight onto the road"
+},
+{
+"kind": "other",
+"text": "Slow tractors pulling out"
+}
+],
+"sev": 2
+},
+{
+"from": 3155,
+"to": 3157,
+"keep": "35–40",
+"do": "Houses pinch the road: ease to 40, pass the car parked on the right carefully",
+"look": "Parked car right, house doors, oncoming traffic",
+"aoi": [
+{
+"kind": "narrow",
+"text": "House walls on both sides, no pavement"
+},
+{
+"kind": "parked",
+"text": "Car parked half on the road on the right"
+}
+],
+"sev": 2
+},
+{
+"from": 3158,
+"to": 3160,
+"keep": "35–40",
+"do": "Bus stop and side road on the right: 35–40, let a signalling bus pull out",
+"look": "Bus bay right, side road right, zebra ahead",
+"aoi": [
+{
+"kind": "bus",
+"text": "Allens Village stop with yellow zigzag"
+},
+{
+"kind": "junction",
+"text": "Side road from the right at the green"
+}
+],
+"sev": 2
+},
+{
+"from": 3161,
+"to": 3161,
+"keep": "30–35",
+"do": "Zebra with island: keep right of the bollard, stop for anyone waiting",
+"look": "Both kerbs, island, hedge on the left",
+"aoi": [
+{
+"kind": "crossing",
+"text": "Zebra with centre island at the village exit"
+},
+{
+"kind": "sign",
+"text": "Blue arrow: pass the island on the right"
+}
+],
+"sev": 3
+},
+{
+"from": 3162,
+"to": 3164,
+"keep": "45–50",
+"do": "Stay on the main road past the right-hand side road; hold 50 to the sign",
+"look": "Side road right, driveway left, sign ahead",
+"aoi": [
+{
+"kind": "junction",
+"text": "Side road branching right, main road continues"
+},
+{
+"kind": "driveway",
+"text": "House driveway on the left"
+}
+],
+"sev": 2
+},
+{
+"from": 3165,
+"to": 3166,
+"keep": "60–70",
+"do": "End of 50: mirror, accelerate to 70, keep right on the narrower road",
+"look": "Far ahead, path on the right",
+"aoi": [
+{
+"kind": "sign",
+"text": "End of 50: 80 applies"
+}
+],
+"sev": 1
+},
+{
+"from": 3167,
+"to": 3171,
+"keep": "70–75",
+"do": "Hold 70–75, keep right; farm path runs alongside on the right",
+"look": "Far ahead to the left bend",
+"sev": 1,
+"quiet": true
+},
+{
+"from": 3172,
+"to": 3176,
+"keep": "65–70",
+"do": "Ease to 65–70 through the left bend, no cutting across the centre dashes",
+"look": "Bend exit, farm ahead on the right",
+"aoi": [
+{
+"kind": "bend",
+"text": "Left bend before the farm"
+}
+],
+"sev": 1
+},
+{
+"from": 3177,
+"to": 3184,
+"keep": "60",
+"do": "Farms right on the road edge: 60, cover the brake at each yard exit",
+"look": "Yard exits right, barn doors, hedge left",
+"aoi": [
+{
+"kind": "driveway",
+"text": "Farm yards and barn exits on the right"
+},
+{
+"kind": "other",
+"text": "Mud and slow machinery near the farms"
+}
+],
+"sev": 2
+},
+{
+"from": 3185,
+"to": 3189,
+"keep": "60–65",
+"do": "Small bridge under the trees: keep right, do not meet a lorry on it at speed",
+"look": "Bridge railings, oncoming traffic",
+"aoi": [
+{
+"kind": "narrow",
+"text": "Bridge with guardrails narrows the road"
+}
+],
+"sev": 2
+},
+{
+"from": 3190,
+"to": 3193,
+"keep": "65–70",
+"do": "Side road on the left by the farmhouse must yield: lift off until it is clear",
+"look": "Side road mouth on the left",
+"aoi": [
+{
+"kind": "junction",
+"text": "Side road from the left with give-way sign"
+}
+],
+"sev": 2
+},
+{
+"from": 3194,
+"to": 3198,
+"keep": "60–65",
+"do": "Left bend with a field road joining from the right: 60, watch for mud",
+"look": "Right-hand side road, bend exit",
+"aoi": [
+{
+"kind": "junction",
+"text": "Side road from the right in the bend"
+},
+{
+"kind": "bend",
+"text": "Left bend, mud from field traffic"
+}
+],
+"sev": 2
+},
+{
+"from": 3199,
+"to": 3219,
+"keep": "70–75",
+"do": "Steady 70–75 on the straight, keep right on the patched surface",
+"look": "Far ahead, Gollion church tower",
+"sev": 1,
+"quiet": true
+},
+{
+"from": 3220,
+"to": 3222,
+"keep": "55–60",
+"do": "Gollion ahead: mirror, lift off, be at 50 by the village sign",
+"look": "Village sign, side road on the left",
+"aoi": [
+{
+"kind": "sign",
+"text": "Gollion entry: 50 limit"
+}
+],
+"sev": 2
+},
+{
+"from": 3223,
+"to": 3224,
+"keep": "50",
+"do": "50 now; side road from the left has give-way teeth, zebra ahead",
+"look": "Left side road, zebra and island ahead",
+"aoi": [
+{
+"kind": "junction",
+"text": "Side road from the left with shark teeth"
+}
+],
+"sev": 2
+},
+{
+"from": 3225,
+"to": 3225,
+"keep": "35–40",
+"do": "Zebra at the village gateway: cover the brake, stop for anyone waiting",
+"look": "Both kerbs, path from the orchard on the left",
+"aoi": [
+{
+"kind": "crossing",
+"text": "Zebra with blue sign at the village entry"
+}
+],
+"sev": 3
+},
+{
+"from": 3226,
+"to": 3228,
+"keep": "40–45",
+"do": "Keep right of the island, hold 45 past the greenhouses and hedge",
+"look": "Island bollard, hedge gaps on the right",
+"aoi": [
+{
+"kind": "narrow",
+"text": "Centre island with keep-right arrow"
+},
+{
+"kind": "driveway",
+"text": "Greenhouse and house exits"
+}
+],
+"sev": 2
+},
+{
+"from": 3229,
+"to": 3231,
+"keep": "40",
+"do": "Barn hard on the left edge: 40, mirror, signal left early for Rue de Mussel",
+"look": "Bus stop, car park left, zebra ahead",
+"aoi": [
+{
+"kind": "bus",
+"text": "Grande salle bus stop: bus pulling out has priority"
+},
+{
+"kind": "narrow",
+"text": "Barn wall directly at the road edge"
+}
+],
+"sev": 2
+},
+{
+"from": 3232,
+"to": 3232,
+"keep": "25–30",
+"do": "Zebra first: stop for pedestrians; keep the left signal on, move towards the centre",
+"look": "Zebra kerbs, bus bay and car park on the left",
+"aoi": [
+{
+"kind": "crossing",
+"text": "Zebra beside the bus stop and hall car park"
+},
+{
+"kind": "bus",
+"text": "Yellow zigzag bus bay on the left"
+}
+],
+"sev": 3
+},
+{
+"from": 3233,
+"to": 3233,
+"keep": "20–25",
+"do": "Main road bends right at the chevrons; you leave it left: yield to oncoming traffic",
+"look": "Oncoming cars from round the bend, left mirror",
+"aoi": [
+{
+"kind": "junction",
+"text": "Leaving the priority road to the left into Place de la Dîme"
+},
+{
+"kind": "bend",
+"text": "Chevrons: main road swings right"
+}
+],
+"sev": 3
+},
+{
+"from": 3234,
+"to": 3234,
+"keep": "15",
+"do": "Shoulder check left, cross the oncoming lane only on a clear gap, second gear",
+"look": "Oncoming lane, then into Place de la Dîme",
+"aoi": [
+{
+"kind": "junction",
+"text": "Left turn off the bending main road"
+},
+{
+"kind": "cyclists",
+"text": "Bikes and pedestrians at the café corner"
+}
+],
+"sev": 3
+},
+{
+"from": 3235,
+"to": 3235,
+"keep": "15",
+"do": "Café terrace on the left, give-way teeth ahead: slow to walking pace",
+"look": "Teeth ahead, people at the terrace",
+"aoi": [
+{
+"kind": "give_way",
+"text": "Shark teeth 20 m ahead"
+},
+{
+"kind": "other",
+"text": "Café terrace and bike racks beside the road"
+}
+],
+"sev": 2
+},
+{
+"from": 3236,
+"to": 3236,
+"keep": "5–10",
+"do": "Give way at the teeth: stop if anything comes, then continue into Rue de Mussel",
+"look": "Right along the wide road, then left, then ahead",
+"aoi": [
+{
+"kind": "give_way",
+"text": "Shark teeth: crossing road has priority"
+},
+{
+"kind": "junction",
+"text": "Place de la Dîme: wide open junction, check both sides"
+}
+],
+"sev": 3
+},
+{
+"from": 3237,
+"to": 3238,
+"keep": "25",
+"do": "Rue de Mussel: 25, parked cars on the right, wait behind them for oncoming buses",
+"look": "Oncoming bus or car, doors of parked cars",
+"aoi": [
+{
+"kind": "narrow",
+"text": "Old village street, one lane past the parked cars"
+},
+{
+"kind": "parked",
+"text": "Cars parked along the right"
+},
+{
+"kind": "bus",
+"text": "Post buses come the other way"
+}
+],
+"sev": 3
+},
+{
+"from": 3239,
+"to": 3240,
+"keep": "20–25",
+"do": "Let the bus through, then pass; yield to anything from the right-hand yards",
+"look": "Lane on the left, courtyard right, oncoming bus",
+"aoi": [
+{
+"kind": "priority_right",
+"text": "Unmarked openings: yield to vehicles from the right"
+},
+{
+"kind": "bus",
+"text": "Bus needs the full width here"
+}
+],
+"sev": 3
+},
+{
+"from": 3241,
+"to": 3241,
+"keep": "15–20",
+"do": "Mirror, signal left, second gear between the walls; the road ends at a junction",
+"look": "Wall ends, junction ahead",
+"aoi": [
+{
+"kind": "narrow",
+"text": "Stone walls both sides"
+},
+{
+"kind": "junction",
+"text": "End of Rue de Mussel 20 m ahead"
+}
+],
+"sev": 2
+},
+{
+"from": 3242,
+"to": 3242,
+"keep": "5",
+"do": "Blind exit between walls: creep forward a metre at a time, ready to stop",
+"look": "Left past the house, right across the square",
+"aoi": [
+{
+"kind": "junction",
+"text": "Blind junction: walls hide both directions"
+},
+{
+"kind": "priority_right",
+"text": "No sign seen: yield to left and right"
+}
+],
+"sev": 3
+},
+{
+"from": 3243,
+"to": 3243,
+"keep": "10–15",
+"do": "Turn left into Route de Crausaz when both sides are clear, keep to your lane",
+"look": "Right across Place de l'Orme, left, then your exit",
+"aoi": [
+{
+"kind": "junction",
+"text": "Left turn at Place de l'Orme"
+},
+{
+"kind": "parked",
+"text": "Cars park in front of the houses opposite"
+}
+],
+"sev": 3
+},
+{
+"from": 3244,
+"to": 3246,
+"keep": "30–35",
+"do": "Narrow lane between house and barn walls: 30–35, ready to stop for oncoming cars",
+"look": "Oncoming traffic in the gap, doors on the left",
+"aoi": [
+{
+"kind": "narrow",
+"text": "Walls both sides, single-lane width"
+},
+{
+"kind": "sign",
+"text": "Direction signs at the corner"
+}
+],
+"sev": 2
+},
+{
+"from": 3247,
+"to": 3249,
+"keep": "45–50",
+"do": "Last barn on the right: hold 50 to the end-of-village sign, then accelerate",
+"look": "Barn exit right, sign, open road ahead",
+"aoi": [
+{
+"kind": "driveway",
+"text": "Barn and yard exit on the right"
+},
+{
+"kind": "sign",
+"text": "End of Gollion 50 zone"
+}
+],
+"sev": 1
+},
+{
+"from": 3250,
+"to": 3263,
+"keep": "70–75",
+"do": "Open road: build to 70–75, keep right, steady throttle",
+"look": "Far ahead, fences and field gates",
+"sev": 1,
+"quiet": true
+},
+{
+"from": 3264,
+"to": 3267,
+"keep": "65–70",
+"do": "Farm road joins from the right: ease slightly, tractors pull out slowly",
+"look": "Side road on the right",
+"aoi": [
+{
+"kind": "junction",
+"text": "Farm road from the right with give-way dashes"
+},
+{
+"kind": "other",
+"text": "Farm machinery common here"
+}
+],
+"sev": 2
+},
+{
+"from": 3268,
+"to": 3283,
+"keep": "70–75",
+"do": "Hold 70–75 through the gentle curves, keep right of the centre dashes",
+"look": "Far ahead, cattle and field tracks on the right",
+"sev": 1,
+"quiet": true
+},
+{
+"from": 3284,
+"to": 3291,
+"keep": "70–75",
+"do": "Straight towards the forest: steady 70–75, check the mirror, no need to overtake",
+"look": "Forest edge and bend ahead",
+"sev": 1,
+"quiet": true
+},
+{
+"from": 3292,
+"to": 3298,
+"keep": "65–70",
+"do": "Solid centre line starts: no overtaking, ease to 65 before the forest bend",
+"look": "Bend entry at the trees",
+"aoi": [
+{
+"kind": "sign",
+"text": "Solid centre line: overtaking forbidden"
+},
+{
+"kind": "bend",
+"text": "Left bend into the forest ahead"
+}
+],
+"sev": 2
+},
+{
+"from": 3299,
+"to": 3304,
+"keep": "55–60",
+"do": "Left bend downhill into the wood: 55–60, brake before it, stay right of the line",
+"look": "Round the bend, damp shaded surface",
+"aoi": [
+{
+"kind": "bend",
+"text": "Left bend, downhill, in shade"
+},
+{
+"kind": "other",
+"text": "Leaves and damp patches under the trees"
+}
+],
+"sev": 2
+},
+{
+"from": 3305,
+"to": 3309,
+"keep": "55–60",
+"do": "Downhill under the bank: lower gear to hold 60, do not ride the brake",
+"look": "Bend exits, oncoming cars near the centre line",
+"aoi": [
+{
+"kind": "bend",
+"text": "Winding descent with a high bank on the left"
+},
+{
+"kind": "narrow",
+"text": "No verge on the left, drop on the right"
 }
 ],
 "sev": 2

@@ -170,7 +170,7 @@ for (const r of routes) {
   }
   // overrides from review rounds (exact text → new text/sev/kind, or delete)
   for (const o of overrides) for (let k = labels.length - 1; k >= 0; k--) if (labels[k].text.includes(o.match)) {
-    if (o.delete) labels.splice(k, 1); else Object.assign(labels[k], { text: o.text ?? labels[k].text, sev: o.sev ?? labels[k].sev, kind: o.kind ?? labels[k].kind });
+    if (o.delete) labels.splice(k, 1); else Object.assign(labels[k], { text: o.text ?? labels[k].text, sev: o.sev ?? labels[k].sev, kind: o.kind ?? labels[k].kind, d: labels[k].d + (o.shift || 0) });
   }
   // noise the learner can't act on
   for (let k = labels.length - 1; k >= 0; k--) {
@@ -242,7 +242,7 @@ for (const r of routes) {
   // a STOP 5–60 m before a turn IS that turn's stop line: snap the turn there so the banner counts down to the line
   for (const st of r.steps) {
     if (st.type === 'depart' || st.type === 'arrive') continue;
-    const stop = r.labels.find(l => l.kind === 'stop' && st.d - l.d >= 5 && st.d - l.d <= 60);
+    const stop = r.labels.find(l => l.kind === 'stop' && st.d - l.d >= -40 && st.d - l.d <= 60);   // OSRM's turn point can sit before or after the real line
     if (stop) { st.d = stop.d + 2; st.stop = true; }
   }
   // the motorway limit ends at the off-ramp (unless a seen sign says otherwise soon after)

@@ -13,7 +13,8 @@
                set(k, v) { try { localStorage.setItem('3d:audio:' + k, JSON.stringify(v)); } catch {} } };
   const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
   const rad = Math.PI / 180;
-  const sp = (p, v, t, tc) => p.setTargetAtTime(v, t, tc);   // smooth ramp: no zipper noise
+  let slew = 1;   // > 1 when the frame rate is low: longer ramps, so pitch and volume glide instead of stepping
+  const sp = (p, v, t, tc) => p.setTargetAtTime(v, t, tc * slew);   // smooth ramp: no zipper noise
   // per-bus trims (AUDIO.mix.engine = 0 … to solo things while tuning)
   const mix = { engine: 1, road: 1, wind: 1, brakes: 1, traffic: 1, ui: 1, amb: 1 };
 
@@ -27,7 +28,7 @@
     if (kmh < 1.5) { E.gear = 1; E.shiftT = 0; }
     else if (E.shiftT > 0) E.shiftT -= dt;
     else {
-      const r = geared(E.gear), up = 1900 + thr * 1200;   // cruising: shifts early (~2100); foot down: ~2800–3100
+      const r = geared(E.gear), up = 1900 + thr * 1000;   // cruising: shifts early (~2100); foot down: ~2650–2900
       if (E.gear < 5 && r > up && E.since > 0.9 && geared(E.gear + 1) > 1150) { E.gear++; E.shiftT = 0.34; E.since = 0; }
       else if (E.gear > 1 && E.since > 0.6 && (r < (brk ? 1250 : 1100) || (thr > 0.8 && r < 1500 && geared(E.gear - 1) < 2400))) { E.gear--; E.shiftT = 0.26; E.since = 0; }
     }
@@ -39,7 +40,7 @@
     return E;
   }
   // accelerator estimate from the motion (autopilot / free driving): acceleration + what it takes to hold the speed
-  const loadFor = (a, v) => a < -0.35 ? 0 : clamp(a / 2.2 + 0.12 + (v / 36) * (v / 36) * 0.35, 0, 1);
+  const loadFor = (a, v) => a < -0.35 || (v < 0.3 && a < 0.15) ? 0 : clamp(a / 2.2 + 0.12 + (v / 36) * (v / 36) * 0.35, 0, 1);
 
   // ------------------------------------------------------------------ shared buffers / waves (per context)
   function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -63,7 +64,7 @@
   function engineWave(ctx) {   // one engine cycle (2 revolutions): firing orders strong, engine orders weaker, half orders a little (the burble)
     const N = 33, re = new Float32Array(N), im = new Float32Array(N), r = rng(3);
     for (let n = 1; n < N; n++) { let a;
-      if (n % 4 === 0) a = 1 / Math.pow(n / 4, 1.15); else if (n % 2 === 0) a = 0.2 / Math.pow(n / 2, 0.8); else a = 0.09 / Math.sqrt(n);
+      if (n % 4 === 0) a = n === 4 ? 0.75 : 1 / Math.pow(n / 4, 0.8); else if (n % 2 === 0) a = 0.2 / Math.pow(n / 2, 0.8); else a = 0.09 / Math.sqrt(n);
       const ph = r() * 6.283; re[n] = a * Math.cos(ph); im[n] = a * Math.sin(ph); }
     return ctx.createPeriodicWave(re, im);
   }
@@ -85,13 +86,13 @@
   // ------------------------------------------------------------------ own car: engine, road, wind, brakes
   function buildCar(ctx, K, out) {
     const { gain: g, bq, noise, chain } = K, dbg = {};
-    const cabin = bq('lowpass', 2600, 0.5); cabin.connect(out);
+    const cabin = bq('lowpass', 2600, 0.5); chain(cabin, bq('highpass', 38, 0.7), out);
     // engine: periodic wave at the cycle frequency + a sine on the firing frequency -> grit -> load-dependent lowpass -> cabin resonances
     const osc = ctx.createOscillator(); osc.setPeriodicWave(K.wave); osc.frequency.value = IDLE / 120;
     const sub = ctx.createOscillator(); sub.type = 'sine'; sub.frequency.value = IDLE / 30;
     const pre = g(0.6), shaper = ctx.createWaveShaper(); shaper.curve = shaperCurve(1.6); shaper.oversample = '2x';
     const lp = bq('lowpass', 350, 0.8), boom = bq('peaking', 112, 1.1, 4), body = bq('peaking', 330, 1.4, 3), eg = g(0);
-    osc.connect(pre); chain(sub, g(0.45), pre); chain(pre, shaper, lp, boom, body, eg, cabin);
+    osc.connect(pre); chain(sub, g(0.2), pre); chain(pre, shaper, lp, boom, body, eg, cabin);
     // intake: noise pulsing with the firing, only under load
     const ibp = bq('bandpass', 450, 0.9), iam = g(0.6), ig = g(0);
     chain(noise(K.pink), ibp, iam, ig, cabin); chain(sub, g(0.4), iam.gain);
@@ -111,14 +112,14 @@
         const rpm = s.rpm, rn = clamp((rpm - IDLE) / 3200, 0, 1), L = s.load, on = s.on, v = s.v;
         sp(osc.frequency, rpm / 120, t, 0.03); sp(sub.frequency, rpm / 30, t, 0.03);
         sp(pre.gain, 0.5 + 0.8 * L, t, 0.06);
-        sp(lp.frequency, 240 + rpm * 0.1 + L * (450 + rpm * 0.22), t, 0.07);
-        const e = dbg.engine = on * mix.engine * (0.085 + 0.06 * rn + L * (0.09 + 0.1 * rn)) * (s.shifting ? 0.75 : 1); sp(eg.gain, e, t, 0.05);
-        sp(ibp.frequency, 380 + rpm * 0.18, t, 0.08); sp(ig.gain, dbg.intake = on * mix.engine * L * (0.05 + 0.16 * rn), t, 0.06);
+        sp(lp.frequency, 320 + rpm * 0.15 + L * (450 + rpm * 0.22), t, 0.07);
+        const e = dbg.engine = on * mix.engine * (0.05 + 0.02 * rn + L * (0.028 + 0.036 * rn)) * (s.shifting ? 0.75 : 1); sp(eg.gain, e, t, 0.05);
+        sp(ibp.frequency, 380 + rpm * 0.18, t, 0.08); sp(ig.gain, dbg.intake = on * mix.engine * L * (0.04 + 0.12 * rn), t, 0.06);
         const road = on * mix.road;
-        sp(rlp.frequency, 85 + v * 5, t, 0.2); sp(rg.gain, dbg.rumble = road * 0.5 * Math.pow(Math.min(v, 38) / 14, 1.1), t, 0.12);
+        sp(rlp.frequency, 150 + v * 7, t, 0.2); sp(rg.gain, dbg.rumble = road * 0.22 * Math.pow(Math.min(v, 38) / 14, 0.9), t, 0.12);
         sp(hg.gain, dbg.hiss = road * 0.05 * Math.pow(clamp((v - 12) / 22, 0, 1.3), 1.6), t, 0.15);
-        sp(wbp.frequency, 380 + v * 13, t, 0.3); sp(wg.gain, dbg.wind = on * mix.wind * 0.22 * Math.pow(clamp((v - 18) / 16, 0, 1.3), 2), t, 0.25);
-        sp(dg.gain, dbg.drone = road * 0.45 * clamp((v - 27) / 7, 0, 1), t, 0.4);
+        sp(wbp.frequency, 380 + v * 13, t, 0.3); sp(wg.gain, dbg.wind = on * mix.wind * 0.45 * Math.pow(clamp((v - 18) / 16, 0, 1.3), 2), t, 0.25);
+        sp(dg.gain, dbg.drone = road * 0.12 * clamp((v - 27) / 7, 0, 1), t, 0.4);
         const grip = clamp(v / 4, 0, 1) * on * mix.brakes, dec = s.decel || 0;
         sp(scg.gain, dbg.scrub = grip * 0.11 * clamp((dec - 5) / 3, 0, 1), t, 0.06);
         sp(sqg.gain, dbg.squeal = grip * 0.5 * clamp((dec - 7.2) / 2, 0, 1), t, 0.05);
@@ -129,7 +130,7 @@
   // ------------------------------------------------------------------ other traffic: one spatialised voice per nearby vehicle
   const VK = {   // pitch: engine pitch factor · eng / tyre: loudness · lp: engine lowpass Hz · tick: freewheel
     car: { pitch: 1, eng: 0.5, tyre: 0.55, lp: 520 }, van: { pitch: 0.9, eng: 0.6, tyre: 0.65, lp: 460 },
-    bus: { pitch: 0.62, eng: 1.05, tyre: 0.9, lp: 330 }, truck: { pitch: 0.55, eng: 1.25, tyre: 1.05, lp: 300 },
+    bus: { pitch: 0.62, eng: 0.78, tyre: 0.72, lp: 330 }, truck: { pitch: 0.55, eng: 0.88, tyre: 0.8, lp: 300 },
     bike: { pitch: 1, eng: 0, tyre: 0.05, lp: 500, tick: 1 } };
   function otherRpm(v) { const kmh = v * 3.6; if (kmh < 2) return 850; for (let g = 1; g <= 5; g++) { const r = kmh / KPH1000[g] * 1000; if (r <= 2600 || g === 5) return Math.max(900, r); } }
   function buildVoice(ctx, K, out, hrtf) {
@@ -156,7 +157,7 @@
         sp(vg.gain, 1, t, 0.12); V.on = true;
         let whoosh = false;
         if (V.prevVr < -1 && c.vr >= -1 && c.dist < 11 && c.rel > 9 && !k.tick) { whoosh = true;   // closest approach of something fast
-          const pk = 0.9 * Math.min(1, c.rel / 32) * (k.tyre / 0.55);
+          const pk = 0.38 * Math.min(1, c.rel / 32) * Math.min(1.3, k.tyre / 0.55);
           wbp.frequency.cancelScheduledValues(t); wbp.frequency.setValueAtTime(2100, t); wbp.frequency.exponentialRampToValueAtTime(480, t + 0.7);
           wg.gain.cancelScheduledValues(t); wg.gain.setValueAtTime(0.0001, t); wg.gain.linearRampToValueAtTime(pk, t + 0.09); wg.gain.setTargetAtTime(0, t + 0.09, 0.2); }
         V.prevVr = c.vr; V.info = { kind: c.kind, dist: +c.dist.toFixed(1), x: +c.x.toFixed(1), z: +c.z.toFixed(1), doppler: +dop.toFixed(3), vr: +c.vr.toFixed(1) };
@@ -176,9 +177,9 @@
     chime(ctx, K, out, t) { for (const [f, dt] of [[783.99, 0], [1046.5, 0.14]]) { note(ctx, out, t + dt, f, 0.7, 0.11); note(ctx, out, t + dt, f * 2, 0.4, 0.025); } },
     buzz(ctx, K, out, t) { const lp = K.bq('lowpass', 900, 0.7); lp.connect(out); for (const [f, dt] of [[233.08, 0], [196, 0.15]]) note(ctx, lp, t + dt, f, 0.22, 0.12, 'triangle'); },
     thud(ctx, K, out, t) {
-      const o = note(ctx, out, t, 95, 0.4, 0.75); o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(36, t + 0.28);
+      const o = note(ctx, out, t, 95, 0.4, 0.55); o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(36, t + 0.28);
       const s = ctx.createBufferSource(); s.buffer = K.white; const g = K.gain(0), lp = K.bq('lowpass', 520, 0.6);
-      g.gain.setValueAtTime(0.7, t); g.gain.setTargetAtTime(0, t, 0.06); K.chain(s, lp, g, out); s.start(t, 0.3); s.stop(t + 0.5); },
+      g.gain.setValueAtTime(0.5, t); g.gain.setTargetAtTime(0, t, 0.06); K.chain(s, lp, g, out); s.start(t, 0.3); s.stop(t + 0.5); },
     creak(ctx, K, out, t) {   // the last centimetres of a stop: pads settling
       const o = ctx.createOscillator(), g = K.gain(0), bp = K.bq('bandpass', 420, 4); o.type = 'sawtooth'; o.frequency.setValueAtTime(74, t); o.frequency.linearRampToValueAtTime(46, t + 0.2);
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + 0.03); g.gain.setTargetAtTime(0, t + 0.08, 0.05); K.chain(o, bp, g, out); o.start(t); o.stop(t + 0.4); },
@@ -201,7 +202,7 @@
     const duck = K.gain(1); duck.connect(pre);                       // car + traffic + ambience are ducked while paused
     const ui = K.gain(1); ui.connect(pre);
     const carBus = K.gain(1); carBus.connect(duck);
-    const trafLp = K.bq('lowpass', 1900, 0.5), trafBus = K.gain(0.75); K.chain(trafLp, trafBus, duck);   // heard through the car body
+    const trafLp = K.bq('lowpass', 1900, 0.5), trafBus = K.gain(0.5); K.chain(trafLp, trafBus, duck);   // heard through the car body
     const amb = K.bq('lowpass', 5200, 0.5), ambBus = K.gain(0.5); K.chain(amb, ambBus, duck);
     const car = buildCar(ctx, K, carBus), voices = [];
     for (let i = 0; i < (o.voices ?? 6); i++) voices.push(buildVoice(ctx, K, trafLp, o.hrtf !== false));
@@ -271,7 +272,7 @@
     } else kin.a += (dv / dt - kin.a) * (1 - Math.exp(-dt / 0.12));
     if (S.paused && kin.v > 1.5 && v === 0 && nearestActor() < 3) impact();
     // soft creak in the last moment of a gentle stop
-    if (running && !jumped && kin.v > 0.05 && v <= 0.05 && kin.a < -0.6 && kin.lastMove > 1 && wallT - lastCreak > 2) { lastCreak = wallT; play('creak'); }
+    if (running && !jumped && kin.v > 0.05 && v <= 0.05 && dv > -1.2 && kin.a < -0.6 && kin.lastMove > 1 && wallT - lastCreak > 2) { lastCreak = wallT; play('creak'); }
     kin.lastMove = v > 0.5 ? kin.lastMove + dt : v <= 0.05 ? 0 : kin.lastMove;
     kin.v = v; kin.d = d; kin.ri = S.ri;
     // --- accelerator
@@ -280,7 +281,7 @@
     kin.decel = running ? -kin.a : 0;
     engStep(E, dt, running ? v : 0, kin.thr, !!S.keys.s || kin.a < -1);
     if (!G || G.ctx.state !== 'running') return;
-    const now = G.ctx.currentTime;
+    const now = G.ctx.currentTime; slew = clamp(dt / 0.033, 1, 4);
     const dk = S.paused ? 0.12 : 1; if (dk !== duckV) { duckV = dk; sp(G.duck.gain, dk, now, 0.15); }
     carT -= dt; if (carT <= 0) { carT = 0.03;
       const wob = E.rpm < 1000 ? 9 * Math.sin(wallT * 4.4) + 5 * Math.sin(wallT * 11.9) : 0;

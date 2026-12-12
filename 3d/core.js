@@ -252,7 +252,7 @@
   function placeFromPose(dt) {
     let p = null; try { p = poseFn(dt); } catch (e) { console.error(e); } if (!p || !isFinite(p.lon) || !isFinite(p.lat)) return false;
     const r = S.r; if (isFinite(p.v)) S.v = Math.max(0, p.v);
-    if (r) { const [d, off] = projectNear(r, p.lon, p.lat, S.d); if (off <= 40) { S.d = d; S.offRoute = false; } else S.offRoute = true; }
+    if (r) { const [d, off] = isFinite(p.d) && isFinite(p.off) ? [p.d, p.off] /* freedrive: the provider may supply its own route projection */ : projectNear(r, p.lon, p.lat, S.d); if (off <= 40) { S.d = d; S.offRoute = false; } else S.offRoute = true; }
     let h = p.height; if (h == null || !isFinite(h)) { const gT = SIM.groundAt(p.lon, p.lat, S.offRoute ? null : r, S.offRoute ? null : S.d);
       const snap = cam.g == null; cam.g = snap ? gT : cam.g + (gT - cam.g) * (1 - Math.exp(-dt / 0.18)); h = cam.g + S.eye; }
     easeLook(dt, false); cam.h = ((p.heading || 0) % 360 + 360) % 360; cam.d = S.d; cam.ri = S.ri;

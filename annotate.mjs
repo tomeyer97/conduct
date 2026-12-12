@@ -180,6 +180,16 @@ for (const r of routes) {
     const ex = st.exit && /roundabout|rotary/.test(st.type);   // roundabout advice speaks in exits; skip unless it clearly contradicts
     if (!ex && has !== want) labels.splice(k, 1);
   }
+  // motorway direction advice must match where THIS route joins the A1 (Yverdon = north, Lausanne = south)
+  const merges = r.steps.filter(x => x.type === 'merge' && /A1/.test(x.ref || ''));
+  for (const mg of merges) {
+    const north = (h => h > 270 || h < 90)(hdg(r, mg.d, mg.d + 300));
+    const wrong = north ? /\b(lausanne|south)\b/i : /\b(yverdon|north|bern)\b/i;
+    for (let k = labels.length - 1; k >= 0; k--) {
+      const l = labels[k];
+      if (l.d > mg.d - 2500 && l.d < mg.d + 300 && /\bA1\b|motorway/i.test(l.text) && wrong.test(l.text)) labels.splice(k, 1);
+    }
+  }
   // de-duplicate same kind within 40 m (keep the highest severity / visual first)
   labels.sort((a, b) => a.d - b.d);
   const out = [];

@@ -11,12 +11,12 @@
 //   If the WebGL widget cannot be created, all mirrors use the 2D sketch.
 //
 // KEYS      C  cycle: cockpit + mirrors -> mirrors only -> off (persisted in localStorage '3d:cockpit')
-//           Y  glance at the rear-view mirror (enlarges it at the top centre for ~1.6 s)
+//           Y  glance at the rear-view mirror (enlarges it at the top centre for 2 s)
 //
 // API (window.COCKPIT)
 //   COCKPIT.lastGlance   { left, right, rear, shoulderLeft, shoulderRight }: performance.now() timestamps (0 = never) of the last
-//                        time the learner LOOKED at that mirror: left = look <= -35°, right = look >= +35°, rear = Y key or looking
-//                        up at the mirror (look 0..30° right, pitchLook >= 6°); shoulder checks = look beyond ±100°.
+//                        time the learner LOOKED at that mirror (driven by the mouse look = SIM.cameraPose().look / pitchLook): left = look <= -35°, right = look >= +35°, rear = Y key or looking
+//                        a little up at the mirror (look -6..26°, pitchLook >= 4°); shoulder checks = look beyond ±100°.
 //   COCKPIT.glanced(which, withinMs = 4000) -> bool      e.g. COCKPIT.glanced('left', 5000) before a signal / lane change
 //   COCKPIT.onGlance(fn)                                 fn(which, timestamp) once per new glance (when the look enters the zone)
 //   COCKPIT.zones        { left, right, rear }: nearest same-direction moving vehicle in that mirror zone as { actor, dist } or null
@@ -69,7 +69,7 @@ body.ck-mirrors #ck .ckFrame{display:none}
 .ckM canvas{display:block;width:100%;height:100%;border-radius:inherit;background:#59636e}
 .ckM::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(160deg,rgba(255,255,255,.14),transparent 30%,transparent 70%,rgba(0,10,30,.22));box-shadow:inset 0 0 14px rgba(0,0,0,.5)}
 #ckMrear{border-radius:16px/22px;transform-origin:50% 0}
-#ckMrear::before{content:"";position:absolute;left:50%;top:-74px;width:22px;height:70px;margin-left:-11px;background:linear-gradient(90deg,#0c0e12,#252a32,#0c0e12);border-radius:0 0 6px 6px}
+#ckMrear::before{content:"";position:absolute;left:50%;top:-17px;width:26px;height:13px;margin-left:-13px;background:linear-gradient(90deg,#0c0e12,#252a32,#0c0e12);border-radius:0 0 6px 6px}
 #ckMleft{border-radius:18px 12px 14px 34px/18px 12px 14px 44px}
 #ckMright{border-radius:12px 18px 34px 14px/12px 18px 44px 14px}
 #ckMleft::before,#ckMright::before{content:"";position:absolute;top:58%;width:46px;height:30px;background:linear-gradient(180deg,#22262e,#0c0e12);z-index:-1}
@@ -77,10 +77,11 @@ body.ck-mirrors #ck .ckFrame{display:none}
 #ckMright::before{left:-40px;border-radius:10px 0 0 14px}
 .ckIc{position:absolute;top:5px;width:22px;height:22px;border-radius:50%;background:rgba(10,12,16,.72);display:none;place-items:center;z-index:3}
 .ckIc svg{width:15px;height:15px;fill:#ffb020}
-#ckMleft .ckIc{left:6px}#ckMright .ckIc{right:6px}#ckMrear .ckIc{left:50%;margin-left:-11px}
+#ckMleft .ckIc{left:6px}#ckMright .ckIc{right:6px}#ckMrear .ckIc{right:8px}
 .ckM.warn .ckIc{display:grid;animation:ckBlink 1s steps(2,jump-none) infinite}
 .ckM.hot .ckIc{display:grid;animation:ckBlink .36s steps(2,jump-none) infinite;background:rgba(120,10,12,.85)}
 .ckM.hot .ckIc svg{fill:#fff}
+.ckM.seen{border-color:#2f7d4f}
 .ckM.hot{box-shadow:0 0 0 2px #ff4d4f,0 8px 22px rgba(0,0,0,.55)}
 @keyframes ckBlink{from{opacity:1}to{opacity:.25}}
 .ckTag{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);font:700 9px/1 system-ui,sans-serif;color:rgba(255,255,255,.55);letter-spacing:.08em;z-index:3;text-shadow:0 1px 2px #000}`;
@@ -276,11 +277,11 @@ body.ck-mirrors #ck .ckFrame{display:none}
 
   // ------------------------------------------------------------------ glances
   const inZone = {}; let rearUntil = 0;
-  function mark(which, on) { if (on) { const t = performance.now(); CK.lastGlance[which] = t; if (!inZone[which]) for (const fn of glanceFns) try { fn(which, t); } catch (e) { console.error(e); } } inZone[which] = on; }
+  function mark(which, on) { if (on) { const t = performance.now(); CK.lastGlance[which] = t; if (!inZone[which]) for (const fn of glanceFns) try { fn(which, t); } catch (e) { console.error(e); } } inZone[which] = on; const m = M[which]; if (m && m.el) m.el.classList.toggle('seen', on); }
   function glances(pose) {
     if (S.mode !== 'drive') return; const l = pose.look, p = pose.pitchLook || 0;
     mark('left', l <= -35 && l > -100); mark('right', l >= 35 && l < 100); mark('shoulderLeft', l <= -100); mark('shoulderRight', l >= 100);
-    mark('rear', performance.now() < rearUntil || (mode !== 'off' && l >= -8 && l <= 28 && p >= 6));
+    mark('rear', performance.now() < rearUntil || (mode !== 'off' && l >= -6 && l <= 26 && p >= 4));
   }
 
   // ------------------------------------------------------------------ layout: where everything is on screen for the current look
@@ -349,7 +350,7 @@ body.ck-mirrors #ck .ckFrame{display:none}
     const tg = e.target && e.target.tagName; if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT') return;
     if (k === 'c') { CK.setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
       SIM.toast({ full: 'Cockpit + mirrors', mirrors: 'Mirrors only', off: 'Cockpit and mirrors off' }[mode] + ' · C to change', '', 1500); }
-    else if (k === 'y' && S.mode === 'drive') { rearUntil = performance.now() + 1600; mark('rear', true); }
+    else if (k === 'y' && S.mode === 'drive') { rearUntil = performance.now() + 2000; mark('rear', true); }
   }
 
   CK.init = async sim => {
@@ -359,6 +360,6 @@ body.ck-mirrors #ck .ckFrame{display:none}
     build(); applyMode();
     SIM.onAfterRender(after); addEventListener('keydown', onKey);
     const help = document.getElementById('help');
-    if (help && !helpAdded) { helpAdded = true; help.insertAdjacentHTML('beforeend', '<br><b>Mirrors</b>: <kbd>Q</kbd>/<kbd>E</kbd> look at the side mirrors · <kbd>Y</kbd> rear mirror · <kbd>C</kbd> cockpit on/off'); }
+    if (help && !helpAdded) { helpAdded = true; help.insertAdjacentHTML('beforeend', '<br><b>Mirrors</b>: move the mouse left / right to check the side mirrors, a little up and right for the rear mirror (or <kbd>Y</kbd>) · <kbd>C</kbd> cockpit on/off'); }
   };
 })();

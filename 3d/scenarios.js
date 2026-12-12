@@ -104,7 +104,7 @@
       if (!entered && d > enterD) { entered = true;
         if (!stopped) ctx.fault(stoppedFar ? 'Stopped too far back, then rolled over the STOP line: stop AT the line' : `Rolled through the STOP (slowest ${kmh(minV === 99 ? v : minV)} km/h): the wheels must stop completely at the line`);
         else ctx.good('full stop at the line');
-        if (!lookL || !lookR) ctx.fault('Moved off without looking ' + (!lookL && !lookR ? 'left and right' : !lookL ? 'left' : 'right') + ' (Q / E) while stopped');
+        if (!lookL || !lookR) ctx.fault('Moved off without looking ' + (!lookL && !lookR ? 'left and right' : !lookL ? 'left' : 'right') + ' while stopped (turn your head with the mouse)');
         else ctx.good('looked left and right');
         const w = threat();
         if (w) { ctx.fault(`Pulled out in front of a ${w.name} from the ${w.from} (${Math.max(0, Math.round(w.rem()))} m away at ${kmh(w.v)} km/h)`); if (w.rem() > 12) { w.setSpeed(Math.min(w.v, 4)); slowed = w; } }

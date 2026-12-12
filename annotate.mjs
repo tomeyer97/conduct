@@ -256,6 +256,16 @@ for (const r of routes) {
     const stop = r.labels.find(l => l.kind === 'stop' && st.d - l.d >= -40 && st.d - l.d <= 60);   // OSRM's turn point can sit before or after the real line
     if (stop) { st.d = stop.d + 2; st.stop = true; }
   }
+  // motorway rules (120) start at the green motorway sign at the START of the entry ramp, not at the merge:
+  // on the acceleration lane the learner must reach 100–120 to merge (teardown feedback: '80 on the merge part')
+  for (const mg of r.steps.filter(x => x.type === 'merge' && /A1/.test(x.ref || ''))) {
+    const before = r.steps.filter(x => x.d < mg.d && mg.d - x.d < 900 && (x.type === 'on ramp' || /roundabout|rotary/.test(x.type)));
+    const ramp = before.length ? before[before.length - 1] : null;
+    const start = ramp ? Math.round(ramp.d + (ramp.type === 'on ramp' ? 0 : 30)) : Math.round(mg.d - 300);
+    r.speed = r.speed.filter(x => !(x.d > start && x.d < mg.d + 300 && x.v !== 120 && !(x.seen && x.v > 120)));
+    r.speed.push({ d: start, v: 120 }); r.speed.sort((a, b) => a.d - b.d);
+    r.speed = r.speed.filter((x, k, a2) => k === 0 || x.v !== a2[k - 1].v);
+  }
   // the motorway limit ends at the off-ramp (unless a seen sign says otherwise soon after)
   for (const st of r.steps.filter(x => x.type === 'off ramp')) {
     const cur = (() => { let v = null; for (const x of r.speed) if (x.d <= st.d) v = x.v; return v; })();

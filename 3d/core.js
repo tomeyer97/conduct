@@ -142,7 +142,47 @@
     const pos = r.line.map(p => C.Cartographic.fromDegrees(p[0], p[1]));
     try { const res = await C.sampleTerrainMostDetailed(viewer.terrainProvider, pos); r._h = res.map(c => c.height || 0); }
     catch (e) { console.warn('height sampling failed', e); r._h = pos.map(() => 450); }
+    try { await bridgeHeights(r); } catch (e) { console.warn('bridges', e); }
   }
+  // bridges: the terrain model is bare earth, so on a bridge the route would dive to the valley floor.
+  // For every OSM road bridge the route drives along, replace the heights on the span with a straight line
+  // between the two abutments (sampled 12 m beyond each end). r._bridge = [[d0, d1], ...] spans.
+  let BRIDGES = null;
+  async function bridgeHeights(r) {
+    if (BRIDGES === null) { try { BRIDGES = await (await fetch('bridges.json')).json(); } catch { BRIDGES = []; } }
+    r._bridge = [];
+    const L = r.line, cum = r._cum, n = L.length;
+    // densify: does vertex i lie on a bridge, travelling along it?
+    const on = new Uint8Array(n);
+    for (const b of BRIDGES) {
+      const P = b.pts; let minLon = 1e9, maxLon = -1e9, minLat = 1e9, maxLat = -1e9;
+      for (const q of P) { minLon = Math.min(minLon, q[0]); maxLon = Math.max(maxLon, q[0]); minLat = Math.min(minLat, q[1]); maxLat = Math.max(maxLat, q[1]); }
+      for (let i = 0; i < n; i++) {
+        const p = L[i]; if (p[0] < minLon - 2e-4 || p[0] > maxLon + 2e-4 || p[1] < minLat - 2e-4 || p[1] > maxLat + 2e-4) continue;
+        let best = 1e9, bh = 0;
+        for (let k = 1; k < P.length; k++) { const m = [(P[k - 1][0] + P[k][0]) / 2, (P[k - 1][1] + P[k][1]) / 2];
+          const dd = Math.min(dist(P[k - 1], p), dist(P[k], p), dist(m, p)); if (dd < best) { best = dd; bh = bearing(P[k - 1], P[k]); } }
+        if (best > 9) continue;
+        const h = headingAt(r, cum[i]), dh = Math.abs(((h - bh) % 180 + 270) % 180 - 90);
+        if (dh < 25) on[i] = 1;
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      if (!on[i]) continue; let j = i; while (j + 1 < n && (on[j + 1] || cum[j + 1] - cum[j] < 0.5)) j++;
+      const d0 = Math.max(0, cum[i] - 12), d1 = Math.min(r._len, cum[j] + 12);
+      r._bridge.push([d0, d1]); i = j;
+    }
+    if (!r._bridge.length) return;
+    // abutment heights from the terrain just outside the span, then a straight deck between them
+    for (const [d0, d1] of r._bridge) {
+      const a = pointAt(r, d0), b = pointAt(r, d1);
+      const [ca, cb] = await C.sampleTerrainMostDetailed(viewer.terrainProvider, [C.Cartographic.fromDegrees(a[0], a[1]), C.Cartographic.fromDegrees(b[0], b[1])]);
+      const ha = ca.height || 0, hb = cb.height || 0;
+      for (let i = 0; i < n; i++) if (cum[i] >= d0 && cum[i] <= d1) { const t = (cum[i] - d0) / ((d1 - d0) || 1); const deck = ha + (hb - ha) * t; if (deck > r._h[i]) r._h[i] = deck; }
+    }
+    console.info('bridges on route', r.id, r._bridge.map(([a, b]) => Math.round(a) + '–' + Math.round(b)).join(', '));
+  }
+  const onBridge = (r, d) => !!(r && r._bridge && r._bridge.some(([a, b]) => d >= a && d <= b));
 
   // ---------------- HUD ----------------
   const ORD = { 1: '1st', 2: '2nd', 3: '3rd', 4: '4th', 5: '5th' };
@@ -394,9 +434,11 @@
     cartAt: (d, side = 0, up = 0, r = S.r) => cartAt(r, d, side, up),   // Cartesian3 on the road surface (side: + = right of centreline)
     limitAt: (d, r = S.r) => limitAt(r, d), dist, bearing,
     // ground height at lon/lat: terrain under the route if known, else the loaded terrain tile
+    onBridge: (d, r = S.r) => onBridge(r, d),   // true if d (m along route r) is on a bridge span
     groundAt(lon, lat, r, d) {
       const g = viewer.scene.globe.getHeight(C.Cartographic.fromDegrees(lon, lat));
       const t = r && d != null ? terrainAt(r, d) : null;
+      if (t != null && onBridge(r, d)) return t;   // on a bridge deck: never the valley floor under it
       if (g != null && (t == null || Math.abs(g - t) < 12)) return g;   // coarse tiles still loading can be far off: trust the sampled road height then
       return t != null ? t : g != null ? g : 450; },
     onTick: fn => tickFns.push(fn),          // fn(dt, SIM) every frame, after the car moved

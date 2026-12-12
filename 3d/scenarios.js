@@ -381,7 +381,7 @@
   // ---------------- panel ----------------
   let el;
   function render() { if (!el) return;
-    const done = list.filter(s => s.res && !s.res.auto), ok = done.filter(s => s.res.ok).length,   // teardown 3d-r1: autopilot runs don't count esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    const done = list.filter(s => s.res && !s.res.auto), ok = done.filter(s => s.res.ok).length, esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     const rows = list.map((s, i) => { const r = s.res, ic = s.st === 'active' ? '▶' : !r ? '○' : r.ok ? '✓' : '✗', col = s.st === 'active' ? '#ffb020' : !r ? '#9aa3b2' : r.ok ? '#2ecc71' : '#ff4d4f';
       return `<div class="scRow" data-i="${i}" title="Click to jump there"><b style="color:${col}">${ic}</b> ${esc(s.title)}${r && r.auto ? ' <i>(autopilot)</i>' : ''}${r && !r.ok ? `<div class="scWhy">${esc(r.faults[0])}</div>` : ''}</div>`; }).join('');
     const db = lastDebrief ? `<div class="scDb" style="border-left-color:${lastDebrief.ok ? '#2ecc71' : '#ff4d4f'}"><b>${esc(lastDebrief.title)}</b><br>${esc(lastDebrief.text)}<br><span>${esc(lastDebrief.rule)}</span>${lastDebrief.notes.map(n => '<br><em>' + esc(n) + '</em>').join('')}</div>` : '';

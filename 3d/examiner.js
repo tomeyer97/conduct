@@ -3,6 +3,13 @@
 // Lines: ../data/examiner-lines.json (loaded at start). U toggles the examiner (directions stay on K).
 (() => {
   const RULES = [   // fault text (English, from the modules) -> line category
+    // roadworks: road works (roadworks.js) — first, their texts also contain 'speeding', 'too close', 'overtaking', 'oncoming'…
+    [/speeding in road works/i, 'works_speed'],
+    [/temporary (red )?light|red light at the road works/i, 'works_red'],
+    [/flagman/i, 'works_flagman'],
+    [/worker|hit the cones/i, 'works_close'],
+    [/overtaking in the road works/i, 'works_overtake'],
+    [/road works/i, 'works_speed'],
     // bikes: overtaking cyclists (bikes.js) — before the general rules, their texts also contain 'too close', 'collision', 'crossing', 'signal'…
     [/too close to the cyclist|close pass/i, 'bike_close'],
     [/oncoming (car|van|vehicle|cyclist|lane)/i, 'bike_oncoming'],
@@ -38,6 +45,8 @@
     if (faults.length >= 3 && Math.random() < 0.7) { faults = []; setTimeout(() => { const e = pick('escalate'); if (e && on) VOICE_FR.say(e, true); }, 2600); }
   }
   const WARN_RULES = [   // ⚠ warnings (no colour class) -> line category
+    [/road works ahead/i, 'works_ahead'],   // roadworks: heads-up ~200 m before a zone
+    [/amber at the temporary light/i, 'works_amber'],   // roadworks:
     [/close pass|to the cyclist/i, 'bike_close'],   // bikes: passed a cyclist with 1.0–1.5 m
     [/(seconds|too close|following distance).*(wet|rain)|(wet|rain).*(seconds|too close)/i, 'distance_wet'],
     [/seconds behind|too close|following distance|keep \d/i, 'distance'],
@@ -69,6 +78,7 @@
         const txt = t.textContent, cls = t.className;
         if (/\bs3\b/.test(cls)) say(categorize(txt));
         else if (!/\bok\b/.test(cls) && (/^\s*⚠/.test(txt) || /too close|keep right|signal earlier|indicator still|visibility|too fast past/i.test(txt))) warnVoice(txt);
+        else if (/\bok\b/.test(cls) && /road works|temporary red light|flagman/i.test(txt)) { if (!/autopilot/i.test(txt)) say('works_good', false); }   // roadworks: praise at the works
         else if (/\bok\b/.test(cls) && /waited behind the cyclist/i.test(txt)) say('patience', false);   // bikes: patience behind a cyclist gets its own praise
         else if (/\bok\b/.test(cls) && Math.random() < 0.35 && !/autopilot/i.test(txt)) say('good', false);
       }).observe(t, { attributes: true, childList: true, characterData: true, subtree: true });

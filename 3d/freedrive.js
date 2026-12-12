@@ -241,7 +241,7 @@ body.fly #free{display:none}`;
     // capture phase on window: runs before core's key handlers, so A / D can be taken over while free steering is on
     addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = (e.key || '').toLowerCase();
       if (k === 'shift') F._shift = true;
-      if (k === 'v' && !e.repeat) { if (!S.loading) F.toggle(); return; }
+      if (k === 'v' && !e.repeat) { if (!S.loading) { F.toggle(); try { localStorage.setItem('3d:freeMode', JSON.stringify(!!F.active)); } catch {} } return; }
       if (active && (k === 'backspace' || k === 'z') && !e.repeat) { e.preventDefault(); reset(); return; }
       onKey(e, true); }, true);
     addEventListener('keyup', e => { if ((e.key || '').toLowerCase() === 'shift') F._shift = false; onKey(e, false); }, true);
@@ -250,6 +250,10 @@ body.fly #free{display:none}`;
     addEventListener('mousemove', e => { if (!active || !e.shiftKey || Math.abs(e.movementX) > 300) return; mSteer = clamp(mSteer + (e.movementX || 0) * 0.004, -1, 1); e.stopImmediatePropagation(); }, true);
     addEventListener('wheel', e => { if (!active || S.mode !== 'drive') return; mSteer = clamp(mSteer + Math.sign(e.deltaY || e.deltaX) * 0.06, -1, 1); }, { passive: true });
     SIM.onTick(() => { if (active && S.mode !== 'drive') render(); });
-    if (new URLSearchParams(location.search).has('free')) { const iv = setInterval(() => { if (!S.loading && S.r) { clearInterval(iv); enter(); } }, 300); }
+    // free steering is the DEFAULT (user preference); ?rails forces rails, ?free forces free; V remembers the last choice
+    const Qs = new URLSearchParams(location.search); let pref = true;
+    try { const v = localStorage.getItem('3d:freeMode'); if (v != null) pref = JSON.parse(v); } catch {}
+    if (Qs.has('rails')) pref = false; if (Qs.has('free')) pref = true;
+    if (pref) { const iv = setInterval(() => { if (!S.loading && S.r && S.mode === 'drive') { clearInterval(iv); enter(); } }, 300); }
   };
 })();

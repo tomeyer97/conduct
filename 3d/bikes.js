@@ -40,7 +40,8 @@
     const junc = [], zeb = [];
     for (const s of r.steps || []) if (s.type !== 'depart') junc.push(s.d);
     for (const l of r.labels || []) { if (/^(junction|priority_right|stop|give_way|roundabout)$/.test(l.kind)) junc.push(l.d); if (l.kind === 'crossing') zeb.push(l.d); }
-    R = { r, ok, junc, zeb, n }; }
+    const halt = []; for (const s of r.steps || []) if (s.stop || s.type === 'end of road') halt.push(s.d); for (const l of r.labels || []) if (l.kind === 'stop' || l.kind === 'give_way') halt.push(l.d);
+    R = { r, ok, junc, zeb, n, halt }; }
   const suit = d => !!(R && d >= 0 && R.ok[Math.min(R.n - 1, Math.round(d / 10))]);
   function suitRun(a, b) { for (let d = a; d <= b; d += 10) if (!suit(d)) return false; return true; }
   const zebras = () => { const L = window.LIFE, z = L && L.route && L.route.zebras; return z && z.length ? R.zeb.concat(z) : R.zeb; };
@@ -73,7 +74,7 @@
     P.x.set(nx); P.y.set(ny); }
   function slopeAt(d, r) { const a = SIM.terrainAt(Math.max(0, d - 4), r), b = SIM.terrainAt(Math.min(r._len, d + 12), r); return a == null || b == null ? 0 : clamp((b - a) / 16, -0.15, 0.15); }
   function spawnBike(d0, o = {}) {
-    const r = S.r; let end = d0 + 60; while (end < r._len - 60 && end < d0 + 1500 && suit(end + 40)) end += 10;   // rides on until the road stops being suitable
+    const r = S.r; let end = d0 + 60; while (end < r._len - 60 && end < d0 + 1500 && suit(end + 40) && !R.halt.some(h => h > end && h < end + 45)) end += 10;   // rides on until the road stops being suitable (roundabout, 30 zone, motorway) or a STOP / give-way line comes up
     if (o.to) end = o.to;
     const side = halfRoad(d0) - (o.edge ?? rnd(0.6, 0.9)), base = o.speed ?? rnd(15, 25) / 3.6;
     const a = T.spawn({ kind: 'bike', path: { route: r, from: d0, to: end, side }, speed: base, v0: base, tag: 'bikes', atEnd: 'remove' });
@@ -144,7 +145,7 @@
     let near = null; for (const a of T.actors) { if (a.removed || a.kind !== 'bike' || a.P.route !== S.r || a.P.dir <= 0 || a.d == null) continue; const g = a.d - d; if (g > 2 && g < 70 && (!near || a.d < near.d)) near = a; }
     if (!near) return null; const bikes = [near];
     for (let k = 0; k < 3; k++) for (const a of T.actors) if (!a.removed && a.kind === 'bike' && a.P.route === S.r && a.P.dir > 0 && !bikes.includes(a) && bikes.some(b => Math.abs(b.d - a.d) < 16)) bikes.push(a);
-    stats.met++; render();
+    if (!near.bkMet) { near.bkMet = true; stats.met++; render(); }
     return { bikes, st: 'behind', out: false, followT: 0, unsafeT: 0, safeT: 0, why: null, whyT: 0, sigL: null, minClr: Infinity, faults: 0, warns: 0, committed: false, passed: false, inDone: false,
       goodDone: false, hintDone: false, closeF: false, oncF: false, gapMade: false, seeded: false, frontB: 0, rearB: 0, vb: 5, clr: 0, auto: false, passD: 0 }; }
   function eFault(e, msg) { e.faults++; note('fault', msg); }
@@ -176,7 +177,7 @@
         if (hints < 2 && e.followT > 0.5 && !e.hinted && !S.auto) { e.hinted = true; hints++; SIM.toast(free() ? 'Cyclist ahead: stay behind until the road ahead is clear, then pass with 1.5 m' : 'Cyclist ahead: stay behind until the road is clear · A / D move the car left / right', '', 4500); } }
       // commit: starting to pass. Was it the place and the moment for it?
       if (!e.committed && gap < 3 && clr > -0.2) { e.committed = true; e.auto = !!S.auto; e.passD = d; const res = assessE(e, 1.0, !!S.auto);
-        if (res.why && WHY[res.why]) { if (res.why === 'oncoming') e.oncF = true; eFault(e, WHY[res.why]); } }
+        if (res.why && WHY[res.why] && !(res.why === 'oncoming' && e.oncF)) { if (res.why === 'oncoming') e.oncF = true; eFault(e, WHY[res.why]); } }
     }
     if (e.st === 'beside') { if (!e.committed) { e.committed = true; e.auto = !!S.auto; e.passD = d; }
       for (const a of e.bikes) if (front > a.d - BHL && rear < a.d + BHL) { const s = bikeSide(a), c = Math.max((s - BHW) - (side + CAR.hw), (side - CAR.hw) - (s + BHW)); if (c < e.minClr) e.minClr = c;
@@ -218,7 +219,7 @@
         if (ttc < 5 && g < 160) flash(a, 0.6);                                   // "what are you doing in my lane?"
         if ((ttc < 3 || g < 10) && !a._bkBrake) { a._bkBrake = true; a._bkCruise = a.cruise; a.setSpeed(0); flash(a, 2.5);
           if (!a._bkFault && !(E && E.oncF)) { a._bkFault = true; if (E) { E.oncF = true; E.faults++; }
-            note('fault', E && E.committed ? 'Dangerous overtake: the oncoming car had to brake for you' : 'You are in the oncoming lane: the oncoming car had to brake for you'); } }
+            note('fault', E && (E.committed || E.out) ? 'Dangerous overtake: the oncoming car had to brake for you' : 'You are in the oncoming lane: the oncoming car had to brake for you'); } }
       } else if (!crash && !a._bkHit && v + a._v > 1.5) {                        // nose to nose
         a._bkHit = true; if (E) E.faults++; const kmh = Math.round((v + a._v) * 3.6), who = a.kind === 'bike' ? 'cyclist' : a.kind === 'car' ? 'car' : 'vehicle';
         note('fault', `Collision with an oncoming ${who}`, true);
@@ -255,6 +256,8 @@
     const e = E, lane = SIM.laneAt(d);
     if (!S.auto || !e) { if (ap.phase !== 'none') { if (S.auto && ap.phase !== 'follow') sig(null); ap.phase = 'none'; ap.target = null; } return; }
     const SC = window.SCENARIOS; ap.t += dt;
+    // close in on the cyclist gently (1.5 m/s²) and sit 3.5 m + 0.8 s behind it (about 8 m): the traffic guard (2.2 m + 0.7 s, hard braking, "too close") is never needed
+    if (e.st === 'behind' && !e.out) { const g = e.rearB - (d + CAR.front), allow = e.vb + Math.sqrt(3 * Math.max(0, g - (3.5 + 0.8 * e.vb))); if (SIM.v > allow) SIM.v = allow; }
     const go = p => { ap.phase = p; ap.t = 0; };
     switch (ap.phase) {
       case 'none': if (e.st === 'behind' && e.rearB - (d + CAR.front) < 30) go('follow'); break;
@@ -279,7 +282,7 @@
     const r = S.r; if (!r || !R || R.r !== r || S.loading) return; if (S.mode !== 'drive') return;
     flashTick(S.paused ? 0 : dt); if (S.paused || dt <= 0) return; tNow += dt;
     const d = SIM.d, v = SIM.v, F = window.FREEDRIVE, fr = free();
-    if (Math.abs(d - lastD) > 60) { clearAll(); S.lateral = 0; retry = 0; if (nextIn < 150) nextIn = 150; }   // jumped (N / B / J / Home)
+    if (Math.abs(d - lastD) > 60) { clearAll(); S.lateral = 0; retry = 0; if (nextIn < 150) nextIn = 150; lastD = d; }   // jumped (N / B / J / Home): not driven distance
     const moved = Math.max(0, d - lastD); lastD = d;
     const side = fr ? F.offset : SIM.laneAt(d) + S.lateral;
     // cyclists pedal slower uphill, faster downhill
@@ -308,7 +311,8 @@
     spawn: (d, o) => spawnEncounter(d, o || {}), oncoming: (d, o) => spawnOncoming(d, o || {}),
     assess: (margin, auto) => (E ? assessE(E, margin, auto) : null), suitable: d => suit(d),
     clear: () => clearAll(), _tick: dt => tick(dt),
-    _probe(d, auto = true) { const d0 = S.d, v0 = S.v; S.d = d; S.v = 5.5; let res; try { res = assessE({ frontB: d + CAR.front + 6 + BLEN, rearB: d + CAR.front + 6, vb: 5.5, out: false }, 2.5, auto); } finally { S.d = d0; S.v = v0; } return res; },   // (tests) would overtaking be safe at d, following 6 m behind a 20 km/h cyclist? _schedule: m => { nextIn = m; retry = 0; },
+    _probe(d, auto = true) { const d0 = S.d, v0 = S.v; S.d = d; S.v = 5.5; let res; try { res = assessE({ frontB: d + CAR.front + 6 + BLEN, rearB: d + CAR.front + 6, vb: 5.5, out: false }, 2.5, auto); } finally { S.d = d0; S.v = v0; } return res; },   // (tests) would overtaking be safe at d, following 6 m behind a 20 km/h cyclist?
+    _schedule: m => { nextIn = m; retry = 0; },
     init(sim) {
       SIM = sim; S = SIM.state; T = window.TRAFFIC; C = SIM.Cesium; if (!T) { console.warn('bikes: no TRAFFIC'); return; }
       try { flashImg = flashCanvas(); flashBB = SIM.viewer.scene.primitives.add(new C.BillboardCollection()); } catch (e) { console.warn('bikes: headlight flash off', e); }

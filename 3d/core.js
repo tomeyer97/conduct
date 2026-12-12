@@ -205,7 +205,9 @@
     return { ic, txt };
   }
   const fmtD = m => m < 1000 ? `${Math.max(0, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`;
-  function limitAt(r, d) { let v = null; for (const x of r.speed || []) if (x.d <= d + 5) v = x.v; return v; }
+  function baseLimitAt(r, d) { let v = null; for (const x of r.speed || []) if (x.d <= d + 5) v = x.v; return v; }
+  let limitFn = null;   // roadworks: temporary limit override (SIM.limitOverride); fn(d, route, baseLimit) -> km/h or null
+  function limitAt(r, d) { const v = baseLimitAt(r, d); if (limitFn) { try { const o = limitFn(d, r, v); if (o != null) return o; } catch (e) { console.error(e); } } return v; }
 
   // coach (advice.js keyed by position + heading)
   const ADV = window.ADVICE && window.ADVICE.pts && window.ADVICE.pts.length ? window.ADVICE : null, advGrid = new Map();
@@ -384,7 +386,7 @@
     else if (m.type === 'jumpTurn') { const t = S.r.turns[m.n]; if (t) { S.d = Math.max(0, t.d - approachOf(t)); S.v = Math.min(S.v, 8); } }
     else if (m.type === 'jumpTo') { const r = S.r; let b = 0, bd = Infinity; for (let j = 0; j < r.line.length; j++) { const dd = dist(r.line[j], [m.lng, m.lat]); if (dd < bd) { bd = dd; b = j; } } S.d = r._cum[b]; S.v = Math.min(S.v, 8); }
     else if (m.type === 'key' && typeof m.key === 'string') { const ev = { key: m.key, preventDefault() {} }; onKey(ev, true);
-      const k = m.key.toLowerCase(); if (k === 'w' || k === 's' || k === 'arrowup' || k === 'arrowdown') { clearTimeout(pulse[k]); pulse[k] = setTimeout(() => onKey(ev, false), 600); } }   // key-repeat from the map window keeps it held
+      const k = m.key.toLowerCase(); if (k === 'w' || k === 's' || k === 'arrowup' || k === 'arrowdown' || k === 'a' || k === 'd' || k === 'arrowleft' || k === 'arrowright' /* bikes: A / D are held keys now */) { clearTimeout(pulse[k]); pulse[k] = setTimeout(() => onKey(ev, false), 600); } }   // key-repeat from the map window keeps it held
   } catch (e) { console.error(e); } };
   function slowTick(dt) { bcT -= dt; if (bcT > 0) return; bcT = 0.2; updateMini(); sendPos(); warmAhead(); }
 
@@ -441,6 +443,7 @@
     pointAt: (d, r = S.r) => pointAt(r, d), headingAt: (d, r = S.r) => headingAt(r, d), terrainAt: (d, r = S.r) => terrainAt(r, d),
     cartAt: (d, side = 0, up = 0, r = S.r) => cartAt(r, d, side, up),   // Cartesian3 on the road surface (side: + = right of centreline)
     limitAt: (d, r = S.r) => limitAt(r, d), dist, bearing,
+    baseLimitAt: (d, r = S.r) => baseLimitAt(r, d), limitOverride(fn) { limitFn = typeof fn === 'function' ? fn : null; },   // roadworks: the signed limit without / a hook for temporary limits (road works)
     // ground height at lon/lat: terrain under the route if known, else the loaded terrain tile
     onBridge: (d, r = S.r) => onBridge(r, d),   // true if d (m along route r) is on a bridge span
     groundAt(lon, lat, r, d) {
@@ -480,7 +483,7 @@
       addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e => onKey(e, false));
       addEventListener('blur', () => { S.keys.w = S.keys.s = S.keys.left = S.keys.right = false; });   // bikes: + left / right
       initMouseLook(); initMini();
-      for (const m of [window.SETTINGS, window.WEATHER, window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.LIFE, window.AUDIO, window.VOICE_FR, window.EXAMINER, window.CALMUI, window.COCKPIT, window.FREEDRIVE, window.SIGNALS /* signals: */, window.BIKES /* bikes: */]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
+      for (const m of [window.SETTINGS, window.WEATHER, window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.LIFE, window.AUDIO, window.VOICE_FR, window.EXAMINER, window.CALMUI, window.COCKPIT, window.FREEDRIVE, window.SIGNALS /* signals: */, window.BIKES /* bikes: */, window.ROADWORKS /* roadworks: last, its panel block wraps the others */]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
       say('Measuring the road…');
       await selectRoute(S.ri, 0);
       let last = performance.now();

@@ -197,5 +197,44 @@
   "Bien. On attend le bon moment.",
   "Voilà. On reste derrière tant que ce n'est pas sûr.",
   "C'est juste. La patience, derrière un cycliste."
+ ],
+ "works_speed": [
+  "Il y a des ouvriers ! Ralentissez !",
+  "Zone de chantier : la limite, pas plus !",
+  "C'est un chantier, ici ! Vous avez vu le panneau ?",
+  "Trop vite dans le chantier ! Levez le pied, tout de suite !"
+ ],
+ "works_red": [
+  "C'était rouge ! Vous n'avez pas vu le feu de chantier ?",
+  "Le feu de chantier était rouge ! On s'arrête à la ligne !",
+  "Rouge, c'est rouge. Même un feu provisoire !"
+ ],
+ "works_flagman": [
+  "L'ouvrier vous a dit d'attendre !",
+  "Il vous montrait STOP ! Vous devez lui obéir !",
+  "On attend le signe de l'ouvrier avant de passer !"
+ ],
+ "works_close": [
+  "Attention aux ouvriers ! Écartez-vous !",
+  "Vous passez beaucoup trop près des ouvriers !",
+  "À côté des ouvriers, on roule au pas !"
+ ],
+ "works_overtake": [
+  "On ne dépasse pas dans un chantier !",
+  "Pas de dépassement ici ! Restez derrière !"
+ ],
+ "works_good": [
+  "Bien, prudent au chantier.",
+  "Voilà. C'est comme ça qu'on passe un chantier.",
+  "Bien. Vous avez ralenti à temps."
+ ],
+ "works_ahead": [
+  "Attention, chantier devant.",
+  "Il y a des travaux, là devant. Anticipez.",
+  "Chantier dans deux cents mètres."
+ ],
+ "works_amber": [
+  "À l'orange, on s'arrête si on peut. Vous pouviez.",
+  "C'était orange. Il fallait s'arrêter."
  ]
 }

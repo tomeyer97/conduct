@@ -1,88 +1,131 @@
 {
-  "_note": "Examiner reactions (Vaud exam, French, 'vous', stern male). Category -> lines; one is picked at random (never the same twice in a row). 'escalate' lines play after repeated faults.",
-  "speeding": [
-    "Mais qu'est-ce que vous faites ?! Regardez la vitesse !",
-    "Trop vite ! Ralentissez, tout de suite !",
-    "Vous avez vu le panneau ? Vous êtes trop rapide !",
-    "La vitesse, monsieur ! La vitesse !",
-    "On n'est pas sur un circuit ! Ralentissez !"
-  ],
-  "speeding_bad": [
-    "Mais vous êtes fou ?! Vous roulez beaucoup trop vite !",
-    "Là, c'est un retrait de permis ! Levez le pied !"
-  ],
-  "stop": [
-    "STOP ! On s'arrête complètement au stop !",
-    "Arrêt complet ! Les roues doivent s'immobiliser !",
-    "Vous n'avez pas marqué le stop ! C'est éliminatoire, ça !"
-  ],
-  "look": [
-    "Et vous regardez quand, à gauche et à droite ?",
-    "Regardez ! Gauche, droite, gauche, avant de partir !",
-    "Vous partez sans regarder ?!"
-  ],
-  "priority": [
-    "La priorité de droite ! Vous ne l'avez pas vue ?!",
-    "Attention ! Il avait la priorité !",
-    "Vous lui coupez la route ! Il était prioritaire !"
-  ],
-  "roundabout": [
-    "Au giratoire, on cède le passage à gauche !",
-    "Attention au véhicule dans le giratoire !"
-  ],
-  "pedestrian": [
-    "Le piéton ! Arrêtez-vous !",
-    "Il y a quelqu'un sur le passage ! Freinez !",
-    "Vous devez laisser passer le piéton !"
-  ],
-  "signal": [
-    "Le clignotant !",
-    "Vous ne mettez pas le clignotant ?",
-    "Clignotant, s'il vous plaît ! Avant de tourner !"
-  ],
-  "signal_wrong": [
-    "Mauvais clignotant ! Vous tournez de l'autre côté !"
-  ],
-  "late": [
-    "Freinez ! Freinez !!",
-    "Beaucoup trop tard ! Il faut anticiper !",
-    "Anticipez ! Vous freinez toujours au dernier moment !"
-  ],
-  "collision": [
-    "STOP ! Arrêtez la voiture !",
-    "Là, l'examen est terminé. On rentre.",
-    "Mais enfin ! Vous l'avez touché !"
-  ],
-  "distance": [
-    "Gardez vos distances ! Deux secondes !",
-    "Vous êtes beaucoup trop près !"
-  ],
-  "merge": [
-    "Accélérez sur la voie d'accélération ! Il faut s'insérer à la vitesse du trafic !",
-    "Le rétroviseur, l'angle mort ! Avant de vous insérer !"
-  ],
-  "keepright": [
-    "Serrez à droite !",
-    "Vous êtes au milieu de la route ! À droite !"
-  ],
-  "generic": [
-    "Non, non, non !",
-    "Concentrez-vous !",
-    "Qu'est-ce que c'était, ça ?"
-  ],
-  "escalate": [
-    "Écoutez, si ça continue comme ça, on arrête l'examen.",
-    "Encore une faute comme ça et c'est terminé.",
-    "Respirez. Et concentrez-vous, maintenant."
-  ],
-  "good": [
-    "Bien.",
-    "C'est bien.",
-    "D'accord. Continuez comme ça.",
-    "Correct."
-  ],
-  "start": [
-    "Bonjour. On y va. Je vous indique la route, vous suivez mes instructions.",
-    "Bien, on commence. Faites comme d'habitude, je vous guide."
-  ]
+ "_note": "Examiner reactions (Vaud exam, French, 'vous', stern male). Category -> lines; one is picked at random (never the same twice in a row). 'escalate' lines play after repeated faults.",
+ "speeding": [
+  "Mais qu'est-ce que vous faites ?! Regardez la vitesse !",
+  "Trop vite ! Ralentissez, tout de suite !",
+  "Vous avez vu le panneau ? Vous êtes trop rapide !",
+  "La vitesse, monsieur ! La vitesse !",
+  "On n'est pas sur un circuit ! Ralentissez !",
+  "Regardez votre compteur. Maintenant.",
+  "Combien, la limite, ici ?"
+ ],
+ "speeding_bad": [
+  "Mais vous êtes fou ?! Vous roulez beaucoup trop vite !",
+  "Là, c'est un retrait de permis ! Levez le pied !"
+ ],
+ "stop": [
+  "STOP ! On s'arrête complètement au stop !",
+  "Arrêt complet ! Les roues doivent s'immobiliser !",
+  "Vous n'avez pas marqué le stop ! C'est éliminatoire, ça !",
+  "Au stop, on s'arrête. Toujours. Même s'il n'y a personne."
+ ],
+ "look": [
+  "Et vous regardez quand, à gauche et à droite ?",
+  "Regardez ! Gauche, droite, gauche, avant de partir !",
+  "Vous partez sans regarder ?!"
+ ],
+ "priority": [
+  "La priorité de droite ! Vous ne l'avez pas vue ?!",
+  "Attention ! Il avait la priorité !",
+  "Vous lui coupez la route ! Il était prioritaire !",
+  "Et la priorité de droite, alors ?"
+ ],
+ "roundabout": [
+  "Au giratoire, on cède le passage à gauche !",
+  "Attention au véhicule dans le giratoire !"
+ ],
+ "pedestrian": [
+  "Le piéton ! Arrêtez-vous !",
+  "Il y a quelqu'un sur le passage ! Freinez !",
+  "Vous devez laisser passer le piéton !"
+ ],
+ "signal": [
+  "Le clignotant !",
+  "Vous ne mettez pas le clignotant ?",
+  "Clignotant, s'il vous plaît ! Avant de tourner !",
+  "Je ne savais pas que vous alliez tourner. Le clignotant sert à ça."
+ ],
+ "signal_wrong": [
+  "Mauvais clignotant ! Vous tournez de l'autre côté !"
+ ],
+ "late": [
+  "Freinez ! Freinez !!",
+  "Beaucoup trop tard ! Il faut anticiper !",
+  "Anticipez ! Vous freinez toujours au dernier moment !"
+ ],
+ "collision": [
+  "STOP ! Arrêtez la voiture !",
+  "Là, l'examen est terminé. On rentre.",
+  "Mais enfin ! Vous l'avez touché !"
+ ],
+ "distance": [
+  "Gardez vos distances ! Deux secondes !",
+  "Vous êtes beaucoup trop près !"
+ ],
+ "merge": [
+  "Accélérez sur la voie d'accélération ! Il faut s'insérer à la vitesse du trafic !",
+  "Le rétroviseur, l'angle mort ! Avant de vous insérer !"
+ ],
+ "keepright": [
+  "Serrez à droite !",
+  "Vous êtes au milieu de la route ! À droite !"
+ ],
+ "generic": [
+  "Non, non, non !",
+  "Concentrez-vous !",
+  "Qu'est-ce que c'était, ça ?",
+  "Hmm. Je note.",
+  "Vous êtes sûr de ce que vous faites ?"
+ ],
+ "escalate": [
+  "Écoutez, si ça continue comme ça, on arrête l'examen.",
+  "Encore une faute comme ça et c'est terminé.",
+  "Respirez. Et concentrez-vous, maintenant."
+ ],
+ "good": [
+  "Bien.",
+  "C'est bien.",
+  "D'accord. Continuez comme ça.",
+  "Correct.",
+  "Bon.",
+  "Voilà."
+ ],
+ "start": [
+  "Bonjour. On y va. Je vous indique la route, vous suivez mes instructions.",
+  "Bien, on commence. Faites comme d'habitude, je vous guide."
+ ],
+ "smalltalk": [
+  "Vous habitez dans la région ?",
+  "Il fait pas très chaud aujourd'hui, hein.",
+  "Vous avez pris combien de leçons, en tout ?",
+  "Vous faites quoi, dans la vie ?",
+  "C'est votre voiture, ou celle de l'auto-école ?",
+  "Moi, j'ai passé mon permis en quatre-vingt-sept. Du premier coup.",
+  "Vous connaissez Cossonay ? C'est joli, en été.",
+  "…Bon.",
+  "Hmm. Intéressant.",
+  "Vous écoutez quoi comme musique, en général ?",
+  "Ma fille aussi passe son permis bientôt. Elle conduit… comme vous, un peu.",
+  "On a encore un moment. Détendez-vous. Enfin… pas trop.",
+  "Vous avez déjà conduit sur l'autoroute avant aujourd'hui ?",
+  "Vous savez, la plupart des gens échouent à cause du stress.",
+  "Il y a souvent des tracteurs, par ici. Faites attention.",
+  "Vous avez bien dormi, cette nuit ?",
+  "Je fais ce métier depuis vingt-deux ans.",
+  "Ah, la Venoge… Vous connaissez la chanson de Gilles ?",
+  "Vous prenez le train, d'habitude ? La gare de Cossonay est pratique.",
+  "Hmm hmm.",
+  "Continuez comme ça. Pour l'instant.",
+  "Vous êtes nerveux ? Vous serrez beaucoup le volant."
+ ],
+ "too_slow": [
+  "Vous pouvez rouler un peu plus vite, hein. La limite, c'est pas un conseil.",
+  "On n'est pas à un enterrement. Avancez.",
+  "Vous gênez le trafic, là. Adaptez votre vitesse."
+ ],
+ "hard_brake": [
+  "Doucement ! Je ne suis pas un sac de patates !",
+  "Ouh là ! Freinez progressivement, s'il vous plaît.",
+  "Anticipez, et vous n'aurez pas besoin de freiner comme ça."
+ ]
 }

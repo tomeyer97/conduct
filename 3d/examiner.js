@@ -18,6 +18,9 @@
     [/speed|too fast|km\/h over/i, 'speeding'],
   ];
   let L = null, on = true, last = {}, faults = [], lastAny = 0, startedFor = null, overSince = 0, lastSpeedLine = 0;
+  let lastVoice = performance.now(), talkAfter = 45000 + Math.random() * 35000, slowSince = 0, lastSlow = 0, lastBrake = 0, prevV = 0;
+  const bag = {};   // small talk: a shuffled bag, so every line comes once before any repeats
+  const fromBag = cat => { const arr = L && L[cat]; if (!arr) return null; if (!bag[cat] || !bag[cat].length) bag[cat] = [...arr].sort(() => Math.random() - 0.5); return bag[cat].pop(); };
   try { on = JSON.parse(localStorage.getItem('3d:examiner') ?? 'true'); } catch {}
   const pick = cat => { const arr = L && L[cat]; if (!arr || !arr.length) return null; let i, n = 0; do { i = Math.floor(Math.random() * arr.length); } while (arr.length > 1 && i === last[cat] && ++n < 5); last[cat] = i; return arr[i]; };
   function say(cat, urgent = true) {
@@ -46,6 +49,21 @@
         const S = SIM.state; if (!SIM.route || S.paused) return;
         if (!S.auto && startedFor !== SIM.route.id && SIM.v > 2) { startedFor = SIM.route.id; if (SIM.d < 150) say('start', false); }
         const lim = SIM.limitAt(SIM.d), kmh = SIM.v * 3.6, now = performance.now();
+        // any speech (directions or reactions) resets the silence timer
+        if (window.VOICE_FR && VOICE_FR.busy) lastVoice = now;
+        const r = SIM.route, nt = r && r.turns.find(t => t.d > SIM.d + 2), calm = !nt || nt.d - SIM.d > 250;
+        const scenarioActive = !!document.querySelector('#scen .scRow b[style*="ffb020"]');
+        // awkward small talk after a long silence, only when nothing demanding is coming
+        if (on && !S.auto && SIM.v > 4 && calm && !scenarioActive && now - lastVoice > talkAfter && now - lastAny > 20000) {
+          const line = fromBag('smalltalk'); if (line && window.VOICE_FR) { VOICE_FR.say(line, false); lastVoice = now; lastAny = now; talkAfter = 40000 + Math.random() * 50000; }
+        }
+        // harsh braking (> 6.5 m/s²), not when an emergency was the right call (fault toasts handle those)
+        const dec = (prevV - SIM.v) / Math.max(dt, 0.016); prevV = SIM.v;
+        if (!S.auto && dec > 6.5 && SIM.v > 1 && now - lastBrake > 30000 && !scenarioActive) { lastBrake = now; say('hard_brake'); }
+        // far too slow on a clear road (under 60 % of a ≥ 50 limit for 8 s, no turn within 150 m, nobody right ahead)
+        const blocked = window.TRAFFIC && TRAFFIC.actors && TRAFFIC.actors.some(a => !a.removed && a.d != null && a.d > SIM.d && a.d - SIM.d < 70 && a.P && a.P.route === r && a.P.dir > 0);
+        const slowOk = lim >= 50 && !S.auto && SIM.v > 1.5 && kmh < lim * 0.6 && (!nt || nt.d - SIM.d > 150) && !blocked && !scenarioActive;
+        if (slowOk) { if (!slowSince) slowSince = now; if (now - slowSince > 8000 && now - lastSlow > 45000) { lastSlow = now; say('too_slow', false); } } else slowSince = 0;
         if (!lim || S.auto || kmh <= lim + 5) { overSince = 0; return; }
         if (!overSince) overSince = now;
         if (now - overSince > 1500 && now - lastSpeedLine > 15000) { lastSpeedLine = now; say(kmh > lim + 20 ? 'speeding_bad' : 'speeding'); }

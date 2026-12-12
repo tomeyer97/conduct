@@ -1,0 +1,553 @@
+[
+ {
+  "route": "L-TOWN",
+  "d": 13,
+  "kind": "note",
+  "text": "Leave TCS: turn right onto Ch. du Grand-Verney, keep right",
+  "sev": 1,
+  "lat": 46.620719,
+  "lon": 6.506513
+ },
+ {
+  "route": "L-TOWN",
+  "d": 80,
+  "kind": "lane",
+  "text": "STOP line painted ahead; keep right of the traffic island",
+  "sev": 1,
+  "lat": 46.620861,
+  "lon": 6.505662
+ },
+ {
+  "route": "L-TOWN",
+  "d": 94,
+  "kind": "stop",
+  "text": "STOP at Route de Dizy: wheels fully stopped, look left-right-left, turn left",
+  "sev": 3,
+  "lat": 46.620833,
+  "lon": 6.505489
+ },
+ {
+  "route": "L-TOWN",
+  "d": 130,
+  "kind": "hazard",
+  "text": "Bus depot and garden centre exits on the left: vehicles may pull out",
+  "sev": 1,
+  "lat": 46.620553,
+  "lon": 6.505594
+ },
+ {
+  "route": "L-TOWN",
+  "d": 430,
+  "kind": "speed",
+  "v": 50,
+  "text": "'Cossonay' town sign with 50 sign: slow to 50 before roundabout",
+  "sev": 2,
+  "lat": 46.6188,
+  "lon": 6.508021
+ },
+ {
+  "route": "L-TOWN",
+  "d": 454,
+  "kind": "roundabout",
+  "text": "Roundabout: give way to traffic on it, exit to Rue de la Sarraz",
+  "sev": 2,
+  "lat": 46.618718,
+  "lon": 6.50831
+ },
+ {
+  "route": "L-TOWN",
+  "d": 530,
+  "kind": "hazard",
+  "text": "Uphill bend between walls, view limited; keep right, bus route",
+  "sev": 1,
+  "lat": 46.618057,
+  "lon": 6.508363
+ },
+ {
+  "route": "L-TOWN",
+  "d": 740,
+  "kind": "crossing",
+  "text": "Zebra right after the side road/car park on the left: watch pedestrians",
+  "sev": 2,
+  "lat": 46.616279,
+  "lon": 6.507513
+ },
+ {
+  "route": "L-TOWN",
+  "d": 800,
+  "kind": "hazard",
+  "text": "Old town: parked cars on left, many zebras, pedestrians; go slowly",
+  "sev": 2,
+  "lat": 46.615743,
+  "lon": 6.507425
+ },
+ {
+  "route": "L-TOWN",
+  "d": 860,
+  "kind": "junction",
+  "text": "Side street and square on the left: watch cars and bikes emerging",
+  "sev": 1,
+  "lat": 46.615205,
+  "lon": 6.507374
+ },
+ {
+  "route": "L-TOWN",
+  "d": 975,
+  "kind": "crossing",
+  "text": "Zebra at the corner right before the mini-roundabout",
+  "sev": 2,
+  "lat": 46.614183,
+  "lon": 6.507227
+ },
+ {
+  "route": "L-TOWN",
+  "d": 988,
+  "kind": "roundabout",
+  "text": "Mini-roundabout: give way to traffic on it, turn left (Rue des Etangs)",
+  "sev": 2,
+  "lat": 46.614077,
+  "lon": 6.507155
+ },
+ {
+  "route": "L-TOWN",
+  "d": 1094,
+  "kind": "roundabout",
+  "text": "Mini-roundabout: give way, go straight on into Route de Lausanne",
+  "sev": 2,
+  "lat": 46.613637,
+  "lon": 6.508326
+ },
+ {
+  "route": "L-TOWN",
+  "d": 1100,
+  "kind": "crossing",
+  "text": "Zebra just after the mini-roundabout exit",
+  "sev": 2,
+  "lat": 46.61361,
+  "lon": 6.508393
+ },
+ {
+  "route": "L-TOWN",
+  "d": 1200,
+  "kind": "hazard",
+  "text": "Downhill between stone walls, side exits on right: keep right, control speed",
+  "sev": 1,
+  "lat": 46.61325,
+  "lon": 6.509591
+ },
+ {
+  "route": "L-TOWN",
+  "d": 1460,
+  "kind": "note",
+  "text": "Leaving Cossonay: priority-road sign, rural limit 80 after town-end sign",
+  "sev": 2,
+  "lat": 46.611886,
+  "lon": 6.512312
+ },
+ {
+  "route": "L-TOWN",
+  "d": 2700,
+  "kind": "hazard",
+  "text": "Long downhill bends towards Penthalaz: keep right, watch oncoming trucks",
+  "sev": 1,
+  "lat": 46.603441,
+  "lon": 6.522474
+ },
+ {
+  "route": "L-TOWN",
+  "d": 3070,
+  "kind": "note",
+  "text": "Entering Penthalaz (mill buildings): back to 50 km/h",
+  "sev": 2,
+  "lat": 46.605399,
+  "lon": 6.522099
+ },
+ {
+  "route": "L-TOWN",
+  "d": 3120,
+  "kind": "sign",
+  "text": "Roundabout ahead in 100 m: follow 'Lausanne'",
+  "sev": 2,
+  "lat": 46.605838,
+  "lon": 6.521961
+ },
+ {
+  "route": "L-TOWN",
+  "d": 3160,
+  "kind": "hazard",
+  "text": "Under the footbridge: road bends, trucks from the mill",
+  "sev": 1,
+  "lat": 46.606192,
+  "lon": 6.521885
+ },
+ {
+  "route": "L-TOWN",
+  "d": 3240,
+  "kind": "roundabout",
+  "text": "Small roundabout in Penthalaz: give way, take exit 'Gare CFF / Gollion'",
+  "sev": 2,
+  "lat": 46.606612,
+  "lon": 6.522639
+ },
+ {
+  "route": "L-TOWN",
+  "d": 3265,
+  "kind": "sign",
+  "text": "Follow 'Gare CFF / Gollion' sign; zebras and cyclists around",
+  "sev": 1,
+  "lat": 46.606609,
+  "lon": 6.522939
+ },
+ {
+  "route": "L-TOWN",
+  "d": 3400,
+  "kind": "crossing",
+  "text": "Zebra at the station bus terminal: buses and pedestrians crossing",
+  "sev": 2,
+  "lat": 46.605942,
+  "lon": 6.52319
+ },
+ {
+  "route": "L-TOWN",
+  "d": 3500,
+  "kind": "hazard",
+  "text": "Mill loading area: lorries reversing and turning, slow down",
+  "sev": 2,
+  "lat": 46.605053,
+  "lon": 6.523047
+ },
+ {
+  "route": "L-TOWN",
+  "d": 3700,
+  "kind": "hazard",
+  "text": "Narrow road along the railway yard: keep right, oncoming trucks",
+  "sev": 1,
+  "lat": 46.603506,
+  "lon": 6.524149
+ },
+ {
+  "route": "L-TOWN",
+  "d": 4000,
+  "kind": "hazard",
+  "text": "Warning triangle: danger ahead, bend between garage and embankment",
+  "sev": 1,
+  "lat": 46.600859,
+  "lon": 6.524844
+ },
+ {
+  "route": "L-TOWN",
+  "d": 4390,
+  "kind": "junction",
+  "text": "Crossroads near railway bridge: check side roads, stay on main road",
+  "sev": 2,
+  "lat": 46.59779,
+  "lon": 6.526891
+ },
+ {
+  "route": "L-TOWN",
+  "d": 4401,
+  "kind": "note",
+  "text": "Leaving Penthalaz built-up area: rural limit 80",
+  "sev": 2,
+  "lat": 46.597691,
+  "lon": 6.5269
+ },
+ {
+  "route": "L-TOWN",
+  "d": 4700,
+  "kind": "hazard",
+  "text": "'En Crausaz': narrow lane past farm wall and hedge, no centre line",
+  "sev": 2,
+  "lat": 46.59502,
+  "lon": 6.526671
+ },
+ {
+  "route": "L-TOWN",
+  "d": 5400,
+  "kind": "hazard",
+  "text": "Rural Route de Crausaz: farm vehicles, cyclists; keep right",
+  "sev": 1,
+  "lat": 46.590638,
+  "lon": 6.521069
+ },
+ {
+  "route": "L-TOWN",
+  "d": 6150,
+  "kind": "hazard",
+  "text": "Warning sign before Gollion: slow down for the village",
+  "sev": 1,
+  "lat": 46.586851,
+  "lon": 6.513084
+ },
+ {
+  "route": "L-TOWN",
+  "d": 6240,
+  "kind": "hazard",
+  "text": "Gollion village: narrow street between walls, blind corner ahead",
+  "sev": 2,
+  "lat": 46.586251,
+  "lon": 6.512298
+ },
+ {
+  "route": "L-TOWN",
+  "d": 6267,
+  "kind": "stop",
+  "text": "STOP marked on the road at Rue de Mussel: full stop, then turn right",
+  "sev": 3,
+  "lat": 46.586045,
+  "lon": 6.512111
+ },
+ {
+  "route": "L-TOWN",
+  "d": 6350,
+  "kind": "hazard",
+  "text": "Rue de Mussel: narrow, postbus route, parked cars; give way when needed",
+  "sev": 2,
+  "lat": 46.585986,
+  "lon": 6.511314
+ },
+ {
+  "route": "L-TOWN",
+  "d": 6432,
+  "kind": "give_way",
+  "text": "Give way at Route de Morges, then turn right",
+  "sev": 2,
+  "lat": 46.586358,
+  "lon": 6.510388
+ },
+ {
+  "route": "L-TOWN",
+  "d": 6520,
+  "kind": "crossing",
+  "text": "Yellow zebra by Gollion 'Grande salle' bus stop",
+  "sev": 2,
+  "lat": 46.587016,
+  "lon": 6.510058
+ },
+ {
+  "route": "L-TOWN",
+  "d": 6620,
+  "kind": "hazard",
+  "text": "Traffic island at Gollion exit: keep right of it",
+  "sev": 1,
+  "lat": 46.587895,
+  "lon": 6.510324
+ },
+ {
+  "route": "L-TOWN",
+  "d": 7400,
+  "kind": "hazard",
+  "text": "Narrow section between guardrails: keep right, no overtaking",
+  "sev": 1,
+  "lat": 46.594797,
+  "lon": 6.511389
+ },
+ {
+  "route": "L-TOWN",
+  "d": 7821,
+  "kind": "note",
+  "text": "Entering Allens: 50 km/h",
+  "sev": 2,
+  "lat": 46.598536,
+  "lon": 6.510614
+ },
+ {
+  "route": "L-TOWN",
+  "d": 7950,
+  "kind": "hazard",
+  "text": "Bollard island at Allens entry: keep right, slow down",
+  "sev": 2,
+  "lat": 46.599626,
+  "lon": 6.510071
+ },
+ {
+  "route": "L-TOWN",
+  "d": 8160,
+  "kind": "crossing",
+  "text": "Zebra at the Allens junction: watch pedestrians",
+  "sev": 2,
+  "lat": 46.601493,
+  "lon": 6.510243
+ },
+ {
+  "route": "L-TOWN",
+  "d": 8267,
+  "kind": "note",
+  "text": "Leaving Allens: back to 80",
+  "sev": 1,
+  "lat": 46.602189,
+  "lon": 6.509399
+ },
+ {
+  "route": "L-TOWN",
+  "d": 8700,
+  "kind": "speed",
+  "v": 50,
+  "text": "'Cossonay' town sign with 50 sign",
+  "sev": 2,
+  "lat": 46.605492,
+  "lon": 6.507372
+ },
+ {
+  "route": "L-TOWN",
+  "d": 8820,
+  "kind": "hazard",
+  "text": "Construction site on the left: site vehicles, rough road surface",
+  "sev": 1,
+  "lat": 46.606552,
+  "lon": 6.507663
+ },
+ {
+  "route": "L-TOWN",
+  "d": 9040,
+  "kind": "hazard",
+  "text": "Warning sign ahead; yellow centre line, side exits: keep right",
+  "sev": 1,
+  "lat": 46.608525,
+  "lon": 6.507819
+ },
+ {
+  "route": "L-TOWN",
+  "d": 9200,
+  "kind": "school",
+  "text": "Collège du Pré aux Moines: children, several zebras; be ready to stop",
+  "sev": 2,
+  "lat": 46.609957,
+  "lon": 6.507812
+ },
+ {
+  "route": "L-TOWN",
+  "d": 9500,
+  "kind": "lane",
+  "text": "Hatched area and island before junction: stay in your lane",
+  "sev": 1,
+  "lat": 46.612624,
+  "lon": 6.508406
+ },
+ {
+  "route": "L-TOWN",
+  "d": 9568,
+  "kind": "sign",
+  "text": "Signs 'Lausanne / Vallorbe / La Sarraz' at the mini-roundabout",
+  "sev": 1,
+  "lat": 46.613233,
+  "lon": 6.508336
+ },
+ {
+  "route": "L-TOWN",
+  "d": 9573,
+  "kind": "roundabout",
+  "text": "Mini-roundabout: give way to traffic on it, turn left (Rue des Etangs)",
+  "sev": 2,
+  "lat": 46.613278,
+  "lon": 6.508334
+ },
+ {
+  "route": "L-TOWN",
+  "d": 9620,
+  "kind": "crossing",
+  "text": "Yellow zebra right after turning into Rue des Etangs",
+  "sev": 2,
+  "lat": 46.613664,
+  "lon": 6.50827
+ },
+ {
+  "route": "L-TOWN",
+  "d": 9665,
+  "kind": "hazard",
+  "text": "Car park entrances and pedestrians on Rue des Etangs",
+  "sev": 1,
+  "lat": 46.613835,
+  "lon": 6.507737
+ },
+ {
+  "route": "L-TOWN",
+  "d": 9679,
+  "kind": "roundabout",
+  "text": "Mini-roundabout: give way, turn right into Grand'Rue",
+  "sev": 2,
+  "lat": 46.613887,
+  "lon": 6.50757
+ },
+ {
+  "route": "L-TOWN",
+  "d": 9800,
+  "kind": "crossing",
+  "text": "Zebra in Grand'Rue: parked cars hide pedestrians",
+  "sev": 2,
+  "lat": 46.614767,
+  "lon": 6.507343
+ },
+ {
+  "route": "L-TOWN",
+  "d": 9900,
+  "kind": "crossing",
+  "text": "Zebra on Grand'Rue: buses come down this street",
+  "sev": 2,
+  "lat": 46.615665,
+  "lon": 6.507416
+ },
+ {
+  "route": "L-TOWN",
+  "d": 10000,
+  "kind": "lane",
+  "text": "Road widens uphill: keep right lane, watch side exits",
+  "sev": 1,
+  "lat": 46.616557,
+  "lon": 6.507572
+ },
+ {
+  "route": "L-TOWN",
+  "d": 10100,
+  "kind": "hazard",
+  "text": "Uphill bend between walls: limited view, keep right",
+  "sev": 1,
+  "lat": 46.617405,
+  "lon": 6.507984
+ },
+ {
+  "route": "L-TOWN",
+  "d": 10180,
+  "kind": "give_way",
+  "text": "Approaching roundabout: give way to traffic on it",
+  "sev": 2,
+  "lat": 46.618068,
+  "lon": 6.508365
+ },
+ {
+  "route": "L-TOWN",
+  "d": 10208,
+  "kind": "roundabout",
+  "text": "Roundabout: 2nd exit Route de Dizy, signal right before exit",
+  "sev": 2,
+  "lat": 46.618318,
+  "lon": 6.508405
+ },
+ {
+  "route": "L-TOWN",
+  "d": 10455,
+  "kind": "note",
+  "text": "Leaving Cossonay on Route de Dizy: speed sign on right, check new limit",
+  "sev": 1,
+  "lat": 46.619308,
+  "lon": 6.506338
+ },
+ {
+  "route": "L-TOWN",
+  "d": 10570,
+  "kind": "junction",
+  "text": "Turn right into Ch. du Grand-Verney: slow, indicate, check cyclists",
+  "sev": 2,
+  "lat": 46.620266,
+  "lon": 6.50577
+ },
+ {
+  "route": "L-TOWN",
+  "d": 10655,
+  "kind": "note",
+  "text": "Turn left into TCS: buses from depot opposite, check oncoming",
+  "sev": 1,
+  "lat": 46.62086,
+  "lon": 6.505667
+ }
+]

@@ -49,7 +49,7 @@
   "route": "L-A1-N",
   "d": 454,
   "kind": "roundabout",
-  "text": "Roundabout: give way to traffic on it, 1st exit, indicate right",
+  "text": "Roundabout: give way to traffic on it, exit to Rue de la Sarraz",
   "sev": 2,
   "lat": 46.618718,
   "lon": 6.50831
@@ -557,6 +557,15 @@
   "sev": 2,
   "lat": 46.630942,
   "lon": 6.525568
+ },
+ {
+  "route": "L-A1-N",
+  "d": 19066,
+  "kind": "priority_right",
+  "text": "Lussery junction without priority signs: give way to traffic from the right",
+  "sev": 3,
+  "lat": 46.630501,
+  "lon": 6.524992
  },
  {
   "route": "L-A1-N",

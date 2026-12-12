@@ -147,8 +147,8 @@ for (const r of routes) {
       const src = routes.find(x => x.id === v.route);
       const sp = src ? passes(src, P, 40).sort((a, b) => Math.abs(a.d - v.d) - Math.abs(b.d - v.d))[0] : null;
       for (const p of passes(r, P, 25)) {
-        if (r.id !== v.route) {
-          // share another route's label only if we arrive AND leave the same way (turn-specific advice must match)
+        if (r.id === v.route && sp && p.d === sp.d) { /* the label's own pass */ } else {
+          // other passes (or other routes) only if we arrive AND leave the same way (turn-specific advice must match)
           if (!sp) continue;
           if (angDiff(hdg(r, p.d - 30, p.d), hdg(src, sp.d - 30, sp.d)) > 45) continue;
           if (angDiff(hdg(r, p.d, p.d + 40), hdg(src, sp.d, sp.d + 40)) > 45) continue;

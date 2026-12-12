@@ -11,7 +11,7 @@ const args = process.argv.slice(2), opt = k => { const i = args.indexOf(k); retu
 const VOICE = opt('--voice') || 'onwK4e9ZLuTAKqWW03F9';            // a deep, calm male premade voice; multilingual model speaks French
 const MODEL = opt('--model') || 'eleven_multilingual_v2';
 // load routes + the phrase builder exactly as the apps use them
-global.window = {}; global.localStorage = { getItem: () => null, setItem() {} };
+global.window = {}; global.localStorage = { getItem: () => null, setItem() {} }; global.document = { scripts: [] }; global.performance = global.performance || { now: () => Date.now() };
 eval(readFileSync(root + 'routes.js', 'utf8')); eval(readFileSync(root + 'voice-fr.js', 'utf8'));
 const V = window.VOICE_FR, lines = new Set();
 for (const r of window.ROUTES) {

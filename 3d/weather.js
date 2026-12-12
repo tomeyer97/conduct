@@ -91,11 +91,13 @@ void main() {
   vec4 c = texture(colorTexture, v_textureCoordinates);
   vec3 col = c.rgb;
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(vec3(lum), col, u_sat) * (0.42 + 0.58 * u_light) * u_tint;
+  // lamps (the glow billboards on the traffic: near-white or pure red) keep their colour and cut through the fog much further than the car itself
+  float lamp = max(step(0.97, c.r) * step(0.9, c.g) * step(0.7, c.b), step(0.55, c.r - max(c.g, c.b)) * step(0.75, c.r));
+  col = mix(mix(vec3(lum), col, u_sat) * (0.3 + 0.7 * u_light) * u_tint, c.rgb, lamp);
   float depth = czm_unpackDepth(texture(depthTexture, v_textureCoordinates));
   float dist = 1.0e7;
   if (depth > 0.0 && depth < 1.0) { vec4 ec = czm_windowToEyeCoordinates(gl_FragCoord.xy, depth); dist = length(ec.xyz / ec.w); }
-  float f = 1.0 - exp(-pow(dist * u_visInv * 2.2, 1.3));
+  float f = 1.0 - exp(-pow(dist * u_visInv * 2.2 * (1.0 - 0.62 * lamp), 1.3));
   col = mix(col, u_fog, clamp(f, 0.0, 1.0));
   if (u_rain > 0.01) {
     vec2 uv = v_textureCoordinates * vec2(czm_viewport.z / czm_viewport.w, 1.0);
@@ -125,13 +127,13 @@ void main() {
     s.fillStyle = g; s.beginPath(); s.arc(16, 16, 15, 0, 7); s.fill();
     g = s.createRadialGradient(11, 10, 0, 11, 10, 6); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,0)'); s.fillStyle = g; s.beginPath(); s.arc(11, 10, 6, 0, 7); s.fill();
     const st = document.createElement('style'); st.textContent = `body.fly #wxGlass{display:none!important}
-#wxBadge{font-size:12px;color:#c9d1dc;max-width:250px;line-height:1.3;border-left:1px solid #2a2f3a;padding-left:12px}#wxBadge b{color:#e8eaed;font-size:13px}#wxBadge:empty{display:none}
+#wxBadge{position:absolute;left:12px;top:270px;z-index:10;padding:6px 10px;font-size:12px;color:#c9d1dc;line-height:1.3;background:rgba(15,17,21,.9);border:1px solid #2a2f3a;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none}#wxBadge b{color:#e8eaed;font-size:13px}#wxBadge:empty,body.fly #wxBadge{display:none}
 body[data-wx=overcast] .ckM canvas{filter:saturate(.7) brightness(.85)}body[data-wx=rain] .ckM canvas{filter:saturate(.55) brightness(.7) contrast(.9)}
 body[data-wx=heavy] .ckM canvas{filter:saturate(.4) brightness(.62) contrast(.75) blur(.6px)}body[data-wx=dusk] .ckM canvas{filter:saturate(.5) brightness(.36) contrast(.9)}`; document.head.appendChild(st);
   }
   const pivots = () => { const L = Math.min(cw * 0.36, chh * 0.7), y = chh * 0.845; return [[cw * 0.14, y, L], [cw * 0.5, y, L]]; };
   function glass(dt) {
-    const R = vis.rain, show = (R > 0.02 || drops.length > 0 || film > 0.01) && S.mode === 'drive';
+    const R = vis.rain, show = (R > 0.02 || drops.length > 0 || film > 0.004) && S.mode === 'drive';
     if (!show) { if (cv.style.display !== 'none') cv.style.display = 'none'; return; }
     if (cv.style.display === 'none') cv.style.display = 'block';
     const w = cv.clientWidth, h = cv.clientHeight; if (w !== cw || h !== chh) { cw = cv.width = w; chh = cv.height = h; }
@@ -139,7 +141,7 @@ body[data-wx=heavy] .ckM canvas{filter:saturate(.4) brightness(.62) contrast(.75
     spawnAcc += dt * R * (26 + Math.min(30, SIM.v) * 1.2) * (cw * chh / 9e5);
     while (spawnAcc >= 1 && drops.length < 260) { spawnAcc -= 1; const big = Math.random() < 0.16; drops.push({ x: Math.random() * cw, y: Math.random() * chh * 0.86, r: big ? 4 + Math.random() * 3.5 : 1.4 + Math.random() * 2.4, vy: 0, a: 1 }); dbg.drops++; }
     if (spawnAcc > 3) spawnAcc = 3;
-    film = Math.min(0.2, film + dt * R * 0.07);
+    film = R > 0.02 ? Math.min(0.2, film + dt * R * 0.07) : Math.max(0, film - dt * 0.12);   // the glass dries when the rain stops
     // wipers
     const P = pivots();
     if (wip.mode === 'auto' && R > 0.03) { const cont = R >= 0.8;
@@ -159,6 +161,7 @@ body[data-wx=heavy] .ckM canvas{filter:saturate(.4) brightness(.62) contrast(.75
     for (let k = drops.length - 1; k >= 0; k--) { const d = drops[k];
       if (d.r > 4) { d.vy = Math.min(90, d.vy + (10 + Math.random() * 60) * dt); d.y += d.vy * dt; d.x += (Math.random() - 0.5) * 0.6; d.r -= dt * 0.15; }
       else d.a -= dt * 0.035;
+      if (R <= 0.02) d.a -= dt * 0.5;
       if (d.y > chh * 0.9 || d.a <= 0.05 || d.r < 1) { drops.splice(k, 1); continue; }
       cx.globalAlpha = d.a; cx.drawImage(sprite, d.x - d.r, d.y - d.r * 1.15, d.r * 2, d.r * 2.3); }
     cx.globalAlpha = 1;
@@ -171,7 +174,7 @@ body[data-wx=heavy] .ckM canvas{filter:saturate(.4) brightness(.62) contrast(.75
   // ------------------------------------------------------------------ lamps on the moving traffic (rain / dusk / overcast)
   let lamps = null, glow = null; const lampPool = [], sp3 = { x: 0, y: 0, z: 0 };
   function makeLamps() { const c = document.createElement('canvas'); c.width = c.height = 64; const s = c.getContext('2d'), g = s.createRadialGradient(32, 32, 1, 32, 32, 31);
-    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,255,255,.85)'); g.addColorStop(0.45, 'rgba(255,255,255,.28)'); g.addColorStop(1, 'rgba(255,255,255,0)'); s.fillStyle = g; s.fillRect(0, 0, 64, 64); glow = c;
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,.3)'); g.addColorStop(1, 'rgba(255,255,255,0)'); s.fillStyle = g; s.fillRect(0, 0, 64, 64); glow = c;
     try { lamps = new C.BillboardCollection({ scene: viewer.scene }); viewer.scene.primitives.add(lamps); sp3.c = new C.Cartesian3(); } catch (e) { console.warn('weather: lamps failed', e); lamps = null; } }
   const HEAD = [1, 0.96, 0.82], TAIL = [1, 0.12, 0.1];
   function updateLamps() {
@@ -185,7 +188,7 @@ body[data-wx=heavy] .ckM canvas{filter:saturate(.4) brightness(.62) contrast(.75
           const ex = a.hx * off + a.hy * lat * sgn, ny = a.hy * off - a.hx * lat * sgn;
           b.position = C.Cartesian3.fromDegrees(ll[0] + ex / kx, ll[1] + ny / 110540, a.h + up, undefined, sp3.c);
           const sz = (front ? 44 : 30) * (bike ? 0.6 : 1); b.width = sz; b.height = sz;
-          b._c.red = col[0]; b._c.green = col[1]; b._c.blue = col[2]; b._c.alpha = (front ? 0.95 : 0.8) * (0.45 + 0.55 * str); b.color = b._c; b.show = true; n++; } } }
+          b._c.red = col[0]; b._c.green = col[1]; b._c.blue = col[2]; b._c.alpha = 0.5 + 0.5 * str; b.color = b._c; b.show = true; n++; } } }
     for (let k = n; k < lampPool.length; k++) if (lampPool[k].show) lampPool[k].show = false;
     dbg.lamps = n;
   }
@@ -216,7 +219,7 @@ body[data-wx=heavy] .ckM canvas{filter:saturate(.4) brightness(.62) contrast(.75
   let badgeEl = null, tipT = 0, tipCool = 0;
   function badge() { if (!badgeEl) return; if (name === 'sunny') { badgeEl.innerHTML = ''; return; }
     const extra = Math.round((6.5 / p.brake - 1) * 20) * 5, v = p.vis >= 1000 ? (p.vis / 1000) + ' km' : Math.round(p.vis / 10) * 10 + ' m';
-    badgeEl.innerHTML = `<b>${p.ic} ${p.label}</b><br>visibility ~${v}${p.wet ? `<br>braking distance +${extra}% · keep ${p.follow} s` : ''}`; }
+    badgeEl.innerHTML = `<b>${p.ic} ${p.label}</b> · visibility ~${v}${p.wet ? `<br>braking distance +${extra}% · keep ${p.follow} s behind` : ''}`; }
   function tip(dt) { tipCool -= dt; if (p.vis > 320 || S.paused || S.mode !== 'drive' || S.auto) { tipT = 0; return; }
     const lim = SIM.limitAt(SIM.d) || 50, kmh = SIM.v * 3.6, stop = SIM.v * 1.0 + W.stopDist(SIM.v);   // 1 s reaction + braking
     const hot = (lim >= 50 && kmh >= lim - 3) || stop > p.vis * 0.75;
@@ -238,7 +241,7 @@ body[data-wx=heavy] .ckM canvas{filter:saturate(.4) brightness(.62) contrast(.75
     try { light0 = viewer.scene.light.intensity || 2; } catch {}
     try { layer0 = viewer.imageryLayers.get(0); } catch {}
     makeStage(); makeGlass(); makeLamps();
-    const dash = document.querySelector('#dash'); if (dash) { badgeEl = document.createElement('div'); badgeEl.id = 'wxBadge'; dash.appendChild(badgeEl); }
+    badgeEl = document.createElement('div'); badgeEl.id = 'wxBadge'; document.body.appendChild(badgeEl);
     if (window.SETTINGS) SETTINGS.on('weather', n => { apply(n); SIM.toast(`${p.ic} ${W.summary()}`, '', 2600); });
     addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || !e.key || e.key.toLowerCase() !== 'x') return;
       const tg = e.target && e.target.tagName; if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT') return;

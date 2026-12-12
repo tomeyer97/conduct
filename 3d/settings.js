@@ -41,7 +41,7 @@
   function build() {
     const css = document.createElement('style');
     css.textContent = `#setBtn{font-size:16px;line-height:1;padding:0 6px}
-#setPanel{position:absolute;left:12px;top:56px;z-index:30;width:330px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px 12px;display:none;background:rgba(15,17,21,.9);border:1px solid #2a2f3a;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.45);color:#e8eaed;font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#setPanel{position:absolute;left:12px;top:56px;z-index:30;width:330px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px 12px;display:none;background:rgba(15,17,21,.97);border:1px solid #2a2f3a;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.45);color:#e8eaed;font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #setPanel.open{display:block}
 #setPanel h4{margin:0 0 6px;font-size:13px;display:flex;justify-content:space-between;align-items:center}
 #setPanel h4 span{color:#9aa3b2;font-weight:500;font-size:11px}

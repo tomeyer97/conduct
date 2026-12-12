@@ -5,7 +5,7 @@ const here = new URL('..', import.meta.url).pathname;
 const { frames } = JSON.parse(readFileSync(here + 'data/frames.json'));
 const ranges = [], pts = []; let bad = 0, clamped = 0;
 const overrides = (() => { try { return JSON.parse(readFileSync(here + 'data/advice-overrides.json')); } catch { return []; } })();
-const scrub = t => String(t || '').replace(/\s*\((?:[^)]*\b(?:app|data|label|frame|osm|lead)\b[^)]*)\)/gi, '').trim();   // reviewer notes never reach the learner
+const scrub = t => String(t || '').replace(/Cinq-Sols/g, 'Cinq-Sous').replace(/\s*\((?:[^)]*\b(?:app|data|label|frame|osm|lead)\b[^)]*)\)/gi, '').trim();   // reviewer notes never reach the learner
 // the coach must never advise above the limit the roundel shows (limit of the frame's route at its distance)
 const R = JSON.parse((s => s.slice(s.indexOf('['), s.lastIndexOf(']') + 1))(readFileSync(here + 'routes.js', 'utf8')));
 const limitAt = fr => { const r = R.find(x => x.id === fr.route); let v = null; for (const s of r?.speed || []) if (s.d <= fr.d + 5) v = s.v; return v; };

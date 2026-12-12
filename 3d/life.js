@@ -122,7 +122,7 @@
   const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   function panelHtml() { const last = log.filter(e => e.kind !== 'info').slice(-4).reverse(), col = { fault: '#ff4d4f', warn: '#ffb020', good: '#2ecc71' }, ic = { fault: '✗', warn: '⚠', good: '✓' };
     return `<div class="scDb" style="border-left-color:#4f8cff"><b>Life</b> <span>${on ? `${peds.length} pedestrians nearby · ✗ ${stats.faults} · ⚠ ${stats.warns} · ✓ ${stats.goods}` : 'OFF'} · <kbd>L</kbd> ${on ? 'off' : 'on'}</span>` +
-      last.map(e => `<br><b style="color:${col[e.kind]}">${ic[e.kind]}</b> <span>${esc(e.msg)}</span>`).join('') + '</div>'; }
+      last.map(e => `<br><b style="color:${col[e.kind]}">${ic[e.kind]}</b> <span>${esc(e.msg)}</span>`).join('') + '</div>' + (window.SIGNALS && SIGNALS.panelHtml ? SIGNALS.panelHtml() : ''); }   // signals: "Signals" block under "Life"
   let ownEl = null, lastN = -1;
   function renderPanel() { const SC = window.SCENARIOS;
     if (SC && SC.render && document.getElementById('scen')) { SC.extra = panelHtml; SC.render(); return; }
@@ -279,6 +279,7 @@
       if (c.a.removed || g < -140 || g > 400) { if (!c.a.removed) c.a.remove(); for (const x of c.extra || []) if (!x.removed) x.remove(); j.car = null; continue; }
       if (c.late && !c.out && c.a.stopped && c.a.s > c.stopS - 1.5 && g - 2.7 >= v * 4 && g - 2.7 <= v * 5.5 + 6 && v > 4) { c.out = true; c.a.go(); stats.pullOuts = (stats.pullOuts || 0) + 1; stats.minPullTTC = Math.min(stats.minPullTTC ?? Infinity, (g - 2.7) / v);
         note('info', `car pulls out late from the ${j.right ? 'right' : 'left'}: ${(g - 2.7).toFixed(0)} m ahead, TTC ${((g - 2.7) / v).toFixed(1)} s`); c.v0 = v; c.vMin = v; }
+      if (c.out && c.a.sigSet && c.a.s > c.stopS + 22) c.a.signal = undefined;   // signals: turn done, indicator off (automatic again)
       if (c.out && !c.done) { c.vMin = Math.min(c.vMin, v); if (g < -5 || c.a.d == null && c.a.s > c.stopS + 60) { c.done = true; if (!S.auto && c.v0 - c.vMin >= 8 * KMH) note('good', 'You eased off in time for the car that pulled out late'); } } }
     // (c) following distance behind any vehicle in the lane
     tailCool -= dt; let best = Infinity;
@@ -300,6 +301,7 @@
     if (late) for (let d = j.d + 9; d < Math.min(R.len - 20, j.d + 330); d += 5) path.push(off(d, 1.6));   // …then turns into the learner's lane and drives off
     const vS = 8, tL = (j.d - L.d) / Math.max(L.v, 4), s0 = clamp(stopS - vS * Math.max(1, tL - rnd(2, 4.5)), 0, stopS - 6);
     const a = T.spawn({ kind: rand() < 0.8 ? 'car' : 'van', path, speed: late ? Math.min(13.5, lim(j.d) * KMH) : vS, v0: Math.min(vS, 6), s0, tag: 'life', stopAt: [{ at: stopS - 0.3, wait: Infinity }], atEnd: late ? 'remove' : 'stop' });
+    a.signal = late && rand() < 0.3 ? null : j.right ? 'right' : 'left';   // signals: indicates the way it will turn; a late puller-out sometimes does not (realistic)
     j.car = { a, late, stopS, out: false, extra: [] }; stats.sideCars = (stats.sideCars || 0) + 1;
     // density: heavy / rush-hour traffic => one or two more cars queue behind it in the side road
     const qp = SIDE_Q[trafLvl()] || 0, wait = lanePts.slice(0, cut + 1);

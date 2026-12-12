@@ -27,5 +27,15 @@
   "match": "La Chaux centre: turn left",
   "delete": true,
   "why": "stale: route 5 follows the main road through La Chaux (fable part 5)"
+ },
+ {
+  "match": "Entering Ecl\u00e9pens (Cinq-Sols): slow to 50 km/h",
+  "text": "Entering Ecl\u00e9pens (Cinq-Sous): slow to 50 km/h",
+  "why": "teardown 3d-r1: the hamlet/bus stop is Cinq-Sous"
+ },
+ {
+  "match": "Bus stops and zebra by Cinq-Sols houses: buses and pedestrians",
+  "text": "Bus stops and zebra at Cinq-Sous: buses and pedestrians",
+  "why": "same"
  }
 ]

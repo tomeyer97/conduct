@@ -29,6 +29,8 @@
 //   actor.face(deg|null)  pedestrians: turn the body to a compass heading (smoothly, ~140°/s); null = face along the path again
 //   actor.setPath(path, stopAt?)  replace the path from the actor's current spot (path[0] should be where it stands)
 //   spec.model     'car' | 'van' | 'bus' | 'lorry' | 'milktruck' | 'bike' | 'ped' to override the model
+//   spec.human     pedestrians (humans.js): { child, senior, hivis } to choose the kind of person (default: child if spec.scale < 0.85,
+//                  otherwise a random adult, slow walkers are often seniors); actor.setHuman({ child: true }) swaps the figure later
 // actor: { id, kind, tag,
 //          s (getter, metres along its path), v (m/s), lonlat ([lon,lat]), d (route metres for route paths, else null),
 //          heading (compass degrees), length (m), pathLength (m), stopped (bool), arrived (bool), removed (bool),
@@ -186,7 +188,7 @@
     const k = defName + '|' + color; let u = urlCache.get(k); if (!u) { u = BUILD[def.build](color).toUrl(); urlCache.set(k, u); } return u; }
   // acquire a Cesium Model for an actor (pooled per url)
   async function acquire(a) {
-    let defName = a.defName; if (failed.has(defName)) defName = DEFS[defName].fallback;
+    let defName = a.defName; if (failed.has(defName)) defName = DEFS[defName].fallback; const tok = a._acq = (a._acq || 0) + 1;
     const def = DEFS[defName], url = modelUrl(defName, a.color, a), free = pool.get(url);
     let m = free && free.pop(); if (m && m._human) humanPooled--;
     if (!m) {
@@ -199,7 +201,7 @@
         m.activeAnimations.addAll({ loop: C.ModelAnimationLoop.REPEAT, animationTime: dur => (st.phase / dur) % 1 }); } catch (e) { console.warn(e); } });
       m.errorEvent.addEventListener(e => console.warn('traffic model error', defName, e));
     }
-    if (a.removed) { release(m); return; }
+    if (a.removed || tok !== a._acq) { release(m); return; }
     a.def = def; a.model = m; m.scale = def.human ? 1 : (def.scale || 1) * (a.scale || 1); a.yc = Math.cos(def.yaw || 0); a.ys = Math.sin(def.yaw || 0);
     if (def.url && a.tint) { m.color = C.Color.fromCssColorString(a.tint); m.colorBlendMode = C.ColorBlendMode.MIX; m.colorBlendAmount = 0.45; } else if (def.url) m.colorBlendAmount = 0;
     a.dirty = true;
@@ -260,6 +262,38 @@
     while (i < n - 2 && cum[i + 1] <= s) i++; while (i > 0 && cum[i] > s) i--;
     const t = (s - cum[i]) / ((cum[i + 1] - cum[i]) || 1); sx = P.x[i] + (P.x[i + 1] - P.x[i]) * t; sy = P.y[i] + (P.y[i + 1] - P.y[i]) * t; return i; }
 
+  // ------------------------------------------------------------------ signals: other vehicles' indicators
+  // Where a path makes a vehicle signal: [{s0, s1, side, exit}] (metres along the path). Sharp left arc followed at once by a right
+  // kink = a roundabout ring + its exit: nothing on the ring, RIGHT for the last metres before the exit. A right kink followed by a
+  // left arc = roundabout entry: nothing. Any other sharp turn of 40° or more: signal that side from ~3 s before to just after it.
+  function sigSpans(P) { const n = P.n, cum = P.cum, a = new Float32Array(n), t = new Float32Array(n), runs = [], out = [];
+    for (let i = 1; i < n - 1; i++) { let p = i, q = i; while (p > 0 && cum[i] - cum[p] < 5) p--; while (q < n - 1 && cum[q] - cum[i] < 5) q++;
+      let ax = P.x[i] - P.x[p], ay = P.y[i] - P.y[p], bx = P.x[q] - P.x[i], by = P.y[q] - P.y[i]; a[i] = Math.atan2(ax * by - ay * bx, ax * bx + ay * by) / rad;   // + = left
+      ax = P.x[i] - P.x[i - 1]; ay = P.y[i] - P.y[i - 1]; bx = P.x[i + 1] - P.x[i]; by = P.y[i + 1] - P.y[i]; t[i] = Math.atan2(ax * by - ay * bx, ax * bx + ay * by) / rad; }
+    for (let i = 1; i < n - 1; i++) { if (Math.abs(a[i]) < 20) continue; const sg = Math.sign(a[i]); let j = i; while (j + 1 < n - 1 && Math.abs(a[j + 1]) >= 20 && Math.sign(a[j + 1]) === sg) j++;
+      let tot = 0; for (let k = 1; k < n - 1; k++) if (cum[k] > cum[i] - 5.5 && cum[k] < cum[j] + 5.5) tot += t[k];
+      runs.push({ s0: cum[i], s1: cum[j], left: sg > 0, tot: Math.abs(tot) }); i = j; }
+    const ring = k => { const x = runs[k], nx = runs[k + 1]; return !!x && x.left && (x.tot > 135 || (!!nx && !nx.left && nx.s0 - x.s1 < 8)); };
+    for (let k = 0; k < runs.length; k++) { const r = runs[k], pv = runs[k - 1], nx = runs[k + 1];
+      if (r.left) { if (!ring(k) && r.tot >= 40) out.push({ s0: r.s0, s1: r.s1 + 4, side: 'left' }); }
+      else if (pv && ring(k - 1) && r.s0 - pv.s1 < 8) out.push({ s0: Math.max(pv.s0 + 1, r.s0 - 9), s1: r.s1 + 6, side: 'right', exit: true });
+      else if (nx && nx.left && nx.s0 - r.s1 < 12 && ring(k + 1)) continue;   // roundabout entry
+      else if (r.tot >= 40) out.push({ s0: r.s0, s1: r.s1 + 4, side: 'right' }); }
+    return out; }
+  let lampBB = null, lampImg = null, lampT = 0; const LAMP_Y = { car: 0.68, van: 0.82, bus: 0.85, lorry: 0.88, milktruck: 1.0 };
+  function lampCanvas() { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 1, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(255,244,200,1)'); gr.addColorStop(0.3, 'rgba(255,176,24,1)'); gr.addColorStop(0.6, 'rgba(255,150,0,.55)'); gr.addColorStop(1, 'rgba(255,140,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return c; }
+  // amber lamps at the front and rear corner of the signalled side, blinking at ~1.4 Hz; bigger glow when WEATHER.light says it is dark
+  function lamps(dt) { if (!lampBB) return; lampT += dt; const W = window.WEATHER, lv = W && typeof W.light === 'number' ? clamp(W.light, 0, 1) : 1, k = 1 + (1 - lv) * 0.7;
+    for (let q = 0; q < actors.length; q++) { const a = actors[q], ok = !a.removed && !a.blocked && a.model && a.model.show && a.h != null && a.kind !== 'ped' && a.kind !== 'bike';
+      const sig = ok ? a._sig() : null; a.sigNow = sig;
+      if (!sig) { if (a.ind && a.ind[0].show) for (const b of a.ind) b.show = false; continue; }
+      if (!a.ind) a.ind = [0, 1].map(() => lampBB.add({ image: lampImg, width: 18, height: 18, show: false, scaleByDistance: new C.NearFarScalar(4, 2.4, 150, 0.6), eyeOffset: new C.Cartesian3(0, 0, -0.4) }));
+      const on = ((lampT + a.id * 0.13) % 0.72) < 0.4; for (const b of a.ind) b.show = on; if (!on) continue;
+      const sg = sig === 'left' ? -1 : 1, rx = a.hy * sg, ry = -a.hx * sg, w = a.hw + 0.04, up = (LAMP_Y[a.defName] || 0.7) * (a.scale || 1);
+      for (let j = 0; j < 2; j++) { const f = (j ? -1 : 1) * (a.hl - 0.12), x = a.x + a.hx * f + rx * w, y = a.y + a.hy * f + ry * w;
+        a.ind[j].position = C.Cartesian3.fromDegrees(ORG[0] + x / KX, ORG[1] + y / KY, a.h + up); a.ind[j].scale = k; } } }
+
   // ------------------------------------------------------------------ learner as an obstacle
   const LRN = { lane: 1.6, x: 0, y: 0, hx: 0, hy: 1, v: 0, hl: 2.3, hw: 0.9, d: 0, ok: false };
   function updateLearner() { const r = SIM.route; if (!r) { LRN.ok = false; return; }
@@ -288,6 +322,7 @@
       this.hold = null; this.held = false; this.waitT = 0; this.arrived = false; this.removed = false; this.blocked = false;
       this.x = 0; this.y = 0; this.hx = 0; this.hy = 1; this.h = null; this.lastG = null; this.pitch = 0; this.dirty = true; this.frame = (Math.random() * 30) | 0;
       this.model = null; this.def = d0; this.yc = 1; this.ys = 0; this.gap = Infinity;
+      this.sigSet = spec.signal; this.sigNow = null; this.ind = null;   // signals: indicator (undefined = automatic from the path)
       this._xy(); this._unblock(true);
     }
     get s() { return this._s; } get v() { return this._v; }
@@ -295,15 +330,23 @@
     get d() { return this.P.route ? this.P.from + this.P.dir * this._s : null; }
     get heading() { return (Math.atan2(this.hx, this.hy) / rad + 360) % 360; }
     get pathLength() { return this.P.len; }
+    // signals: actor.signal = 'left' | 'right' | null. Read: what the lamps show now. Write: force it (undefined = automatic again).
+    get signal() { return this.sigSet !== undefined ? this.sigSet : this.sigNow; } set signal(v) { this.sigSet = v === 'left' || v === 'right' ? v : v === undefined ? undefined : null; }
+    _sig() { if (this.sigSet !== undefined) return this.sigSet; if (this.static || this.arrived) return null; const P = this.P;
+      if (P.route && P.dir > 0) { const SG = window.SIGNALS, r = P.route, d = this.d; return SG && SG.wantAt && r._len && (SIM.limitAt(d, r) || 50) < 100 ? SG.wantAt(r, d) : null; }
+      if (!P.sig) P.sig = sigSpans(P); const s = this._s, look = Math.max(22, this._v * 3);
+      for (const sp of P.sig) if (s <= sp.s1 && s >= (sp.exit ? sp.s0 : sp.s0 - look)) return sp.side; return null; }
     get stopped() { return this._v < 0.05; }
     setSpeed(v) { this.cruise = Math.max(0, +v || 0); if (this.cruise > 0) this.static = false; return this; }
     stopIn(m) { this.hold = Math.min(this.P.len, this._s + Math.max(0, +m || 0)); this.held = false; this.static = false; return this; }
     go() { this.hold = null; this.held = false; this.delay = 0; if (this.waitT > 0 || this.waiting) { this.waitT = 0; this.waiting = false; this.si++; } return this; }
     face(deg) { const f = deg == null ? null : deg * rad; if (f !== this.faceH) this.faceT = f == null ? 0 : 0.3; this.faceH = f; this.dirty = true; return this; }   // the head turns first, the body follows 0.3 s later
+    setHuman(o) { if (this.defName !== 'human' || this.removed) return this;   // pedestrians: swap the figure, e.g. actor.setHuman({ child: true }) / ({ senior: true }) / ({ hivis: true })
+      try { this.human = o && o.key ? o : window.HUMANS.random(o || {}); if (this.model) { release(this.model); this.model = null; } acquire(this); } catch (e) { console.warn('humans', e); } return this; }
     get facing() { return this.dh == null ? this.heading : (this.dh / rad % 360 + 360) % 360; }
     setPath(path, stopAt) { this.P = makePath(path, 0, this.noSample); this._s = 0; this.i = 0; this.arrived = false; this.hold = null; this.held = false; this.waiting = false; this.waitT = 0;
       this.stops = (stopAt || []).map(o => ({ at: o.at, wait: o.wait })).sort((a, b) => a.at - b.at); this.si = 0; this.static = false; this._xy(); this.dirty = true; return this; }
-    remove() { if (this.removed) return; this.removed = true; if (this.model) { release(this.model); this.model = null; } needCompact = true; }
+    remove() { if (this.removed) return; this.removed = true; if (this.ind) { for (const b of this.ind) lampBB.remove(b); this.ind = null; } /* signals: */ if (this.model) { release(this.model); this.model = null; } needCompact = true; }
     _xy() { const P = this.P; this.i = sample(P, this._s, this.i); this.x = sx; this.y = sy;
       const back = Math.max(0, this._s - Math.max(1, this.hl * 0.7)), fwd = Math.min(P.len, this._s + Math.max(1.2, this.hl * 0.7));
       sample(P, back, this.i); const bx = sx, by = sy; sample(P, fwd, this.i); const dx = sx - bx, dy = sy - by, l = Math.hypot(dx, dy);
@@ -429,7 +472,7 @@
   // graphics quality is 0–1), park = parked-car fill, fol = cars following the learner (mirrors), queue = chance of a standing queue at a STOP /
   // roundabout ahead, qn = [min, max] cars in it, bike = cyclists ahead at the right edge.
   const DLV = { light: { k: 0.5, cap: 12, capLow: 12, park: 0.6, fol: 0, queue: 0, qn: [0, 0], bike: 0 }, normal: { k: 1, cap: 22, capLow: 20, park: 1, fol: 0, queue: 0, qn: [0, 0], bike: 0 },
-    heavy: { k: 2, cap: 32, capLow: 26, park: 1.5, fol: 1, queue: 0.55, qn: [1, 2], bike: 1 }, rush: { k: 3.5, cap: 45, capLow: 32, park: 2, fol: 2, queue: 0.92, qn: [2, 3], bike: 1.6 } };
+    heavy: { k: 2, cap: 32, capLow: 26, park: 1.5, fol: 1, queue: 0.55, qn: [1, 2], bike: 1 }, rush: { k: 3.5, cap: 45, capLow: 32, park: 2, fol: 2, queue: 1, qn: [2, 3], bike: 1.6 } };
   let DN = DLV.normal;
   const ambCap = () => (SIM.quality <= 1 ? Math.min(T.maxAmbient, DN.capLow) : T.maxAmbient);
   function setDensity(lvl, live) {   // density: apply a level; live = re-seed parked cars, trim to the new cap, spawn soon
@@ -443,7 +486,7 @@
     if (!DN.queue) { for (const q of AMB.queues) for (const c of q.cars) if (!q.go) c.remove(); AMB.queues.length = 0; }
     compact(); AMB.tOnc = 0.5; AMB.tLead = Math.min(AMB.tLead, 3); AMB.tFol = 2; AMB.tMwO = 0.3; AMB.tMwL = Math.min(AMB.tMwL, 2); AMB.tMwR = Math.min(AMB.tMwR, 3); AMB.tBike = Math.min(AMB.tBike, 6);
   }
-  T.setDensity = setDensity;
+  T.setDensity = setDensity; T._amb = AMB;   // density: (tests) ambient state
   const MW_OPP = 10.8;   // opposite carriageway centre, metres left of the route line on the A1
   function inZone(zs, d) { for (const z of zs) if (d >= z[0] && d <= z[1]) return z; return null; }
   function buildZones(r) {
@@ -497,12 +540,12 @@
     try { busy(dt, r, Z, d, v, lim, room, inMw); } catch (e) { console.error('ambient busy', e); }
     if (inMw) {
       const a0 = inMw[0], b0 = inMw[1];
-      AMB.tMwO -= dt; if (AMB.tMwO <= 0 && room) { AMB.tMwO = rnd(1.2, 4.5) / Math.min(K, 2.5); const from = Math.min(b0, d + rnd(380, 460)), to = Math.max(a0, d - 220);
+      AMB.tMwO -= dt; if (AMB.tMwO <= 0 && room) { AMB.tMwO = rnd(1.2, 4.5) / K; const from = Math.min(b0, d + rnd(380, 460)), to = Math.max(a0, d - 220);
         if (from - d > 200) { const kind = pickKind(120), slow = kind === 'truck'; ambSpawn(kind, from, to, -(MW_OPP + (slow || Math.random() < 0.7 ? 1.85 : -1.85)), { f: slow ? rnd(0.66, 0.72) : rnd(0.82, 1.0) }); } }
       AMB.tMwL -= dt; if (AMB.tMwL <= 0 && room && v > 14) { AMB.tMwL = rnd(5, 13) / K;   // overtakes the learner in the left lane
         const from = Math.max(a0, d - rnd(90, 130)), to = Math.min(b0, d + 480); if (d - from > 60 && to - d > 150) { const a = ambSpawn(Math.random() < 0.85 ? 'car' : 'van', from, to, -1.9, { f: 1.2 }); a.cruise = clamp(v + rnd(4, 9), 27, 35); a._v = a.cruise; } }
       AMB.tMwR -= dt; if (AMB.tMwR <= 0 && room && v > 14) { AMB.tMwR = rnd(12, 26) / K;  // right-lane car ahead that pulls away
-        const slow = K >= 2 && Math.random() < 0.4;   // density: now and then a slower lorry / van ahead in the right lane (follow it or, in free steering, overtake)
+        const slow = K >= 2 && Math.random() < (K > 3 ? 0.65 : 0.4);   // density: now and then a slower lorry / van ahead in the right lane (follow it or, in free steering, overtake)
         const from = Math.min(b0, d + rnd(230, 300)), to = Math.min(b0, d + (slow ? 1600 : 520)); if (from - d > 200 && to - from > 80) { const a = ambSpawn(slow ? (Math.random() < 0.6 ? 'truck' : 'van') : 'car', from, to, 1.75, { f: 1.2 }); a.cruise = slow ? rnd(23.5, 26.5) : Math.max(v + 3, 31); a._v = a.cruise; } }
     } else if (!inZone(Z.noOnc, d) || lim < 100) {
       // oncoming traffic in the other lane
@@ -570,12 +613,14 @@
     const run = !SIM.state.paused;
     if (run) for (let k = 0; k < actors.length; k++) { const a = actors[k]; if (!a.removed) a._step(dt); }
     for (let k = 0; k < actors.length; k++) { const a = actors[k]; if (!a.removed) a._place(run ? dt : 0); }
+    try { lamps(run ? dt : 0); } catch (e) { console.error('lamps', e); }   // signals: indicator lamps
     if (run) { guard(); AMB.t -= dt; if (AMB.on && AMB.t <= 0) { AMB.t = 0.25; try { ambient(0.25); } catch (e) { console.error('ambient', e); } } }
     compact();
   }
   T._tick = tick;   // (tests) advance traffic by dt seconds
   T.init = sim => {
     SIM = sim; C = SIM.Cesium; viewer = SIM.viewer; globe = viewer.scene.globe; carto = new C.Cartographic(); scratchPos = new C.Cartesian3();
+    try { lampImg = lampCanvas(); lampBB = viewer.scene.primitives.add(new C.BillboardCollection()); } catch (e) { console.warn('indicator lamps off', e); }   // signals:
     SIM.onTick(tick);
     if (window.SETTINGS) { setDensity(SETTINGS.get('traffic')); SETTINGS.on('traffic', l => { setDensity(l, true); SIM.toast({ light: 'Traffic: light', normal: 'Traffic: normal', heavy: 'Traffic: heavy', rush: 'Traffic: rush hour (queues, cars behind you)' }[l] || 'Traffic: ' + l, '', 2000); }); }   // density
     SIM.onRoute(r => { for (const a of actors) if (a.tag === 'ambient') a.remove(); compact(); AMB.lead = null; AMB.queues.length = 0; AMB.zones = buildZones(r); AMB.lastD = SIM.d; AMB.tOnc = 2.5 / DN.k; AMB.tLead = rnd(10, 25) / DN.k; AMB.tFol = 6; });

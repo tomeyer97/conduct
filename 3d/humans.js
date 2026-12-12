@@ -129,12 +129,12 @@
     const chestZ = 0.066 * h * W * fat, shR = sx + 0.012 * h * fat, waistX = 0.088 * h * W * (d.fem ? 0.9 : 1) * fat, belly = Math.max(0, W - 1.05) * 0.12 * h;
     const hipX = (hx + 0.047 * h * W) * (fat > 1 ? 1.06 : 1), hipZ = 0.064 * h * W * (fat > 1 ? 1.08 : 1), hemY = longCoat ? hipY - 0.2 * h : hipY - 0.005 * h;
     const T = [[y(chin - 0.035 * h), 0.034 * h, 0.034 * h, 0, -0.005 * h, top],
-      [y(shY + 0.022 * h), shR * 0.8, chestZ * 0.75, 0, -0.006 * h], [y(shY - 0.012 * h), shR, chestZ * 0.95, 0, -0.004 * h],
+      [y(shY + 0.026 * h), shR * 0.7, chestZ * 0.72, 0, -0.006 * h], [y(shY - 0.004 * h), shR * 0.97, chestZ * 0.93, 0, -0.004 * h], [y(shY - 0.04 * h), shR, chestZ * 1.0, 0, 0],
       [y(shY - 0.085 * h), sx * 0.97 * fat, chestZ * 1.06, 0, 0.004 * h, d.hivis ? band : null], [y(shY - 0.105 * h), sx * 0.95 * fat, chestZ * 1.05, 0, 0.004 * h, d.hivis ? top : null],
       [y(hipY + 0.11 * h), waistX, 0.058 * h * W * fat + belly, 0, belly * 0.6, d.hivis ? band : null], [y(hipY + 0.09 * h), waistX * 1.01, 0.059 * h * W * fat + belly, 0, belly * 0.6, d.hivis ? top : null]];
     if (longCoat) { T.push([y(hipY), hipX * 1.04, hipZ * 1.06], [y(hemY), hipX * 1.1, hipZ * 1.2]); B.rings(T, top, 12);
-      B.rings([[y(hipY + 0.02 * h), hipX * 0.96, hipZ * 0.95], [y(hipY - 0.055 * h), 0.075 * h * W, 0.052 * h * W]], legSkin || bot, 10); }
-    else { T.push([y(hipY + 0.012 * h), hipX * (fat > 1 ? 1.03 : 1), hipZ, 0, 0, bot], [y(hipY - 0.02 * h), hipX, hipZ], [y(hipY - 0.058 * h), 0.075 * h * W, 0.052 * h * W]); B.rings(T, top, 12); }
+      B.rings([[y(hipY + 0.02 * h), hipX * 0.96, hipZ * 0.95], [y(hipY - 0.062 * h), 0.04 * h * W, 0.04 * h * W]], legSkin || bot, 10); }
+    else { T.push([y(hipY + 0.012 * h), hipX * (fat > 1 ? 1.03 : 1), hipZ, 0, 0, bot], [y(hipY - 0.03 * h), hipX * 0.92, hipZ * 0.96], [y(hipY - 0.062 * h), 0.04 * h * W, 0.04 * h * W]); B.rings(T, top, 12); }
     if (d.bottom === 'skirt') B.rings([[y(hipY + 0.1 * h), waistX * 0.97, 0.056 * h * W], [y(hipY), hipX * 1.05, hipZ * 1.1], [y(kneeY + 0.035 * h), hipX * 1.2, 0.115 * h]], bot, 12);
     B.tube([0, y(chin + 0.02 * h), 0.004 * h], [0, y(chin - 0.05 * h), -0.006 * h], 0.029 * h, 0.033 * h, skin, 8);                // neck
     if ((d.top === 'hoodie' || d.top === 'raincoat') && !d.hood) B.ball([0, y(chin - 0.045 * h), -0.05 * h], [0.06 * h, 0.035 * h, 0.035 * h], top, 4, 8);   // hood lying on the back
@@ -163,7 +163,7 @@
       Hd.ball([s * hr[0] * 0.43, hc[1] + headH * 0.085, hc[2] + hr[2] * 0.84], [headH * 0.085, headH * 0.016, headH * 0.03], d.hairStyle === 'bald' ? lin('#6b5a4c') : hair, 3, 6);   // brows
       Hd.ball([s * hr[0] * 0.98, hc[1] - headH * 0.02, hc[2] - hr[2] * 0.08], [headH * 0.03, headH * 0.075, headH * 0.05], skin, 3, 6); }                         // ears
     Hd.tube([0, hc[1] + headH * 0.02, hc[2] + hr[2] * 0.9], [0, hc[1] - headH * 0.115, hc[2] + hr[2] * 1.06], headH * 0.03, headH * 0.05, skin, 5);                // nose
-    Hd.ball([0, hc[1] - headH * 0.235, hc[2] + hr[2] * 0.8], [headH * 0.1, headH * 0.016, headH * 0.03], skin.map(v => v * 0.55), 3, 6);                        // mouth
+    Hd.ball([0, hc[1] - headH * 0.245, hc[2] + hr[2] * 0.79], [headH * 0.075, headH * 0.011, headH * 0.03], [skin[0] * 0.72, skin[1] * 0.5, skin[2] * 0.5], 3, 6);                        // mouth
     // hair / hat / hood: a cap over the skull whose lower edge depends on the direction (high at the face, low at the nape)
     const cap = (k, front, side, back, col, stretch = 1, n = 12) => Hd.surf(5, n, (i, j) => { const a = j / n * 2 * Math.PI, sa = Math.sin(a);
       const f = sa > 0 ? lerp(side, front, sa * sa) : lerp(side, back, sa * sa), la = f * i / 5, s = Math.sin(la), yy = Math.cos(la);
@@ -179,7 +179,7 @@
     // --- arms (origin at the shoulder), forearms (origin at the elbow)
     const sleeve = top, r0 = 0.034 * h * W * fat, r1 = 0.027 * h * fat, r2 = 0.021 * h * (fat > 1 ? 1.15 : 1);
     for (const s of ['L', 'R']) { const A = parts['arm' + s] = new Part(), F = parts['fore' + s] = new Part();
-      A.ball([0, 0, 0], [r0 * 1.12, r0 * 1.1, r0 * 1.15], sleeve, 4, 8); A.tube([0, 0.01 * h, 0], [0, -ua, 0], r0, r1, sleeve, 8);
+      A.ball([0, -0.004 * h, 0], [r0 * 0.98, r0 * 1.0, r0 * 1.05], sleeve, 4, 8); A.tube([0, 0.004 * h, 0], [0, -ua, 0], r0 * 0.96, r1, sleeve, 8);
       if (d.hivis) A.tube([0, -ua * 0.62, 0], [0, -ua * 0.74, 0], r0 * 1.02, r0, band, 8);
       F.ball([0, 0, 0], [r1 * 1.02, r1 * 1.02, r1 * 1.02], d.shortSleeve ? skin : sleeve, 4, 8);
       F.tube([0, 0, 0], [0, -fa, 0], d.shortSleeve ? r1 * 0.85 : r1, d.shortSleeve ? r2 * 0.9 : r2, d.shortSleeve ? skin : sleeve, 8);
@@ -196,7 +196,7 @@
       const fy = -kneeY + 0.028 * h; S.tube([0, fy + 0.004 * h, -0.045 * h], [0, fy - 0.004 * h, 0.105 * h], 0.03 * h, 0.022 * h, shoe, 8, 1.25);
       S.tube([0, fy + 0.02 * h, -0.02 * h], [0, fy + 0.01 * h, 0.03 * h], 0.027 * h, 0.022 * h, shoe, 6, 1.15); }
     // --- root: a small soft contact shadow
-    const Rt = parts.root = new Part(), sh = [0.02, 0.02, 0.02], sr = 0.19 * h / 1.7;
+    const Rt = parts.root = new Part(), sh = [0.02, 0.02, 0.02], sr = 0.16 * h / 1.7;
     Rt.surf(1, 10, (i, j) => { const a = j / 10 * 2 * Math.PI, r = i ? sr : 0; return [r * Math.cos(a) * 1.15, 0.012, r * Math.sin(a) * 0.9 + 0.02]; }, sh);
     const dims = { h, hipY, kneeY, sx, hx, shY, chin, ua, legLen: hipY - 0.03 * h, umb, bagHand: d.bag === 'hand', senior: d.senior, child: d.child, fat, seed: d.seed, skirt: d.bottom === 'skirt' || longCoat };
     return { parts, dims };

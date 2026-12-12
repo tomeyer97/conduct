@@ -128,11 +128,15 @@
   function YieldScenario(o) { return ctx => {
     const va = o.kmh * KMH, Ta = o.lead || 7, enterD = o.boxD - (o.hold ?? 6); let ws = null, entered = false, looked = false, vEnter = 0, spedIn = false;
     // random variant per approach: nobody / one vehicle / two in a row / one that arrives late
-    const variant = pick(o.rule === PR_RULE ? [['none', 0.45], ['one', 0.3], ['two', 0.13], ['late', 0.12]] : [['none', 0.3], ['one', 0.4], ['two', 0.18], ['late', 0.12]]);
-    const leads = variant === 'none' ? [] : variant === 'one' ? [Ta] : variant === 'two' ? [Ta, Ta + 2.8] : [Ta + 2.2];
+    const variant = pick(o.exitVar ? [['none', 0.2], ['one', 0.32], ['exits', 0.24], ['two', 0.12], ['late', 0.12]] /* signals: 'exits' = a car on the ring that indicates right and leaves before your entry */ : o.rule === PR_RULE ? [['none', 0.45], ['one', 0.3], ['two', 0.13], ['late', 0.12]] : [['none', 0.3], ['one', 0.4], ['two', 0.18], ['late', 0.12]]);
+    const leads = variant === 'none' || variant === 'exits' /* signals: */ ? [] : variant === 'one' ? [Ta] : variant === 'two' ? [Ta, Ta + 2.8] : [Ta + 2.2];
     ctx.variant = variant;
+    let exW = null, waited = false;
+    const exitCar = () => { const P = PATHS[o.path]; if (!P) return null; const back = []; for (let x = o.boxD - 9; x > Math.max(5, o.boxD - 135); x -= 5) back.push(shift(SIM.pointAt(x), SIM.headingAt(x) + 90, -1.7));
+      const w = ctx.spawn({ kind: 'car', pts: [...offsetPath(subPath(P.pts, Math.max(0, P.cs - 36), P.cs - 9), o.lane ?? 1.5), ...back], speed: va }); try { w.a.signal = 'right'; } catch (e) {} return w; };
     return { tick() {
       const d = SIM.d, v = SIM.v, left = enterD - d;
+      if (variant === 'exits') { if (!exW && left <= Math.max(v, 4.5) * 6 + 2) exW = exitCar(); if (exW && left < 14 && left > 0 && v < 0.5 && !S.auto) waited = true; }
       if (!ws && left <= Math.max(v, 4.5) * Ta + 2) ws = leads.map((t, i) => ctx.through(o.path, { kind: i ? 'car' : o.kind, speed: va, lead: va * t, lane: o.lane, after: o.after })).filter(Boolean);
       if (!ws) return d > o.boxD + 25;
       const pend = ws.filter(w => !w.dead && w.rem() > -3).sort((a, b) => a.rem() - b.rem()), pending = pend.length > 0, w = pend[0], rem = w ? w.rem() : 0;
@@ -144,12 +148,14 @@
       if (!entered && d >= enterD) { entered = true; vEnter = v;
         const thr = Math.max(o.nearM || 0, va * (o.nearS || 3.5));
         if (pending && rem < thr) { ctx.fault(o.faultMsg + ` (the ${w.name} was ${Math.max(0, Math.round(rem))} m from the junction)`); if (rem > 8) w.setSpeed(Math.min(va, 2)); }
+        else if (!ws.length && variant === 'exits') { ctx.good('the car on the roundabout indicated right and left it before your entry: you could go');
+          if (waited) ctx.note('You stopped for a car that was indicating right: it was leaving the roundabout, so you could have entered (trust the indicator once the car really starts to turn out).'); }
         else if (!ws.length) ctx.good('nobody came this time: junction was clear');
         else if (!pending) ctx.good((o.okMsg || 'gave way correctly') + (ws.length > 1 ? ' (both vehicles)' : ''));
         else ctx.good('the ' + w.name + ' was still far enough away');
         if (spedIn && ws.length) ctx.fault(`Too fast into the junction (${kmh(spedIn)} km/h): approach at walking pace so that you can stop`);
         else if (spedIn) ctx.note(`Nobody came this time, but you entered at ${kmh(spedIn)} km/h: too fast to stop if a vehicle had appeared (aim for ${o.maxKmh} km/h or less).`);
-        if (o.look && !looked) ctx.note('Tip: turn your head ' + (o.look > 0 ? 'right (E)' : 'left (Q)') + ' before the junction; the examiner must see you look.');
+        if (o.look && !looked) ctx.note('Tip: turn your head ' + (o.look > 0 ? 'right' : 'left') + ' (mouse)' + ' before the junction; the examiner must see you look.');
       }
       if (entered && d > o.boxD + 8) for (const x of ws) if (!x.dead && x.v < va) x.setSpeed(va);
       return d > o.boxD + 25 && (!pending || d > o.boxD + 60);
@@ -202,7 +208,7 @@
             else if (g > 0 && g < Math.max(14, w.v * 1.0) && w.v > v - 1) { bad = true; ctx.fault(`Cut in ${Math.round(g)} m in front of the ${w.name}: it had to brake. Merge only into a gap of about 2 seconds`); }
             else if (g < 0 && -g < Math.max(12, v * 0.8) && v > w.v + 1) { bad = true; ctx.fault(`Merged ${Math.round(-g)} m behind the ${w.name} while still faster: keep a 2-second gap`); } }
           if (v * 3.6 < 68) ctx.fault(`Joined the A1 at only ${kmh(v)} km/h: use the acceleration lane to reach traffic speed (80–100)`); else ctx.good(`matched traffic speed (${kmh(v)} km/h)`);
-          if (!looked) ctx.fault('No shoulder check to the left (Q) before moving into the lane'); else ctx.good('shoulder check done');
+          if (!looked) ctx.fault('No shoulder check to the left (mouse) before moving into the lane'); else ctx.good('shoulder check done');
           if (!bad) ctx.good('picked a safe gap'); }
       } else for (const w of [T, A]) { const g = gap(w); w.setSpeed(g > 0 && g < 28 ? Math.min(vT, Math.max(8, v - (g < 14 ? 2 : 0))) : vT); }   // traffic behind keeps its distance
       return d > o.nodeD + 220;
@@ -218,8 +224,8 @@
       if (!w) { const pts = [...routePath(o.stopD, o.stopD + 14, 4.2), ...routePath(o.stopD + 22, Math.min(SIM.route._len, o.stopD + 700), 1.6, 6)]; w = ctx.spawn({ kind: 'bus', pts, speed: 0 }); w.v = 0; try { w.a.setSpeed && w.a.setSpeed(0); } catch (e) {} }
       const gapB = busD() - d;
       if (variant === 'stays') { if (!judged && gapB < -12) { judged = true; ctx.good('the bus stayed at the stop this time'); } return judged; }
-      if (!out && gapB < Math.max(42, v * 3.5)) { out = true; w.setSpeed(2); SIM.toast('🚌 The bus at the stop indicates left…', '', 2500); }
-      if (out) { tOut += dt; if (tOut > 1.5 && w.v < vb && !judged) w.setSpeed(vb); }
+      if (!out && gapB < Math.max(42, v * 3.5)) { out = true; w.setSpeed(2); try { w.a.signal = 'left'; } catch (e) {} /* signals: */ SIM.toast('🚌 The bus at the stop indicates left…', '', 2500); }
+      if (out) { tOut += dt; if (tOut > 1.5 && w.v < vb && !judged) w.setSpeed(vb); if (w.s > 30 && w.a && w.a.sigSet === 'left') w.a.signal = undefined; /* signals: in the lane: indicator off (automatic again) */ }
       if (S.auto && out && gapB < 40 && gapB > -5) { ctx.auto = true; capV(Math.max(0, (w.a.v ?? w.v) + (gapB - 17) * 0.5)); }
       if (out && !judged && gapB < 11 && w.s < 60) { judged = true; ctx.fault(gapB < 5 ? 'Overtook / squeezed past the bus while it was pulling out' : 'Did not slow for the bus pulling out: you closed right up to it'); }
       if (out && !judged && w.s > 60) { judged = true; ctx.good('let the bus pull out'); }
@@ -241,7 +247,7 @@
       if (S.auto && !judged && (!w || !w.dead)) { ctx.auto = true; if (gapB < 16 && gapB > -3) capV(Math.max(2.5, vb - 0.5 + (gapB - 9) * 0.4)); if (left < 22 && left > 6) { autoT += dt; S.look = autoT < 1.3 ? 90 : 0; } }
       if (!judged && left < -3) { judged = true; if (S.auto) S.look = 0;
         if (!w) ctx.good('no cyclist this time'); else if (passed) ctx.fault('Overtook the cyclist just before turning right and cut across their path: stay behind and turn after them'); else ctx.good('stayed behind the cyclist');
-        if (!looked) ctx.fault('No shoulder check to the right (E) before turning right' + (w ? ': a cyclist was beside you' : ' (there was no cyclist this time, but you must always check)')); else ctx.good('right shoulder check done'); }
+        if (!looked) ctx.fault('No shoulder check to the right (mouse) before turning right' + (w ? ': a cyclist was beside you' : ' (there was no cyclist this time, but you must always check)')); else ctx.good('right shoulder check done'); }
       return d > o.turnD + 20;
     }, rule: 'Turning right: mirror, indicator, then a shoulder check to the right. Cyclists and mopeds on your right going straight on have priority; never overtake a cyclist shortly before you turn right.' };
   }; }
@@ -266,7 +272,7 @@
         make: StopScenario({ stopD: x.stopD ?? b - 12, boxD: b + 15, turn: 'left', cross: [
           { path: 'sarraz_L', from: 'left', kind: 'car', kmh: 80, t: 3.4, lane: 0 }, { path: 'sarraz_R', from: 'right', kind: 'truck', kmh: 72, t: 7, lane: 0 }, { path: 'sarraz_L', from: 'left', kind: 'van', kmh: 78, t: 10.5, lane: 0 }] }) }) },
     { id: 'dizy1', path: 'dizy1_R', rel: 83, tol: 35, make: b => ({ title: 'Dizy: priority to the right at Chemin du Mare', at: b, trig: b - 145, end: b + 26, brief: 'Unmarked junction in Dizy: a car may come out of the lane on the right.',
-        make: YieldScenario({ boxD: b, hold: 7, path: 'dizy1_R', kind: 'car', kmh: 24, lead: 6, maxKmh: 22, look: 45, rule: PR_RULE, faultMsg: 'Priority to the right ignored', okMsg: 'let the car from the right go first' }) }) },
+        make: YieldScenario({ boxD: b, hold: 7, path: 'dizy1_R', kind: 'car', kmh: 24, lead: 6, maxKmh: 27, look: 45, rule: PR_RULE, faultMsg: 'Priority to the right ignored', okMsg: 'let the car from the right go first' }) }) },
     { id: 'dizy2', path: 'dizy2_R', rel: 90, tol: 35, make: b => ({ title: 'Dizy: blind unmarked T-junction', at: b, trig: b - 120, end: b + 26, brief: 'Blind T-junction: no signs = priority to the right. Creep out.',
         make: YieldScenario({ boxD: b, hold: 6, path: 'dizy2_R', kind: 'van', kmh: 30, lead: 6, maxKmh: 15, look: 45, rule: PR_RULE, faultMsg: 'Priority to the right ignored at the blind T-junction', okMsg: 'crept out and let the van from the right pass' }) }) },
     { id: 'daillens', path: 'daillens_R', rel: 63, tol: 35, make: b => ({ title: 'Daillens centre: priority to the right', at: b, trig: b - 95, end: b + 28, brief: 'Daillens crossroads: no priority here. Give way to the right.',
@@ -276,12 +282,12 @@
     { id: 'cossMini', path: 'coss_L', rel: -96, tol: 35, make: b => ({ title: 'Cossonay mini-roundabout: car from the left', at: b, trig: b - 105, end: b + 25, brief: 'Mini-roundabout: give way to traffic already on it (from Route de Morges on your left).',
         make: YieldScenario({ boxD: b, hold: 7, path: 'coss_L', kind: 'car', kmh: 22, lead: 5, nearS: 3, look: -45, rule: RB_RULE, faultMsg: 'Entered the mini-roundabout in front of a car coming from the left', okMsg: 'gave way to the car on the mini-roundabout' }) }) },
     { id: 'penthRing', path: 'penth_ring', rel: -101, tol: 35, make: b => ({ title: 'Penthalaz roundabout: car already on it', at: b, trig: b - 140, end: b + 25, brief: 'Small roundabout: give way to the left.',
-        make: YieldScenario({ boxD: b, hold: 5, path: 'penth_ring', kind: 'car', kmh: 20, lane: 0, lead: 2.3, nearS: 2.3, look: -45, rule: RB_RULE, after: 120, faultMsg: 'Entered the roundabout in front of a car already on it', okMsg: 'gave way to the car on the roundabout' }) }) },
+        make: YieldScenario({ exitVar: true, boxD: b, hold: 5, path: 'penth_ring', kind: 'car', kmh: 20, lane: 0, lead: 2.3, nearS: 2.3, look: -45, rule: RB_RULE, after: 120, faultMsg: 'Entered the roundabout in front of a car already on it', okMsg: 'gave way to the car on the roundabout' }) }) },
     { id: 'crissier', path: 'crissier_L', rel: -169, tol: 25, ramp: true, make: b => ({ title: 'Crissier: give way at the end of the A1 exit', at: b, trig: b - 190, end: b + 25, brief: 'End of the exit ramp: give way to Route de Crissier (traffic from the left).',
         make: YieldScenario({ boxD: b, hold: 14, path: 'crissier_L', kind: 'van', kmh: 52, lane: 0, lead: 6, nearS: 3.2, look: -45, after: 200, rule: GW_RULE,
           faultMsg: 'Give-way ignored: you pulled onto Route de Crissier in front of traffic', okMsg: 'gave way and joined behind the van' }) }) },
-    { id: 'mergeCoss', path: 'mergeCoss', rel: 180, tol: 25, ramp: true, make: b => ({ title: 'A1 on-ramp Cossonay: merge', at: b - 12, trig: b - 400, end: b + 220, brief: 'Acceleration lane: truck in the right lane. Find your gap, shoulder check (Q).', make: MergeScenario({ nodeD: b, path: 'mergeCoss' }) }) },
-    { id: 'mergeSarraz', path: 'mergeSarraz', rel: 180, tol: 25, ramp: true, make: b => ({ title: 'A1 on-ramp La Sarraz: merge', at: b - 12, trig: b - 380, end: b + 220, brief: 'Tight ramp, then a short acceleration lane: truck in the right lane. Shoulder check (Q).', make: MergeScenario({ nodeD: b, path: 'mergeSarraz' }) }) },
+    { id: 'mergeCoss', path: 'mergeCoss', rel: 180, tol: 25, ramp: true, make: b => ({ title: 'A1 on-ramp Cossonay: merge', at: b - 12, trig: b - 400, end: b + 220, brief: 'Acceleration lane: truck in the right lane. Find your gap, indicate left (Q), shoulder check (mouse).', make: MergeScenario({ nodeD: b, path: 'mergeCoss' }) }) },
+    { id: 'mergeSarraz', path: 'mergeSarraz', rel: 180, tol: 25, ramp: true, make: b => ({ title: 'A1 on-ramp La Sarraz: merge', at: b - 12, trig: b - 380, end: b + 220, brief: 'Tight ramp, then a short acceleration lane: truck in the right lane. Indicate left (Q), shoulder check (mouse).', make: MergeScenario({ nodeD: b, path: 'mergeSarraz' }) }) },
   ];
   const zebra = (zd, o = {}) => ({ id: 'zebra' + Math.round(zd), title: o.title || 'Zebra: pedestrian', at: zd, trig: zd - (o.trig || 95), end: zd + 15, brief: o.brief || 'Zebra ahead.', make: ZebraScenario({ zd, ...o }) });
   // label-anchored scenarios (text of the route's own labels)
@@ -302,6 +308,14 @@
   }
   function distToPath(p, pts) { let m = 1e9; for (let i = 1; i < pts.length; i++) { const ax = (pts[i - 1][0] - p[0]) * 76500, ay = (pts[i - 1][1] - p[1]) * 111200, bx = (pts[i][0] - p[0]) * 76500, by = (pts[i][1] - p[1]) * 111200, ex = bx - ax, ey = by - ay;
     const t = Math.max(0, Math.min(1, -(ax * ex + ay * ey) / ((ex * ex + ey * ey) || 1))); m = Math.min(m, Math.hypot(ax + ex * t, ay + ey * t)); } return m; }
+  // signals: a bus never stands on a roundabout ring or in a junction. Returns the stop position moved >= 40 m past the ring
+  // (25 m past a turn), or null (= no bus scenario) when that is too far from the real stop or outside a 50 zone.
+  function busSpot(r, d0) { const z = [], SG = window.SIGNALS, pl = SG && SG.plan ? SG.plan(r) : [];
+    for (const s of r.steps || []) { if (/roundabout|rotary/.test(s.type)) { const m = pl.find(m => m.step === s); z.push([s.d - 45, (m ? Math.max(m.d, m.d0 || 0) : s.d + 45) + 42]); }
+      else if (s.type !== 'depart' && s.type !== 'arrive' && !/straight/.test(s.mod || '')) z.push([s.d - 30, s.d + 26]); }
+    for (const l of r.labels || []) if (l.kind === 'roundabout') z.push([l.d - 45, l.d + 60]);
+    let d = d0; for (let k = 0; k < 5; k++) { const hit = z.find(q => d > q[0] && d < q[1]); if (!hit) break; d = hit[1] + 1; }
+    return d - d0 > 170 || d > r._len - 200 || (SIM.limitAt(d, r) || 50) > 50 ? null : d; }
   function defsFor(r) {
     const out = [], near = (d, m = 150) => out.some(s => d > s.trig - m && d < s.end + m), P = d => SIM.pointAt(Math.max(0, Math.min(r._len, d)), r);
     for (const J of JUNCTIONS) { const A = PATHS[J.path]; if (!A) continue; const cum = cumOf(A.pts), pIn = posOn(A.pts, cum, A.cs - 14);
@@ -314,11 +328,12 @@
     for (const s of r.steps || []) if (s.stop && !near(s.d, 60)) out.push({ id: 'stop@' + Math.round(s.d), title: 'STOP: ' + (s.name || 'junction'), at: s.d, trig: Math.max(5, s.d - 90), end: s.d + 30, brief: 'STOP line ahead: full stop, look left and right.',
       make: StopScenario({ stopD: s.d, boxD: s.d + 6, turn: /left/.test(s.mod || '') ? 'left' : 'right', cross: [] }) });
     for (const L of LABELS) for (const l of r.labels || []) { if (l.kind !== L.kind || !L.re.test(l.text) || l.d < 150 || l.d > r._len - 200) continue;
-      if (L.bus) { if (!near(l.d, 120) && !out.some(s => s.bus)) out.push({ id: 'bus@' + Math.round(l.d), bus: true, title: 'PostBus pulling out (' + l.text.replace(/^Bus stop /, '').replace(/:.*/, '') + ')', at: l.d, trig: l.d - 92, end: l.d + 200, brief: 'Bus stop ahead: a bus that indicates has priority in town.', make: BusScenario({ stopD: l.d }) }); }
+      if (L.bus) { const bd = busSpot(r, l.d);   // signals: bug fix, the label can sit on a roundabout ring (Champ-Vionnet): the bus stood on the roundabout
+        if (bd != null && !near(bd, 120) && !out.some(s => s.bus)) out.push({ id: 'bus@' + Math.round(bd), bus: true, title: 'PostBus pulling out (' + l.text.replace(/^Bus stop /, '').replace(/:.*/, '') + ')', at: bd, trig: bd - 92, end: bd + 200, brief: 'Bus stop ahead: a bus that indicates has priority in town.', make: BusScenario({ stopD: bd }) }); }
       else out.push(zebra(l.d, L.o)); }
     // a cyclist on the right before the first free right turn in a built-up area
     for (const st of r.steps || []) { if (st.type !== 'turn' || st.mod !== 'right' || st.d < 400 || near(st.d, 170) || (SIM.limitAt(st.d - 30, r) || 99) > 50) continue;
-      out.push({ id: 'bike@' + Math.round(st.d), title: 'Cyclist on your right before turning right' + (st.name ? ' (' + st.name + ')' : ''), at: st.d, trig: st.d - 135, end: st.d + 22, brief: 'Right turn ahead and a cyclist on your right: stay behind, shoulder check right (E).', make: CyclistScenario({ turnD: st.d }) }); break; }
+      out.push({ id: 'bike@' + Math.round(st.d), title: 'Cyclist on your right before turning right' + (st.name ? ' (' + st.name + ')' : ''), at: st.d, trig: st.d - 135, end: st.d + 22, brief: 'Right turn ahead and a cyclist on your right: stay behind, indicate (E), shoulder check right (mouse).', make: CyclistScenario({ turnD: st.d }) }); break; }
     // extra zebra practice from the remaining "Zebra" labels where the route has room for it (max 2 per route)
     let n = 0; for (const l of r.labels || []) { if (n >= 2) break; if (l.kind !== 'crossing' || !/zebra/i.test(l.text) || l.d < 400 || l.d > r._len - 300 || near(l.d)) continue;
       out.push(zebra(l.d, { from: n % 2 ? 'left' : 'right', title: 'Zebra: ' + l.text.replace(/^(Yellow )?Zebras?\s*(crossing\s*)?/i, '').replace(/:.*/, '').slice(0, 44), brief: l.text })); n++; }
@@ -327,7 +342,7 @@
 
   // ---------------- engine ----------------
   const score = { speeding: 0 }; let stuckT = 0, overT = 0, overCool = 0, lastDebrief = null, crash = null;
-  function buildList() { for (const w of [...actors]) w.remove(); crash = null; let defs = [];
+  function buildList() { for (const w of [...actors]) w.remove(); crash = null; lastDebrief = null; let defs = [];
     try { defs = defsFor(SIM.route); } catch (e) { console.error('scenario placement failed', e); }
     list = defs.map(s => ({ ...s, st: 'idle', res: null, run: null, ctx: null })); render(); }
   function start(sc) { sc.st = 'active'; sc.ctx = mkCtx(sc); sc.run = sc.make(sc.ctx); SIM.toast('⚠ ' + sc.brief, '', 3200); render(); }
@@ -366,16 +381,16 @@
   // ---------------- panel ----------------
   let el;
   function render() { if (!el) return;
-    const done = list.filter(s => s.res), ok = done.filter(s => s.res.ok).length, esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    const done = list.filter(s => s.res && !s.res.auto), ok = done.filter(s => s.res.ok).length,   // teardown 3d-r1: autopilot runs don't count esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     const rows = list.map((s, i) => { const r = s.res, ic = s.st === 'active' ? '▶' : !r ? '○' : r.ok ? '✓' : '✗', col = s.st === 'active' ? '#ffb020' : !r ? '#9aa3b2' : r.ok ? '#2ecc71' : '#ff4d4f';
       return `<div class="scRow" data-i="${i}" title="Click to jump there"><b style="color:${col}">${ic}</b> ${esc(s.title)}${r && r.auto ? ' <i>(autopilot)</i>' : ''}${r && !r.ok ? `<div class="scWhy">${esc(r.faults[0])}</div>` : ''}</div>`; }).join('');
     const db = lastDebrief ? `<div class="scDb" style="border-left-color:${lastDebrief.ok ? '#2ecc71' : '#ff4d4f'}"><b>${esc(lastDebrief.title)}</b><br>${esc(lastDebrief.text)}<br><span>${esc(lastDebrief.rule)}</span>${lastDebrief.notes.map(n => '<br><em>' + esc(n) + '</em>').join('')}</div>` : '';
-    el.innerHTML = `<div class="scHead"><b>Exam scenarios</b> <span>${enabled ? `${ok}/${done.length} passed${score.speeding ? ` · speeding ×${score.speeding}` : ''}` : 'OFF'}</span></div>` +
-      (enabled ? rows + db : '') + (window.SCENARIOS && typeof SCENARIOS.extra === 'function' ? SCENARIOS.extra() : '') + `<div class="scKeys"><kbd>P</kbd> ${enabled ? 'off' : 'on'} · <kbd>J</kbd> jump to next · look <kbd>Q</kbd>/<kbd>E</kbd></div>`;
+    el.innerHTML = `<div class="scHead"><b>Exam scenarios</b> <span>${enabled ? `${done.length ? `${ok}/${done.length} passed · ` : ''}${list.length} on this route${score.speeding ? ` · speeding ×${score.speeding}` : ''}` : 'OFF'}</span></div>` +
+      (enabled ? rows + db : '') + (window.SCENARIOS && typeof SCENARIOS.extra === 'function' ? SCENARIOS.extra() : '') + `<div class="scKeys"><kbd>P</kbd> ${enabled ? 'off' : 'on'} · <kbd>J</kbd> jump to next · indicators <kbd>Q</kbd>/<kbd>E</kbd></div>`;
   }
   const jumpD = sc => Math.max(0, Math.min(sc.trig - 15, sc.at - 200));
   function jumpTo(sc) { if (S.paused) return; for (const s of list) if (s.st === 'active') finish(s, true); for (const w of [...actors]) w.remove();
-    S.d = jumpD(sc); S.v = Math.min(S.v, (SIM.limitAt(S.d) || 50) * KMH, 99); S.look = 0;
+    S.d = jumpD(sc); { const lim = SIM.limitAt(S.d) || 50; S.v = lim >= 80 ? Math.min(S.v, lim * 0.8 * KMH) : Math.min(S.v, 6); } S.look = 0;   // teardown 3d-r1: J kept 44 km/h
     for (const s of list) if (s.st === 'done' && S.d < s.trig) s.st = 'idle'; SIM.toast('Jumped to: ' + sc.title, '', 2000); render(); }
   function makePanel() {
     const css = document.createElement('style');

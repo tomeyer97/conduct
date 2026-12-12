@@ -413,7 +413,8 @@
     switch (k) {
       case 'a': case 'arrowleft': S.look = Math.max(-150, Math.round(S.look / 45) * 45 - 45); mouseLook = false; break;
       case 'd': case 'arrowright': S.look = Math.min(150, Math.round(S.look / 45) * 45 + 45); mouseLook = false; break;
-      case 'q': S.look = -90; mouseLook = false; break; case 'e': S.look = 90; mouseLook = false; break; case 'r': S.look = 0; S.pitchLook = 0; mouseLook = false; break;
+      case 'q': case 'e': if (!e.repeat && window.SIGNALS) window.SIGNALS.toggle(k === 'q' ? 'left' : 'right'); break;   // signals: Q / E are the indicators now (look = mouse)
+      case 'r': S.look = 0; S.pitchLook = 0; mouseLook = false; break;
       case 'g': setQuality((S.quality + 1) % 4); store.set('q', S.quality); toast('Graphics: ' + QN[S.quality] + (S.quality === 3 ? ' (shadows on)' : ''), '', 1500); break;
       case ' ': e.preventDefault(); S.auto = !S.auto; toast(S.auto ? 'Autopilot: follows the coach speeds, stops at STOP lines' : 'Manual: hold W / S', '', 1500); break;
       case 'n': { const n = S.r.turns.findIndex(t => t.d - approachOf(t) > S.d + 5); if (n >= 0) { S.d = Math.max(0, S.r.turns[n].d - approachOf(S.r.turns[n])); S.v = Math.min(S.v, 8); } break; }
@@ -466,6 +467,7 @@
     onAfterRender: fn => afterFns.push(fn),     // fn(SIM) after every rendered frame (scene.postRender)
     projectToRoute: (lon, lat, near = S.d, r = S.r) => projectNear(r, lon, lat, near),   // [d, metres off the line]
     setQuality, get quality() { return S.quality; }, get loading() { return S.loading; },
+    _step: dt => step(dt),   // weather: (tests) advance the learner's car on its rails by dt seconds
     async start() {
       $('#pills').innerHTML = R.map((r, k) => `<button title="${r.name}">${k + 1}</button>`).join('');
       $('#pills').querySelectorAll('button').forEach((b, k) => b.onclick = () => selectRoute(k));
@@ -475,7 +477,7 @@
       addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e => onKey(e, false));
       addEventListener('blur', () => { S.keys.w = S.keys.s = false; });
       initMouseLook(); initMini();
-      for (const m of [window.SETTINGS, window.WEATHER, window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.LIFE, window.AUDIO, window.VOICE_FR, window.EXAMINER, window.COCKPIT, window.FREEDRIVE]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
+      for (const m of [window.SETTINGS, window.WEATHER, window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.LIFE, window.AUDIO, window.VOICE_FR, window.EXAMINER, window.COCKPIT, window.FREEDRIVE, window.SIGNALS /* signals: */]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
       say('Measuring the road…');
       await selectRoute(S.ri, 0);
       let last = performance.now();

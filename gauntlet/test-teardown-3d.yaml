@@ -2,7 +2,7 @@
 apiVersion: gauntlet.dev/v1
 kind: Test
 metadata:
-  name: cossonay-3d-teardown-r1
+  name: cossonay-3d-teardown-r2
   description: >-
     Merciless teardown of the 3D driving trainer: recognisability of the real roads, correctness of Swiss signs
     and markings, driving feel, traffic realism, fairness and usefulness of the junction scenarios, HUD clutter,
@@ -30,11 +30,23 @@ spec:
     vans, PostBuses, trucks, bikes, pedestrians; ambient traffic), scenarios.js (dynamic situations at the hard
     junctions with JUDGING: full stop at STOP + looking left AND right, priority to the right, pedestrians on
     zebras, roundabout give-way, motorway merge, speeding, collisions; debrief + score panel).
-    STATE OF THIS BUILD: signs.js, traffic.js, scenarios.js and the core (world, driving feel, mouse look with
-    pointer lock: click the view, Esc releases; minimap; bonnet overlay; bend speeds; quality governor G) are
-    finished. life.js (random pedestrians/cars), audio.js (engine SFX), cockpit.js (mirrors) and freedrive.js
-    (free steering, key V) are being written RIGHT NOW: if they are missing, partial or broken, note it once
-    and move on — focus the teardown on the finished parts. Append ?fast to the URL to skip the loading wait.
+    STATE OF THIS BUILD (round 2 — everything is finished now): FREE STEERING is the default (A/D steer, W/S, S again
+    when stopped = reverse, V = on rails); mouse look (click view, pointer lock); Q/E = turn indicators (judged);
+    calm HUD (feedback strip top-left, exam badge top-right, Tab = exam details + coach, H = controls); French
+    examiner voice (ElevenLabs recordings: directions, reactions to faults AND warnings, awkward small talk after
+    silence; K directions on/off, U examiner on/off); engine/traffic/crash sounds (M mute); cockpit with live mirrors
+    (C cycles, Y rear-mirror glance); random pedestrians with intents (L), traffic incl. queues + deadlock watchdog
+    (T), randomised junction scenarios (P, J); cyclists to overtake with oncoming traffic; dynamic road works
+    (narrow lane / temporary lights / flagman / mobile, temporary limits); real traffic lights (A1 ramp metering
+    route 1+4 at heavy/rush, Crissier junction route 4); parking exercises (Shift+P créneau, Shift+B bay at the TCS
+    car park; Space = demo); weather + traffic density settings (O or ⚙: rush hour, heavy rain + fog); bridges with
+    deck heights; procedural Swiss facades with real roofs from the aerial photo + OSM landmarks (shop names, bus
+    stops, churches, hedges, pavements); perf overlay (I or ?perf). Append ?fast to skip the loading wait; ?rails to
+    start on rails; ?traffic=rush&weather=heavy for the worst case.
+    FOCUS THIS ROUND: does it all work TOGETHER (conflicting messages between modules, double faults for one event,
+    voice spam, a module breaking another), the free-steering default experience (can a first-timer drive route 1
+    from the TCS through the STOP and the first roundabouts), parking (try the demo and one manual attempt), road
+    works and cyclists (one encounter each), and whether the screen stays calm.
     Read state with browser_evaluate: SIM.d (metres along route), SIM.v (m/s), SIM.route.name, SIM.look,
     SIM.state (raw), TRAFFIC.actors.length, window.SCENARIOS. Teleport with SIM.state.d = <metres> (use
     SIM.route.turns to find turns: each has d, type, mod, name, stop). The headless browser renders WebGL in

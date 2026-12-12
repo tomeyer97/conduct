@@ -59,7 +59,7 @@
 
   // ---------------- state ----------------
   const S = { ri: Math.min(store.get('ri', 0), R.length - 1), r: null, d: 0, v: 0, look: 0, mode: 'drive', auto: false, paused: null,
-    keys: {}, laneOffset: 1.6, eye: 1.22, pitchLook: 0, offRoute: false, loading: true };
+    keys: {}, lateral: 0 /* bikes: metres the learner has moved sideways out of its lane (- = left, towards the oncoming lane); set by bikes.js */, latYaw: 0 /* bikes: small heading offset (deg) while moving sideways */, laneOffset: 1.6, eye: 1.22, pitchLook: 0, offRoute: false, loading: true };
   const tickFns = [], routeFns = [];
 
   // ---------------- viewer ----------------
@@ -312,7 +312,8 @@
     const hT = camHeadingAt(r, d); cam.h = (cam.h + angDiff(hT, cam.h) * lp(0.12) + 360) % 360;
     cam.lane += (laneAt(r, d) - cam.lane) * lp(0.5);
     const p = pointAt(r, d), e = toRad(hT + 90), cl = Math.cos(toRad(p[1]));
-    const lon = p[0] + Math.sin(e) * cam.lane / (111320 * cl), lat = p[1] + Math.cos(e) * cam.lane / 110540;
+    const side = cam.lane + (S.lateral || 0);   // bikes: lane position + the learner's sideways offset (overtaking a cyclist)
+    const lon = p[0] + Math.sin(e) * side / (111320 * cl), lat = p[1] + Math.cos(e) * side / 110540;
     const gT = SIM.groundAt(lon, lat, r, d); cam.g += snap ? gT - (cam.g || 0) : (gT - cam.g) * lp(0.18);
     // pitch follows the slope of the road over the next metres; a little nose-dive/squat with braking/accelerating
     const pa = pointAt(r, d + 14), ga = SIM.groundAt(pa[0], pa[1], r, Math.min(r._len, d + 14));
@@ -325,7 +326,7 @@
     easeLook(dt, snap);
     cam.d = d; cam.ri = S.ri;
     const away = Math.min(1, Math.abs(cam.look) / 60);   // looking sideways: level the view
-    setCam(lon, lat, cam.g + S.eye, cam.h + cam.look, cam.pitch * (1 - away * 0.5) + cam.lookP, cam.roll * (1 - away), cam.h);
+    setCam(lon, lat, cam.g + S.eye, cam.h + cam.look + (S.latYaw || 0) /* bikes: the nose points a little into the sideways move */, cam.pitch * (1 - away * 0.5) + cam.lookP, cam.roll * (1 - away), cam.h + (S.latYaw || 0));
   }
   // mouse look: click the view = pointer lock, the mouse then turns the driver's head (Esc releases); dragging works too (touch / no lock)
   let drag = null, mouseLook = false, mouseT = 0, hinted = false;
@@ -392,7 +393,7 @@
     S.ri = k; S.r = prep(R[k]); store.set('ri', k);
     $('#pills').querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === k));
     await loadHeights(S.r);
-    S.d = d ?? 0; S.v = 0; S.auto = false; S.look = 0;
+    S.d = d ?? 0; S.v = 0; S.auto = false; S.look = 0; S.lateral = 0; S.latYaw = 0;   // bikes: back in the lane
     if (SIM._routeLine) viewer.entities.remove(SIM._routeLine);
     // faint guide line in the car's own lane (not on the centreline: the painted markings must stay visible)
     const gl = []; for (let x = 0; x <= S.r._len; x += 4) { const p = pointAt(S.r, x), e = toRad(camHeadingAt(S.r, x) + 90), o = laneAt(S.r, x);
@@ -409,6 +410,8 @@
     const k = e.key.toLowerCase();
     if (k === 'w' || k === 'arrowup') { S.keys.w = down; if (down) S.auto = false; e.preventDefault(); return; }
     if (k === 's' || k === 'arrowdown') { S.keys.s = down; if (down) S.auto = false; e.preventDefault(); return; }
+    // bikes: A / D (or the arrow keys) now move the car left / right in its lane on rails (bikes.js reads keys.left / keys.right); the head is turned with the mouse
+    if (window.BIKES && (k === 'a' || k === 'arrowleft' || k === 'd' || k === 'arrowright')) { S.keys[k === 'a' || k === 'arrowleft' ? 'left' : 'right'] = down; if (down) S.auto = false; e.preventDefault(); return; }
     if (!down) return;
     switch (k) {
       case 'a': case 'arrowleft': S.look = Math.max(-150, Math.round(S.look / 45) * 45 - 45); mouseLook = false; break;
@@ -475,9 +478,9 @@
       say('Loading swisstopo terrain, buildings, trees and aerial imagery…');
       await makeViewer();
       addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e => onKey(e, false));
-      addEventListener('blur', () => { S.keys.w = S.keys.s = false; });
+      addEventListener('blur', () => { S.keys.w = S.keys.s = S.keys.left = S.keys.right = false; });   // bikes: + left / right
       initMouseLook(); initMini();
-      for (const m of [window.SETTINGS, window.WEATHER, window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.LIFE, window.AUDIO, window.VOICE_FR, window.EXAMINER, window.CALMUI, window.COCKPIT, window.FREEDRIVE, window.SIGNALS /* signals: */]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
+      for (const m of [window.SETTINGS, window.WEATHER, window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.LIFE, window.AUDIO, window.VOICE_FR, window.EXAMINER, window.CALMUI, window.COCKPIT, window.FREEDRIVE, window.SIGNALS /* signals: */, window.BIKES /* bikes: */]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
       say('Measuring the road…');
       await selectRoute(S.ri, 0);
       let last = performance.now();

@@ -113,7 +113,7 @@
     const a = tgt > car.v ? 2.3 * (1 - car.v / 60) : -Math.min(4 * bk, 1.2 + (car.v - tgt) * 0.9); car.v = Math.max(0, car.v + a * dt); if ((a > 0 && car.v > tgt) || (a < 0 && car.v < tgt)) car.v = tgt;
     if (d >= r._len - 1) { car.v = 0; S.auto = false; } }
   const lockAt = v => Math.min(P.maxSteer * rad, Math.atan(P.L * P.latMax / Math.max(v * v, 0.01)));   // usable steering lock (rad) at speed v
-  function autoSteer() { const v = Math.abs(car.v), ld = clamp(2.5 + 0.8 * v, 4.5, 20), t = lanePoint(car.d + ld, P.eyeLeft);
+  function autoSteer() { const v = Math.abs(car.v), ld = clamp(2.5 + 0.8 * v, 4.5, 20), t = lanePoint(car.d + ld, P.eyeLeft + (S.lateral || 0) /* bikes: the autopilot's sideways offset while it overtakes a cyclist */);
     const ex = (t[0] - car.lon) * mLon(car.lat), ny = (t[1] - car.lat) * MLAT, L = Math.hypot(ex, ny) || 1, al = Math.atan2(ex, ny) - car.h * rad;
     const want = Math.atan(2 * P.L * Math.sin(al) / L) * (1 + P.K * v * v); return clamp(want / lockAt(v), -1, 1); }
 
@@ -170,7 +170,7 @@
     if (T) T.guard = guard0 && Math.abs(car.side - (lane + P.eyeLeft)) < 2;
     const twoWay = lane > 1.3 && (SIM.limitAt(d) || 50) < 100, junction = r.turns.some(t => t.d > d - 20 && t.d < d + 30);
     warnCool -= dt;
-    if (twoWay && !junction && car.gear === 'D' && v > 15 / 3.6 && car.side < 0.5 && car.off < 12) leftT += dt; else leftT = Math.max(0, leftT - dt * 2);
+    if (twoWay && !junction && car.gear === 'D' && v > 15 / 3.6 && car.side < 0.5 && car.off < 12 && !(window.BIKES && BIKES.overtaking) /* bikes: overtaking a cyclist is a reason to be on the left */) leftT += dt; else leftT = Math.max(0, leftT - dt * 2);
     F.keepRight = leftT > 2;
     if (F.keepRight && warnCool <= 0 && !S.auto) { warnCool = 6; F.keepRightCount = (F.keepRightCount || 0) + 1; SIM.toast('Keep right: you are left of the centre line', 's3', 2200); }
     F.offRoute = car.off > 12 ? car.off : 0; }

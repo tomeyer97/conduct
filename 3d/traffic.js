@@ -297,7 +297,7 @@
   // ------------------------------------------------------------------ learner as an obstacle
   const LRN = { lane: 1.6, x: 0, y: 0, hx: 0, hy: 1, v: 0, hl: 2.3, hw: 0.9, d: 0, ok: false };
   function updateLearner() { const r = SIM.route; if (!r) { LRN.ok = false; return; }
-    LRN.lane = SIM.laneAt ? SIM.laneAt(SIM.d) : 1.6; routeXY(r, SIM.d + 0.4, LRN.lane, tmp4); LRN.x = tmp4[0]; LRN.y = tmp4[1]; LRN.hx = tmp4[2]; LRN.hy = tmp4[3]; LRN.v = SIM.v; LRN.d = SIM.d; LRN.ok = SIM.state.mode === 'drive'; }
+    LRN.lane = (SIM.laneAt ? SIM.laneAt(SIM.d) : 1.6) + (SIM.state.lateral || 0) /* bikes: the learner's sideways offset on rails (overtaking) */; routeXY(r, SIM.d + 0.4, LRN.lane, tmp4); LRN.x = tmp4[0]; LRN.y = tmp4[1]; LRN.hx = tmp4[2]; LRN.hy = tmp4[3]; LRN.v = SIM.v; LRN.d = SIM.d; LRN.ok = SIM.state.mode === 'drive'; }
 
   // ------------------------------------------------------------------ actors
   let nextId = 1, carto, scratchPos;
@@ -455,7 +455,11 @@
     if (!T.guard || !LRN.ok || SIM.v <= 0) return; const r = SIM.route; let allow = Infinity, tight = false;
     for (let k = 0; k < actors.length; k++) { const a = actors[k]; if (!a.solid || a.removed || a.blocked || !a.model) continue; let g;
       const P = a.P;
-      if (P.route === r) { if (P.dir < 0 || Math.abs(P.side - LRN.lane) > 1.5) continue;   // other lane / oncoming / parked at the kerb
+      if (P.route === r) { if (P.dir < 0) continue;   // oncoming
+        // bikes: a cyclist from bikes.js rides at the right edge of the learner's lane: it blocks until the learner has moved out so far that
+        // at least 0.5 m of air is left between car and bicycle (centres >= 1.7 m apart); from there the learner may pass (bikes.js judges the 1.5 m)
+        if (a.tag === 'bikes') { const F = window.FREEDRIVE, ls = F && F.active ? F.offset : LRN.lane; if (P.side - ls >= a.hw + LRN.hw + 0.5) continue; }
+        else if (Math.abs(P.side - LRN.lane) > 1.5) continue;   // other lane / parked at the kerb
         g = a.d - LRN.d; if (g < -0.5 || g > 90) continue; g -= a.hl + 2.9; }
       else { const dx = a.x - LRN.x, dy = a.y - LRN.y, f = dx * LRN.hx + dy * LRN.hy, l = dx * LRN.hy - dy * LRN.hx;
         if (f < 0 || f > 25 || Math.abs(l) > a.hw + 0.6) continue; const cosd = a.hx * LRN.hx + a.hy * LRN.hy; g = f - (Math.abs(cosd) > 0.5 ? a.hl : a.hw) - 2.5; }
@@ -615,7 +619,7 @@
         if (from > 20 && !actors.some(a => !a.removed && a.solid && a.P.route === r && a.P.dir > 0 && Math.abs(a.d - from) < 14)) { const a = ambSpawn(Math.random() < 0.8 ? 'car' : 'van', from, Z.len - 15, SIM.laneAt ? Math.max(1.0, SIM.laneAt(d)) : 1.6, { f: 1.08 }); a._v = Math.max(v, 5); a.fol = true; } } }
     // a cyclist ahead at the right edge of the lane (to be passed with room)
     AMB.tBike -= dt;
-    if (DN.bike && AMB.tBike <= 0 && room && !inMw && lim <= 60 && v > 4) { AMB.tBike = rnd(50, 110) / DN.bike; const from = d + rnd(170, 240), to = Math.min(Z.len - 30, from + rnd(250, 500));
+    if (DN.bike && !window.BIKES /* bikes: bikes.js owns the cyclists ahead (to be overtaken) at every traffic level */ && AMB.tBike <= 0 && room && !inMw && lim <= 60 && v > 4) { AMB.tBike = rnd(50, 110) / DN.bike; const from = d + rnd(170, 240), to = Math.min(Z.len - 30, from + rnd(250, 500));
       if (to - from > 120 && !inZone(Z.noOnc, from) && (SIM.limitAt(from) || 50) <= 60) ambSpawn('bike', from, to, 3.2, { speed: rnd(4.5, 6.5), f: 1 }); }
   }
   T.ambient = on => { if (on === undefined) return AMB.on; AMB.on = !!on; if (!AMB.on) { for (const a of actors) if (a.tag === 'ambient') a.remove(); compact(); AMB.lead = null; AMB.queues.length = 0; if (AMB.zones) for (const p of AMB.zones.parked) p.a = null; } return AMB.on; };

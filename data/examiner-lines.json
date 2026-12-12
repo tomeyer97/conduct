@@ -170,5 +170,32 @@
   "Hmm. Faites attention.",
   "Attention.",
   "Soyez plus attentif."
+ ],
+ "bike_close": [
+  "Trop près du cycliste ! Un mètre cinquante, minimum !",
+  "Vous le frôlez, ce cycliste ! Laissez-lui de la place !",
+  "Un mètre cinquante de distance latérale ! C'est un être humain, sur ce vélo !"
+ ],
+ "bike_oncoming": [
+  "Vous ne voyez pas la voiture en face ?!",
+  "Mais il y a quelqu'un en face ! On ne dépasse pas comme ça !",
+  "Vous obligez la voiture d'en face à freiner ! C'est éliminatoire !",
+  "On dépasse quand la voie est libre. Pas avant !"
+ ],
+ "bike_blind": [
+  "On ne dépasse pas avant un virage !",
+  "Vous dépassez sans visibilité ?! Jamais !",
+  "Pas de dépassement ici ! Vous ne voyez pas ce qui arrive !",
+  "Ni avant une intersection, ni avant un passage piéton : on reste derrière !"
+ ],
+ "bike_cutin": [
+  "Vous lui coupez la route !",
+  "Vous vous rabattez beaucoup trop tôt ! Le cycliste est encore là !",
+  "Regardez votre rétroviseur avant de vous rabattre !"
+ ],
+ "patience": [
+  "Bien. On attend le bon moment.",
+  "Voilà. On reste derrière tant que ce n'est pas sûr.",
+  "C'est juste. La patience, derrière un cycliste."
  ]
 }

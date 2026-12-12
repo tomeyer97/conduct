@@ -146,12 +146,16 @@
       else if (S.auto && !entered && !ws.length && o.maxKmh && left < 30) { ctx.auto = true; capV(Math.max(o.maxKmh * KMH - 0.5, brakeCap(left, 2) + o.maxKmh * KMH - 0.5)); if (o.look) S.look = left > 1 ? Math.sign(o.look) * 60 : 0; }
       else if (S.auto && ctx.auto && S.look && !pending) S.look = 0;
       if (!entered && d >= enterD) { entered = true; vEnter = v;
-        const thr = Math.max(o.nearM || 0, va * (o.nearS || 3.5));
-        if (pending && rem < thr) { ctx.fault(o.faultMsg + ` (the ${w.name} was ${Math.max(0, Math.round(rem))} m from the junction)`); if (rem > 8) w.setSpeed(Math.min(va, 2)); }
+        // priority to the right = never HINDER the car from the right. Turning right you join the far lane of its road
+        // (not its path): it's only a fault if you pull out so close that it would have to brake (~1.2 s)
+        const myTurn = SIM.route.turns.find(t => Math.abs(t.d - o.boxD) < 30), turnRight = o.rule === PR_RULE && myTurn && /right/.test(myTurn.mod || '');
+        const thr = turnRight ? va * 1.2 : Math.max(o.nearM || 0, va * (o.nearS || 3.5));
+        if (pending && rem < thr) { ctx.fault((turnRight ? 'Turning right, you pulled out just in front of the car from the right: it would have had to brake' : o.faultMsg) + ` (the ${w.name} was ${Math.max(0, Math.round(rem))} m from the junction)`); if (rem > 8) w.setSpeed(Math.min(va, 2)); }
         else if (!ws.length && variant === 'exits') { ctx.good('the car on the roundabout indicated right and left it before your entry: you could go');
           if (waited) ctx.note('You stopped for a car that was indicating right: it was leaving the roundabout, so you could have entered (trust the indicator once the car really starts to turn out).'); }
         else if (!ws.length) ctx.good('nobody came this time: junction was clear');
         else if (!pending) ctx.good((o.okMsg || 'gave way correctly') + (ws.length > 1 ? ' (both vehicles)' : ''));
+        else if (turnRight) ctx.good(`turning right, you did not hinder the ${w.name} from the right (it was still ${Math.round(rem)} m away) — correct, as long as you slowed and looked right first`);
         else ctx.good('the ' + w.name + ' was still far enough away');
         if (spedIn && ws.length) ctx.fault(`Too fast into the junction (${kmh(spedIn)} km/h): approach at walking pace so that you can stop`);
         else if (spedIn) ctx.note(`Nobody came this time, but you entered at ${kmh(spedIn)} km/h: too fast to stop if a vehicle had appeared (aim for ${o.maxKmh} km/h or less).`);
@@ -257,7 +261,7 @@
   // path (scenario-paths.json) and placed wherever the current route passes that node from the right direction; zebra and
   // bus scenarios are anchored on the route's own labels. So they survive route rebuilds and apply to every route that
   // drives through the same junction.
-  const PR_RULE = 'Priority to the right: at a junction without signs or markings the vehicle from your right goes first, even from a tiny lane. Slow to walking pace, look right, be ready to stop.';
+  const PR_RULE = 'Priority to the right: at a junction without signs or markings the vehicle from your right goes first, even from a tiny lane: you must never make it brake or swerve. Slow to walking pace, look right, be ready to stop. Turning right you may go if it is far enough not to be hindered; going straight or left you must let it pass.';
   const RB_RULE = 'Roundabout: vehicles already on it (coming from your left) have priority. Slow, look left, wait for a gap, do not push in; indicate right when leaving.';
   const GW_RULE = 'Give way (triangle): traffic on the road you are joining has priority. Slow down early, look left, stop at the line if there is no safe gap, then join without making anyone brake.';
   const dAng = (a, b) => ((a - b) % 360 + 540) % 360 - 180;

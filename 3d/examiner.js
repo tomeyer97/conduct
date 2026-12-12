@@ -3,6 +3,11 @@
 // Lines: ../data/examiner-lines.json (loaded at start). U toggles the examiner (directions stay on K).
 (() => {
   const RULES = [   // fault text (English, from the modules) -> line category
+    // bikes: overtaking cyclists (bikes.js) — before the general rules, their texts also contain 'too close', 'collision', 'crossing', 'signal'…
+    [/too close to the cyclist|close pass/i, 'bike_close'],
+    [/oncoming (car|van|vehicle|cyclist|lane)/i, 'bike_oncoming'],
+    [/overtaking (before|within|at|with)/i, 'bike_blind'],
+    [/cut in too early/i, 'bike_cutin'],
     [/collision|you hit|crash|touch/i, 'collision'],
     [/emergency stop|too late|braked late|late reaction/i, 'late'],
     [/pedestrian|zebra|child/i, 'pedestrian'],
@@ -28,11 +33,12 @@
     if (now - lastAny < 2500 && cat !== 'collision') return;       // never a wall of shouting
     const line = pick(cat); if (!line) return; lastAny = now;
     VOICE_FR.say(line, urgent);
-    if (isWarn || ['good', 'start', 'smalltalk', 'too_slow'].includes(cat)) return;
+    if (isWarn || ['good', 'start', 'smalltalk', 'too_slow', 'patience' /* bikes: */].includes(cat)) return;
     faults.push(now); faults = faults.filter(t => now - t < 90000);
     if (faults.length >= 3 && Math.random() < 0.7) { faults = []; setTimeout(() => { const e = pick('escalate'); if (e && on) VOICE_FR.say(e, true); }, 2600); }
   }
   const WARN_RULES = [   // ⚠ warnings (no colour class) -> line category
+    [/close pass|to the cyclist/i, 'bike_close'],   // bikes: passed a cyclist with 1.0–1.5 m
     [/(seconds|too close|following distance).*(wet|rain)|(wet|rain).*(seconds|too close)/i, 'distance_wet'],
     [/seconds behind|too close|following distance|keep \d/i, 'distance'],
     [/visibility/i, 'visibility'],
@@ -63,6 +69,7 @@
         const txt = t.textContent, cls = t.className;
         if (/\bs3\b/.test(cls)) say(categorize(txt));
         else if (!/\bok\b/.test(cls) && (/^\s*⚠/.test(txt) || /too close|keep right|signal earlier|indicator still|visibility|too fast past/i.test(txt))) warnVoice(txt);
+        else if (/\bok\b/.test(cls) && /waited behind the cyclist/i.test(txt)) say('patience', false);   // bikes: patience behind a cyclist gets its own praise
         else if (/\bok\b/.test(cls) && Math.random() < 0.35 && !/autopilot/i.test(txt)) say('good', false);
       }).observe(t, { attributes: true, childList: true, characterData: true, subtree: true });
       // speeding: over the limit by > 5 km/h for 1.5 s (not on autopilot); much over: the harsher line

@@ -159,10 +159,11 @@
       const dh = ang(h, hRef) * (S.signal === 'right' ? 1 : -1), rate = Math.abs(ang(h, hPrev)) / dt; hPrev = h; hLow = Math.min(hLow, dh);
       if (dh - hLow > 45 && rate < 4 && v > 0.5) { straightT += dt; if (straightT > 0.6) setSig(null); } else straightT = 0; }
     // forgotten / pointless signal
-    if (S.signal && !S.auto && v > 2 && !nearM) { whyT += dt; whyM += v * dt;
+    const bikeM = !!(window.BIKES && BIKES.enc);   // bikes: a cyclist to overtake is a reason to signal (bikes.js judges those signals)
+    if (S.signal && !S.auto && v > 2 && !nearM && !bikeM) { whyT += dt; whyM += v * dt;
       if (!whyDone && whyT > 4 && whyM > 40) { whyDone = true; report('warn', P.some(m => !m.opt && m.d < d && m.d > onD) ? 'Indicator still on: cancel it' : 'Why are you signalling? There is nothing to signal for within 150 m'); }
       if (!stillDone && whyT > 8 && whyM > 100) { stillDone = true; report('warn', `Indicator still on (${S.signal}): press ${S.signal === 'left' ? 'Q' : 'E'} to cancel`); } }
-    else if (nearM) whyT = whyM = 0;
+    else if (nearM || bikeM) whyT = whyM = 0;
     // free steering on the motorway: a lane change needs a signal
     const F = window.FREEDRIVE; lcCool -= dt;
     if (F && F.active && (SIM.limitAt(d) || 50) >= 100 && !nearM && v > 15) { const lat = F.offset - SIM.laneAt(d);

@@ -523,11 +523,8 @@
     const a = T.spawn({ kind, path: { route: r, from, to, side }, speed: 45, followLimits: o.f ?? rnd(0.9, 1.02), tag: 'ambient', atEnd: 'remove', ...o });
     if (o.v0 == null) a._v = Math.min(a.cruise, a.P.cap[0], a.P.lim ? a.P.lim[0] * a.limF : 99);
     return a; }
-  function ambient(dt) {
-    const r = SIM.route; if (!r || !AMB.zones) return; const Z = AMB.zones, d = SIM.d, lim = SIM.limitAt(d) || 50, v = SIM.v;
-    if (Math.abs(d - AMB.lastD) > 60) {   // teleport (N/B keys, scenarios): drop ambient traffic that is now in the wrong place
-      for (const a of actors) if (a.tag === 'ambient' && (a.static ? false : true)) a.remove(); AMB.lead = null; AMB.tOnc = 1.5; AMB.tLead = rnd(6, 20) / DN.k; AMB.queues.length = 0; for (const q of Z.qp || []) q.pass = false; }
-    AMB.lastD = d;
+  function stuckWatch(dt) {
+    const r = SIM.route, d = SIM.d; if (!r) return;
     // deadlock watchdog (user report: a car signalling left stopped before a junction in rush hour and never went):
     // a vehicle standing still in front of the learner gets a real gap in the oncoming stream after 8 s, and is
     // removed after 18 s, so the learner (on rails, unable to pass) is never trapped behind it
@@ -539,6 +536,12 @@
       if (a._stuckT > 18) { if (AMB.lead === a) AMB.lead = null; a.remove(); }
       if (a._stuckT === 0) a._nudged = false;
     }
+  }
+  function ambient(dt) {
+    const r = SIM.route; if (!r || !AMB.zones) return; const Z = AMB.zones, d = SIM.d, lim = SIM.limitAt(d) || 50, v = SIM.v;
+    if (Math.abs(d - AMB.lastD) > 60) {   // teleport (N/B keys, scenarios): drop ambient traffic that is now in the wrong place
+      for (const a of actors) if (a.tag === 'ambient' && (a.static ? false : true)) a.remove(); AMB.lead = null; AMB.tOnc = 1.5; AMB.tLead = rnd(6, 20) / DN.k; AMB.queues.length = 0; for (const q of Z.qp || []) q.pass = false; }
+    AMB.lastD = d;
     // despawn what is far away / long passed
     for (const a of actors) { if (a.tag !== 'ambient' || a.removed) continue; const dx = a.x - LRN.x, dy = a.y - LRN.y, f = dx * LRN.hx + dy * LRN.hy, dd = dx * dx + dy * dy;
       if (dd > 520 * 520 || (f < -170 && dd > 170 * 170)) { a.remove(); if (a.pk) a.pk.a = null; } }
@@ -625,7 +628,7 @@
     if (run) for (let k = 0; k < actors.length; k++) { const a = actors[k]; if (!a.removed) a._step(dt); }
     for (let k = 0; k < actors.length; k++) { const a = actors[k]; if (!a.removed) a._place(run ? dt : 0); }
     try { lamps(run ? dt : 0); } catch (e) { console.error('lamps', e); }   // signals: indicator lamps
-    if (run) { guard(); AMB.t -= dt; if (AMB.on && AMB.t <= 0) { AMB.t = 0.25; try { ambient(0.25); } catch (e) { console.error('ambient', e); } } }
+    if (run) { guard(); try { stuckWatch(dt); } catch (e) { console.error('stuckWatch', e); } AMB.t -= dt; if (AMB.on && AMB.t <= 0) { AMB.t = 0.25; try { ambient(0.25); } catch (e) { console.error('ambient', e); } } }
     compact();
   }
   T._tick = tick;   // (tests) advance traffic by dt seconds

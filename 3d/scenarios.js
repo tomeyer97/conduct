@@ -174,7 +174,7 @@
     return { tick() {
       const d = SIM.d, v = SIM.v, left = o.zd - d;
       if (!made) { made = true; if (variant === 'none') return false; const p = SIM.pointAt(o.zd), h = SIM.headingAt(o.zd) + 90, q = shift(shift(p, h, a0 + sgn * 1.3), h - 90, -2.5);
-        w = ctx.spawn({ kind: 'ped', pts: variant === 'stand' ? [q, shift(q, h - 90, 0.4)] : [shift(p, h, a0), shift(p, h, a1)], speed: 0, keep: true }); w.name = who; w.v = 0; try { w.a.setSpeed && w.a.setSpeed(0); } catch (e) {} }
+        w = ctx.spawn({ kind: 'ped', pts: variant === 'stand' ? [q, shift(q, h - 90, 0.4)] : [shift(p, h, a0), shift(p, h, a1)], speed: 0, keep: true }); w.name = who; w.v = 0; if (o.child && w.a && w.a.setHuman) w.a.setHuman({ child: true }); try { w.a.setSpeed && w.a.setSpeed(0); } catch (e) {} }
       if (left > 0 && left < 30) minV = Math.min(minV, v);
       if (variant === 'stand' && S.auto && left > 0 && left < 35) { ctx.auto = true; capV(Math.max(7, brakeCap(left - 12, 2) + 7)); }
       if (variant === 'cross' && !walking && left < 70 && (left / Math.max(v, 0.1) <= tHit + (o.child ? 0.5 : 0.8) || (left < 14 && v < 2.5))) { walking = true; w.setSpeed(sp); }

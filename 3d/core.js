@@ -477,7 +477,7 @@
       addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e => onKey(e, false));
       addEventListener('blur', () => { S.keys.w = S.keys.s = false; });
       initMouseLook(); initMini();
-      for (const m of [window.SETTINGS, window.WEATHER, window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.LIFE, window.AUDIO, window.VOICE_FR, window.EXAMINER, window.COCKPIT, window.FREEDRIVE, window.SIGNALS /* signals: */]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
+      for (const m of [window.SETTINGS, window.WEATHER, window.SIGNS, window.TRAFFIC, window.SCENARIOS, window.LIFE, window.AUDIO, window.VOICE_FR, window.EXAMINER, window.CALMUI, window.COCKPIT, window.FREEDRIVE, window.SIGNALS /* signals: */]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
       say('Measuring the road…');
       await selectRoute(S.ri, 0);
       let last = performance.now();

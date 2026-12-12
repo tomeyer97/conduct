@@ -175,6 +175,26 @@
     o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.1); return o;
   }
   const UI = {
+    crash(ctx, K, out, t, kmh = 30) {   // collision: boom + crunch + metal + (glass) + (debris), all scaled by impact speed
+      const k = Math.max(0.15, Math.min(1.3, kmh / 55)), r = Math.random;
+      const bus = K.gain(Math.min(1, 0.45 + 0.5 * k)); bus.connect(out);
+      const boom = note(ctx, bus, t, 70, 0.25 + 0.5 * k, 0.9); boom.frequency.setValueAtTime(70, t); boom.frequency.exponentialRampToValueAtTime(28, t + 0.35 + 0.2 * k);
+      const crunchDur = 0.12 + 0.55 * k;
+      for (let i = 0; i < 3 + Math.round(5 * k); i++) {   // crumpling: grainy band-passed noise bursts
+        const s0 = ctx.createBufferSource(); s0.buffer = K.white; const g = K.gain(0), bp = K.bq('bandpass', 500 + r() * 2200, 1.2 + r() * 2);
+        const tt = t + r() * crunchDur; g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(0.35 + 0.35 * k, tt + 0.005); g.gain.setTargetAtTime(0, tt + 0.01, 0.03 + 0.05 * r());
+        K.chain(s0, bp, g, bus); s0.start(tt, r()); s0.stop(tt + 0.3); }
+      if (k > 0.35) for (const f of [380, 1130, 1790, 2610, 3720]) {   // panels ringing: inharmonic metal partials
+        const o = ctx.createOscillator(), g = K.gain(0); o.type = 'sine'; o.frequency.value = f * (0.95 + 0.1 * r());
+        g.gain.setValueAtTime(0.0001, t + 0.01); g.gain.linearRampToValueAtTime(0.06 * k, t + 0.02); g.gain.setTargetAtTime(0, t + 0.03, 0.12 + 0.35 * k * r());
+        K.chain(o, g, bus); o.start(t); o.stop(t + 2); }
+      if (kmh > 35) for (let i = 0; i < 6 + Math.round(10 * k); i++) {   // breaking glass: bright short shards
+        const s1 = ctx.createBufferSource(); s1.buffer = K.white; const g = K.gain(0), hp = K.bq('highpass', 3500 + r() * 4000, 0.7);
+        const tt = t + 0.05 + r() * (0.25 + 0.4 * k); g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(0.18 * k, tt + 0.002); g.gain.setTargetAtTime(0, tt + 0.004, 0.012 + 0.02 * r());
+        K.chain(s1, hp, g, bus); s1.start(tt, r()); s1.stop(tt + 0.12); }
+      if (kmh > 45) for (let i = 0; i < 5 + Math.round(6 * k); i++) {   // debris settling
+        const tt = t + 0.4 + r() * 1.2; note(ctx, bus, tt, 900 + r() * 2500, 0.03 + 0.03 * k, 0.04 + 0.05 * r(), 'triangle'); }
+    },
     chime(ctx, K, out, t) { for (const [f, dt] of [[783.99, 0], [1046.5, 0.14]]) { note(ctx, out, t + dt, f, 0.7, 0.11); note(ctx, out, t + dt, f * 2, 0.4, 0.025); } },
     buzz(ctx, K, out, t) { const lp = K.bq('lowpass', 900, 0.7); lp.connect(out); for (const [f, dt] of [[233.08, 0], [196, 0.15]]) note(ctx, lp, t + dt, f, 0.22, 0.12, 'triangle'); },
     thud(ctx, K, out, t) {
@@ -215,7 +235,8 @@
   const A = { muted: !!LS.get('mute', false), vol: clamp(+LS.get('vol', 0.7) || 0.7, 0.1, 1), key: 'm' };
   const E = mkEngine();
   const kin = { v: 0, d: 0, a: 0, ri: -1, thr: 0, decel: 0, lastMove: 0 };
-  const ev = { chime: 0, buzz: 0, thud: 0, whoosh: 0, creak: 0, bird: 0, tick: 0 };
+  const ev = { chime: 0, buzz: 0, thud: 0, crash: 0, whoosh: 0, creak: 0, bird: 0, tick: 0 };
+  const vHist = [];
   let carT = 0, trafT = 0, birdT = 4, lastImpact = -9, lastCreak = -9, blink = 0, blinkPh = 0, wallT = 0, duckV = 1;
 
   function ensure() {
@@ -251,10 +272,10 @@
     if (el.style.display === 'none' || !el.textContent) return;
     const now = performance.now(); if (now - toastAt < 350) return;
     const c = el.classList, txt = el.textContent;
-    if (c.contains('s3')) { toastAt = now; if (/💥|collision/i.test(txt)) impact(); else play('buzz'); }
+    if (c.contains('s3')) { toastAt = now; if (/💥|collision|crash|you hit|hit the|touched/i.test(txt)) impact(); else play('buzz'); }
     else if (c.contains('ok')) { toastAt = now; play('chime'); }
   }
-  function impact() { if (wallT - lastImpact < 1.2) return; lastImpact = wallT; play('thud'); }
+  function impact() { if (wallT - lastImpact < 1.2) return; lastImpact = wallT; const kmh = Math.max(5, ...vHist.map(x => x[1] * 3.6)); play('crash', kmh); }
 
   function nearestActor() { const T = window.TRAFFIC; if (!T || !T.actors || !SIM.cameraPose) return 1e9; const p = SIM.cameraPose(); if (!p) return 1e9;
     let best = 1e9; const kx = 111320 * Math.cos(p.lat * rad);
@@ -264,6 +285,7 @@
   function tick(dt) {
     wallT += dt;
     const S = SIM.state, v = SIM.v || 0, d = SIM.d || 0;
+    vHist.push([wallT, v]); while (vHist.length && wallT - vHist[0][0] > 1.2) vHist.shift();
     const active = S.mode === 'drive' && !SIM.loading, running = active && !S.paused;
     // --- kinematics (own acceleration estimate; jumps along the route are not braking)
     const jumped = S.ri !== kin.ri || Math.abs((d - kin.d) - v * dt) > 6, dv = v - kin.v;

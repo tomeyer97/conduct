@@ -24,16 +24,22 @@ const CLS = { 10: 'tight', 11: 'single', 15: 'single', 16: 'single' }, WIDTH = {
 const rad = Math.PI / 180;
 
 // ---------- missing tiles (same request as tools/centre-fix.mjs) ----------
+// practice area = bbox of all built-in routes + 1.5 km, in cache tiles
+function areaTiles() { let x0 = 99, x1 = -99, y0 = 99, y1 = -99; for (const r of ROUTES) for (const p of r.line) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+  const mx = 1500 / (111320 * Math.cos(46.6 * rad)), my = 1500 / 110540, out = [];
+  for (let i = Math.floor((x0 - mx) / T); i <= Math.floor((x1 + mx) / T); i++) for (let j = Math.floor((y0 - my) / T); j <= Math.floor((y1 + my) / T); j++) out.push(`${i}:${j}`); return out; }
 if (process.argv.includes('--fetch')) {
   const tiles = new Set(); for (const r0 of ROUTES) { const r = route(r0.id); for (let d = 0; d < r._len; d += 50) { const p = pointAt(r, d); tiles.add(key(p[0], p[1])); } }
+  for (const k of areaTiles()) tiles.add(k);   /* the whole practice area: drawn scenarios / village drills leave the built-in routes */
   let fetched = 0;
   for (const k of tiles) { if (cache[k]) continue; const [i, j] = k.split(':').map(Number), e = [i * T - 0.0003, j * T - 0.0003, (i + 1) * T + 0.0003, (j + 1) * T + 0.0003].map(v => +v.toFixed(5)).join(',');
     const u = `https://api3.geo.admin.ch/rest/services/api/MapServer/identify?geometryType=esriGeometryEnvelope&geometry=${e}&sr=4326&layers=all:ch.swisstopo.swisstlm3d-strassen&tolerance=0&mapExtent=${e}&imageDisplay=800,600,96&returnGeometry=true&geometryFormat=geojson&limit=500`;
     const res = await fetch(u, { headers: { 'User-Agent': 'route-practice-tool' } }); if (!res.ok) { console.error('tile', k, res.status); continue; }
-    const R = (await res.json()).results || [];
+    const R = (await res.json()).results || []; if (R.length >= 500) console.warn('tile', k, 'hit the 500-feature limit');
     cache[k] = R.map(f => { const g = f.geometry; const parts = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : []; return { o: f.properties.objektart, l: parts.map(p => p.map(c => [+c[0].toFixed(7), +c[1].toFixed(7)])) }; });
-    fetched++; await new Promise(r => setTimeout(r, 120)); }
+    fetched++; if (fetched % 50 === 0) { writeFileSync(cacheF, JSON.stringify(cache)); console.log('tiles', fetched); } await new Promise(r => setTimeout(r, 150)); }
   if (fetched) writeFileSync(cacheF, JSON.stringify(cache)); console.log('tiles fetched', fetched, 'of', tiles.size);
+  if (process.argv.includes('--fetch-only')) process.exit(0);
 }
 
 // ---------- TLM class along a route ----------
@@ -119,14 +125,14 @@ for (const r0 of ROUTES) {
   // split where the road enters / leaves a village (limit <= 50 vs > 50): a farm road and a village street are judged apart
   const open = d => (limAt(r, d) || 50) > 50, merged = [];
   for (const x of runs) { let a = x.start;
-    for (let d = x.start + 5; d <= x.end; d += 5) if (open(d) !== open(d - 5)) { merged.push({ ...x, start: a, end: d - 5, pp: x.pp.filter(v => v >= a && v < d) }); a = d; }
-    merged.push({ ...x, start: a, pp: x.pp.filter(v => v >= a) }); }
+    const whole = x.end - x.start + 5; for (let d = x.start + 5; d <= x.end; d += 5) if (open(d) !== open(d - 5)) { merged.push({ ...x, whole, start: a, end: d - 5, pp: x.pp.filter(v => v >= a && v < d) }); a = d; }
+    merged.push({ ...x, whole, start: a, pp: x.pp.filter(v => v >= a) }); }   /* a piece split off at a village sign stays narrow if the whole run was long enough */
   // curated list first, then Street View evidence: a 'single-track' note on a 4m-class stretch makes it single
   for (const x of merged) { const c = CURATED.find(o => { for (let d = x.start; d <= x.end; d += 10) if (dist(pointAt(r, d), o.p) < 20) return true; return false; }); if (c) { x.cls = c.cls; x.why = c.why; } }
   for (const x of merged) if (x.cls === 'tight' && SINGLE_EV.some(q => { for (let d = x.start; d <= x.end; d += 10) if (dist(pointAt(r, d), q) < 20) return true; return false; })) { x.cls = 'single'; if (!x.why) x.why = 'Street View: single-track'; }
   const list = [];
   for (const x of merged) {
-    const d0 = x.start - 2.5, d1 = x.end + 2.5; if (d1 - d0 < CFG.minLen[x.cls]) continue;
+    const d0 = x.start - 2.5, d1 = x.end + 2.5; if (d1 - d0 < 30 || (x.whole || d1 - d0) < CFG.minLen[x.cls]) continue;
     // name: the OSM name along most of the stretch (+ a local name quoted by a Street View note), and where it is
     let name = osmName(r, d0, d1);
     const q = QNAME.find(o => { for (let d = d0; d <= d1; d += 10) if (dist(pointAt(r, d), o.p) < 20) return true; return false; }); if (q && !name.includes(q.n)) name = name ? `${name} (${q.n})` : q.n;
@@ -163,3 +169,31 @@ console.log('unique narrow roads', roads.length);
 writeFileSync(outF, JSON.stringify({ generated: new Date().toISOString(), source: 'swisstopo swissTLM3D road classes (data/tlm-roads.json) via tools/narrow-roads.mjs; sight from route geometry + 3d/heights.json', step: CFG.step, cfg: CFG, routes: out }));
 if (process.argv.includes('-v')) for (const [id, L] of Object.entries(out)) for (const x of L) console.log(id.padEnd(14), String(x.d0).padStart(6), String(x.d1).padStart(6), x.cls.padEnd(6), ('tlm' + x.tlm).padEnd(6), `${x.w}m lim ${x.lim} rec ${x.vmin}-${x.vmax} pp ${x.pp.length} blind ${x.blind.map(b => b.join(':')).join(' ')}`, '|', x.name, x.labels.length ? '| ' + x.labels.join(' ; ') : '');
 console.log(summary.join('\n'));
+
+// ---------- area index for the browser: 3d/narrow-area.json (drawn scenarios, village drills: any line in the practice area) ----------
+// lines: [objektart, x0, y0, dx1, dy1, ...] in micro-degrees (first point absolute, then deltas), Douglas-Peucker simplified (0.6 m),
+// segments <= 120 m; grid: { "i:j": [line index, ...] } with the same 0.004° cells as data/tlm-roads.json (narrow.js looks at ±1 cell);
+// ev: Street View / curated evidence points [lon, lat, cls, why], qn: quoted local names [lon, lat, name]; cfg: the classification constants.
+// Classes kept: 8, 9 (wide: so that a route on a 6 m road beside a farm track is not called narrow), 10, 11, 15. Not 16 (footpaths) nor 0-6.
+{
+  const KEEP = new Set([8, 9, 10, 11, 15]), seen = new Set(), lines = [], grid = {};
+  const simp = (P, tol) => { if (P.length < 3) return P; const kx = 111320 * Math.cos(P[0][1] * rad), keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1;
+    const st = [[0, P.length - 1]]; while (st.length) { const [a, b] = st.pop(); let bi = -1, bd = tol;
+      const ax = P[a][0] * kx, ay = P[a][1] * 110540, bx = P[b][0] * kx - ax, by = P[b][1] * 110540 - ay, L = Math.hypot(bx, by) || 1e-9;
+      for (let i = a + 1; i < b; i++) { const d = Math.abs((P[i][0] * kx - ax) * by - (P[i][1] * 110540 - ay) * bx) / L; if (d > bd) { bd = d; bi = i; } }
+      if (bi > 0) { keep[bi] = 1; st.push([a, bi], [bi, b]); } }
+    const out = P.filter((_, i) => keep[i]), dense = [out[0]];
+    for (let i = 1; i < out.length; i++) { const a = out[i - 1], b = out[i], n = Math.ceil(dist(a, b) / 120); for (let k = 1; k < n; k++) dense.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); dense.push(b); }
+    return dense; };
+  for (const k in cache) for (const f of cache[k]) { if (!KEEP.has(f.o)) continue;
+    for (const L of f.l) { if (L.length < 2) continue; const id = f.o + ':' + L[0].join(',') + ':' + L[L.length - 1].join(',') + ':' + L.length; if (seen.has(id)) continue; seen.add(id);
+      const P = simp(L, 0.6), enc = [f.o]; let px = 0, py = 0;
+      P.forEach((p, i) => { const x = Math.round(p[0] * 1e6), y = Math.round(p[1] * 1e6); enc.push(i ? x - px : x, i ? y - py : y); px = x; py = y; });
+      const li = lines.push(enc) - 1, cells = new Set(P.map(p => key(p[0], p[1])));
+      for (const c of cells) (grid[c] = grid[c] || []).push(li); } }
+  const ev = [...CURATED.map(c => [c.p[0], c.p[1], c.cls, c.why]), ...SINGLE_EV.map(p => [+p[0].toFixed(6), +p[1].toFixed(6), 'single', 'Street View: single-track'])];
+  const qn = QNAME.map(q => [+q.p[0].toFixed(6), +q.p[1].toFixed(6), q.n]);
+  const areaF = root + '3d/narrow-area.json';
+  writeFileSync(areaF, JSON.stringify({ generated: new Date().toISOString(), source: 'swisstopo swissTLM3D road axes (data/tlm-roads.json) via tools/narrow-roads.mjs', cell: T, cfg: CFG, lines, grid, ev, qn }));
+  console.log('3d/narrow-area.json:', lines.length, 'lines,', Object.keys(grid).length, 'cells,', (readFileSync(areaF).length / 1e6).toFixed(2), 'MB');
+}

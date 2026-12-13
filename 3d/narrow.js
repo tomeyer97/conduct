@@ -22,7 +22,7 @@
 // API (window.NARROW): cfg, data, items, log, stats, force ('car' | 'none' | null), drill, at(d) (stretch or null), recAt(d) (km/h or null),
 //   excuse(d), meetW, _tick(dt)
 (() => {
-  let SIM, S, T, DATA = null, items = [], builtFor = null, tNow = 0, meetW = 0, cfT = 0;
+  let SIM, S, T, DATA = null, items = [], builtFor = null, tNow = 0, meetW = 0;
   const Q = new URLSearchParams(location.search);
   const cfg = { p: { light: 0.25, normal: 0.4, heavy: 0.6, rush: 0.6 }, blend: 25,
     lane: { single: { alone: 0.2, meet: 1.0, ai: 1.3 }, tight: { alone: 0.6, meet: 1.1, ai: 1.4 } },   /* eye lane (car centre = +0.3) alone / meeting; AI car centre */
@@ -37,27 +37,112 @@
   const toast = (t, cls = '', ms = 5000) => { try { SIM.toast(t, cls, ms); } catch {} };
 
   // ---------------- stretches ----------------
+  const prepList = L => L.map((s, i) => ({ ...s, i, L: cfg.lane[s.cls] || cfg.lane.tight, a: s.d0 - cfg.blend, b: s.d1 + cfg.blend, len: s.d1 - s.d0 }));
   function prepRoute(r) {
-    if (r._nar) return r._nar; const L = (DATA && DATA.routes && DATA.routes[r.id]) || [];
-    r._nar = L.map((s, i) => ({ ...s, i, L: cfg.lane[s.cls] || cfg.lane.tight, a: s.d0 - cfg.blend, b: s.d1 + cfg.blend, len: s.d1 - s.d0 })); return r._nar; }
+    if (r._nar) return r._nar; const L = DATA && DATA.routes && DATA.routes[r.id];
+    if (L) { r._nar = prepList(L); return r._nar; }
+    r._nar = []; if (r.line && r.line.length > 1) areaFor(r);   /* drawn scenario / village drill / anything not in narrow.json: classify in the browser */
+    return r._nar; }
+  // ---------------- any line: classification against the area index (narrow-area.json, tools/narrow-roads.mjs), same rules as the tool ----------------
+  // Sight distance from the bends only (no crests: the tool also uses the road heights for the built-in routes). Runs in chunks of ~4 ms.
+  let AREA = null, areaP = null;
+  function loadArea(A) {   /* the delta-encoded micro-degree polylines are decoded when first needed */
+    const L = new Array(A.lines.length);
+    A.line = li => { if (L[li]) return L[li]; const e = A.lines[li], n = (e.length - 1) / 2, x = new Float64Array(n), y = new Float64Array(n); let px = 0, py = 0;
+      for (let i = 0; i < n; i++) { px = i ? px + e[1 + 2 * i] : e[1]; py = i ? py + e[2 + 2 * i] : e[2]; x[i] = px / 1e6; y[i] = py / 1e6; } let x0 = 999, x1 = -999, y0 = 999, y1 = -999; for (let i = 0; i < n; i++) { if (x[i] < x0) x0 = x[i]; if (x[i] > x1) x1 = x[i]; if (y[i] < y0) y0 = y[i]; if (y[i] > y1) y1 = y[i]; } return (L[li] = { o: e[0], x, y, x0, x1, y0, y1 }); };
+    return A; }
+  function classifier(A) {
+    const C = A.cfg, rad = Math.PI / 180, CLS = { 10: 'tight', 11: 'single', 15: 'single' }, WIDTH = { 10: 4.5, 11: 3.2, 15: 2.8 };
+    const key = (x, y) => Math.floor(x / A.cell) + ':' + Math.floor(y / A.cell);
+    const hav = (a, b) => { const R = 6371000, dLat = (b[1] - a[1]) * rad, dLon = (b[0] - a[0]) * rad, h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+    return function prepare(line, limAt, steps) {
+      const cum = [0]; for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + hav(line[i - 1], line[i])); const len = cum[cum.length - 1];
+      const at = d => { d = Math.max(0, Math.min(len, d)); let lo = 0, hi = cum.length - 1; while (lo < hi - 1) { const m = (lo + hi) >> 1; if (cum[m] <= d) lo = m; else hi = m; }
+        const t = (d - cum[lo]) / ((cum[hi] - cum[lo]) || 1); return [line[lo][0] + (line[hi][0] - line[lo][0]) * t, line[lo][1] + (line[hi][1] - line[lo][1]) * t]; };
+      const o0 = line[0], kx0 = 111320 * Math.cos(o0[1] * rad), XY = d => { const p = at(d); return [(p[0] - o0[0]) * kx0, (p[1] - o0[1]) * 110540]; };
+      function classAt(d) { const p = at(d), a = at(d - 8), b = at(d + 8), kx = 111320 * Math.cos(p[1] * rad), hx = (b[0] - a[0]) * kx, hy = (b[1] - a[1]) * 110540, hl = Math.hypot(hx, hy) || 1, ux = hx / hl, uy = hy / hl;
+        let best = null; const [i, j] = key(p[0], p[1]).split(':').map(Number), done = new Set();
+        for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const li of A.grid[(i + di) + ':' + (j + dj)] || []) { if (done.has(li)) continue; done.add(li); const f = A.line(li), X = f.x, Y = f.y; if (p[0] < f.x0 - 1e-4 || p[0] > f.x1 + 1e-4 || p[1] < f.y0 - 1e-4 || p[1] > f.y1 + 1e-4) continue;
+          for (let s = 1; s < X.length; s++) { const ax = (X[s - 1] - p[0]) * kx, ay = (Y[s - 1] - p[1]) * 110540, bx = (X[s] - p[0]) * kx, by = (Y[s] - p[1]) * 110540, sx = bx - ax, sy = by - ay, sl = Math.hypot(sx, sy) || 1;
+            if (Math.abs(ax) > 200 && Math.abs(bx) > 200 && ax * bx > 0) continue;
+            if (Math.abs(sx / sl * ux + sy / sl * uy) < 0.9) continue; const t = Math.max(0, Math.min(1, -(ax * sx + ay * sy) / (sl * sl))), dd = Math.hypot(ax + t * sx, ay + t * sy);
+            if (dd < 6 && (!best || dd < best.dd)) best = { dd, o: f.o }; } }
+        return best ? best.o : null; }
+      let X5 = null, Y5 = null;   /* the line every 5 m in metres (built after the class samples): sight and evidence lookups without searching */
+      const XY5 = d => { const k = Math.max(0, Math.min(n, Math.round(d / 5))); return [X5[k], Y5[k]]; };
+      function sightAt(d, cls) { const cap = C.cap[cls], clear = C.clear[cls], P0 = XY5(d), XY = XY5; let S = cap;
+        for (let D = 10; D <= cap; D += 5) { const e = Math.min(len, d + D); if (e - d < D - 1) { S = Math.min(S, Math.max(D, 60)); break; }
+          const P1 = XY(e), cx = P1[0] - P0[0], cy = P1[1] - P0[1], cl = Math.hypot(cx, cy) || 1; let blocked = false;
+          for (let u = 5; u < D; u += 5) { const Q = XY(d + u); if (Math.abs((Q[0] - P0[0]) * cy - (Q[1] - P0[1]) * cx) / cl > clear) { blocked = true; break; } }
+          if (blocked) { S = D - 5; break; } }
+        return Math.max(15, S); }
+      const vFor = (S, cls) => { const b = C.brake, t = C.react, h = cls === 'single' ? S / 2 : S; return -b * t + Math.sqrt(b * b * t * t + 2 * b * h); };
+      const near = (x, P, m) => { const px = (P[0] - o0[0]) * kx0, py = (P[1] - o0[1]) * 110540; for (let d = x.start; d <= x.end; d += 10) { const q = XY5(d); if (Math.abs(q[0] - px) < m && Math.abs(q[1] - py) < m && Math.hypot(q[0] - px, q[1] - py) < m) return true; } return false; };
+      const n = Math.floor(len / 5), raw = new Array(n + 1);
+      // steps of the work: 0..n class samples, then the stretches (cheap); yields between chunks
+      return { len, n, raw, at, done: false, k: 0, m: null, mi: 0, list: [], step(budgetMs) { const t0 = performance.now();
+        while (this.k <= n) { raw[this.k] = classAt(this.k * 5); this.k++; if (performance.now() - t0 > budgetMs) return false; }
+        if (!X5) { X5 = new Float64Array(n + 1); Y5 = new Float64Array(n + 1); for (let k = 0; k <= n; k++) { const q = XY(k * 5); X5[k] = q[0]; Y5[k] = q[1]; } if (performance.now() - t0 > budgetMs) return false; }
+        if (!this.m) { this.m = this.merge(); if (performance.now() - t0 > budgetMs) return false; }
+        while (this.mi < this.m.length) { const x = this.m[this.mi], d0 = x.start - 2.5, d1 = x.end + 2.5;
+          if (d1 - d0 >= 30 && (x.whole || d1 - d0) >= C.minLen[x.cls]) { x.S = x.S || []; for (let d = d0 + x.S.length * C.step; d <= d1 + 1e-6; d += C.step) { x.S.push(Math.round(sightAt(d, x.cls))); if ((x.S.length & 7) === 0 && performance.now() - t0 > budgetMs) return false; } }
+          this.one(x); this.mi++; if (performance.now() - t0 > budgetMs && this.mi < this.m.length) return false; }
+        this.done = true; return true; },
+      merge() {
+        const cl = raw.map((_, k) => { let bo = null, bc = 0; for (let q = Math.max(0, k - 3); q <= Math.min(n, k + 3); q++) { const o = raw[q]; if (o == null) continue;
+            let c = 0; for (let z = Math.max(0, k - 3); z <= Math.min(n, k + 3); z++) if (raw[z] === o) c++; if (c > bc || (c === bc && o < bo)) { bc = c; bo = o; } } return bo; });
+        const kind = cl.map(o => CLS[o] || null);
+        const runsOf = cls => { const out = []; let cur = null;
+          for (let k = 0; k <= n; k++) { if (kind[k] !== cls) continue; const d = k * 5;
+            if (cur && d - cur.end <= C.gap) { if (d - cur.end > 5) cur.pp.push((cur.end + d) / 2); cur.end = d; cur.codes.push(cl[k]); }
+            else { if (cur) out.push(cur); cur = { cls, start: d, end: d, pp: [], codes: [cl[k]] }; } }
+          if (cur) out.push(cur); return out; };
+        const single = runsOf('single').filter(x => x.end - x.start + 5 >= C.minLen.single), tight = [];
+        for (const t of runsOf('tight')) { let parts = [t];
+          for (const s of single) parts = parts.flatMap(p => { if (p.end < s.start - 10 || p.start > s.end + 10) return [p]; const o = [];
+            if (p.start < s.start - 10) o.push({ ...p, end: s.start - 10, pp: p.pp.filter(v => v < s.start - 10) }); if (p.end > s.end + 10) o.push({ ...p, start: s.end + 10, pp: p.pp.filter(v => v > s.end + 10) }); return o; });
+          tight.push(...parts); }
+        const runs = [...single, ...tight].sort((a, b) => a.start - b.start), open = d => (limAt(d) || 50) > 50, merged = [];
+        for (const x of runs) { let a = x.start;
+          const whole = x.end - x.start + 5; for (let d = x.start + 5; d <= x.end; d += 5) if (open(d) !== open(d - 5)) { merged.push({ ...x, whole, start: a, end: d - 5, pp: x.pp.filter(v => v >= a && v < d) }); a = d; }
+          merged.push({ ...x, whole, start: a, pp: x.pp.filter(v => v >= a) }); }   /* a piece split off at a village sign stays narrow if the whole run was long enough */
+        for (const x of merged) { const e = (A.ev || []).find(q => (q[2] === 'single' && x.cls === 'tight' || q[3] && q[3].startsWith('user')) && near(x, q, 20)); if (e) { x.cls = e[2]; x.why = e[3]; } }
+        return merged; },
+      one(x) { const list = this.list, st = C.step; { const d0 = x.start - 2.5, d1 = x.end + 2.5; if (d1 - d0 < 30 || (x.whole || d1 - d0) < C.minLen[x.cls]) return;
+          let name = ''; for (const s of steps || []) if (s.d <= d0 + 30 && (s.name || s.ref)) name = s.name || s.ref;
+          const q = (A.qn || []).find(q => near(x, q, 20)); if (q && !name.includes(q[2])) name = name ? `${name} (${q[2]})` : q[2];
+          const pp = [...x.pp]; for (const s of steps || []) if (s.d > d0 + 15 && s.d < d1 - 15) pp.push(s.d);
+          const ppU = [...new Set(pp.map(v => Math.round(v)))].sort((a, b) => a - b).filter((v, i, a) => i === 0 || v - a[i - 1] > 25);
+          const cc = {}; for (const c of x.codes) cc[c] = (cc[c] || 0) + 1; const wc = Object.entries(cc).sort((a, b) => b[1] - a[1])[0][0], w = x.why ? Math.min(WIDTH[wc] || 4, 3.5) : WIDTH[wc] || 4;
+          const lc = {}; for (let d = d0; d <= d1; d += st) { const L = limAt(d) || 50; lc[L] = (lc[L] || 0) + 1; } const lim = +Object.entries(lc).sort((a, b) => b[1] - a[1])[0][0];
+          const S = x.S || [], V = []; let si = 0; for (let d = d0; d <= d1 + 1e-6; d += st, si++) { if (S[si] == null) S[si] = Math.round(sightAt(d, x.cls)); V.push(Math.min(limAt(d) || 50, vFor(S[si], x.cls) * 3.6)); }
+          for (let i = V.length - 2; i >= 0; i--) { const a = V[i + 1] / 3.6; V[i] = Math.min(V[i], Math.sqrt(a * a + 2 * C.decel * st) * 3.6); }
+          const VR = V.map(v => Math.max(C.vMin, Math.floor(v / 5) * 5));
+          const blind = []; for (let i = 1; i < S.length - 1; i++) if (S[i] < 55 && S[i] <= S[i - 1] && S[i] <= S[i + 1] && (!blind.length || d0 + i * st - blind[blind.length - 1][0] > 60)) blind.push([Math.round(d0 + i * st), S[i]]);
+          list.push({ d0: Math.round(d0), d1: Math.round(d1), cls: x.cls, where: '', w, why: x.why || ('TLM ' + wc), tlm: +wc, name, lim, pp: ppU, v: VR, s: S, vmin: Math.min(...VR), vmax: Math.max(...VR), blind, u: 'x' + list.length }); } } };
+    }; }
+  function areaFor(r) {
+    if (!areaP) areaP = fetch('narrow-area.json').then(x => x.json()).then(A => { AREA = loadArea(A); AREA.prepare = classifier(AREA); return AREA; }).catch(e => { console.warn('narrow-area.json missing: drawn routes get no narrow roads', e); return null; });
+    areaP.then(A => { if (!A || r._narBusy) return; r._narBusy = true; const lim = d => (SIM.baseLimitAt ? SIM.baseLimitAt(d, r) : SIM.limitAt(d, r)), job = A.prepare(r.line, lim, r.steps), t0 = performance.now();
+      const run = () => { try { if (!job.step(3)) { setTimeout(run, 16); return; } } catch (e) { console.error('narrow: classify', e); return; }
+        r._nar = prepList(job.list); say('area', r.id, job.list.length, 'stretches', Math.round(performance.now() - t0), 'ms');
+        if (SIM.route === r) { items = r._nar; items.forEach(reset); } };
+      run(); }); }
   let hitW = 0;   // weight of the last stretchAt hit (1 inside, 0..1 in the blend zones)
   function stretchAt(r, d) { const L = r._nar || (DATA ? prepRoute(r) : null); if (!L) return null;
     for (let i = 0; i < L.length; i++) { const q = L[i]; if (d < q.a || d > q.b) continue; hitW = sstep(Math.min((d - q.a) / cfg.blend, (q.b - d) / cfg.blend)); return q; } return null; }
   const inside = (r, d) => { const q = stretchAt(r, d); return q && d >= q.d0 && d <= q.d1 ? q : null; };
   const idx = (q, d) => Math.max(0, Math.min(q.v.length - 1, Math.round((d - q.d0) / (DATA.step || 10))));
   const recAt = (q, d) => q.v[idx(q, d)], sightAt = (q, d) => q.s[idx(q, d)];
-  const cfAt = (d, r) => (SIM.centreFix ? SIM.centreFix(d, r) : 0) || 0;
-  // where the real road centre is (swisstopo axis, centre-fix.json) relative to the route line: smoothed over ±30 m and clamped to ±2 m,
-  // every 5 m of the stretch; on a 3 m road the route line can be off the tarmac. Built per route once centre-fix.json is loaded.
-  function cfBuild(r) { for (const q of r._nar || []) { const a = []; for (let d = q.a; d <= q.b + 4.9; d += 5) { let s = 0; for (let k = -3; k <= 3; k++) s += cfAt(d + k * 10, r); a.push(Math.max(-2, Math.min(2, s / 7))); } q.cf = a; } }
-  const cfQ = (q, d) => q.cf ? q.cf[Math.max(0, Math.min(q.cf.length - 1, Math.round((d - q.a) / 5)))] : 0;
+  // Lane and traffic both work in the route-line frame (like core laneAt everywhere else): no centre-fix shift, or the learner and the
+  // oncoming cars would be offset against each other.
   // core laneAt hook: centre-right on a narrow road, to the right edge while a car comes (meetW, current route only)
   function laneHook(r, d, o) { const q = stretchAt(r, d); if (!q) return o; const w = hitW, m = r === SIM.route ? meetW : 0;
-    const tgt = cfQ(q, d) + q.L.alone + (q.L.meet - q.L.alone) * m; return o - Math.max(0, S.laneOffset - tgt) * w; }
+    const tgt = q.L.alone + (q.L.meet - q.L.alone) * m; return o - Math.max(0, S.laneOffset - tgt) * w; }
   // TRAFFIC.sideAdj (chained before calming's): route-path vehicles drive at the real width of the narrow road
   function sideAdj(r, d, side, dir) { const q = stretchAt(r, d); if (!q) return side; const a = Math.abs(side), sg = side < 0 ? -1 : 1; let t;
     if (a >= 1.0 && a <= 2.2) t = sg * q.L.ai; else if (a > 2.2 && a <= 3.4) t = sg * Math.max(q.L.ai, q.w / 2 - 0.3); else return side;
-    return side + (cfQ(q, d) + t - side) * hitW; }
+    return side + (t - side) * hitW; }
 
   // ---------------- coach: the recommended speed in the "keep" range ----------------
   let advKey = '', advOut = null;
@@ -116,9 +201,11 @@
       if (!m) { if (gap > cfg.look || gap < 5) continue; const q = inside(r, Math.min(ad, d + 60)) || inside(r, ad) || inside(r, d); if (!q || ad > q.d1 + 40) continue;
         m = a._nm = { q, c0: a.cruise, st: 'app', vMax: 0, vMin: 99, sideMin: 9, free, judged: false, auto: false, t0: tNow, ...decide(q, a, d) }; say('meet', a.tag, m.role, Math.round(gap)); }
       if (m.st === 'gone') continue;
+      if (D.active && D.state === 'done') { m.st = 'gone'; try { if (a.hold != null || a.held) a.go(); a.setSpeed(m.c0); } catch {} continue; }   /* drill answered: release everything, the lane goes back to normal */
+      if (m.st === 'hold' && gap <= 8 && v < 0.5) { m.stall = (m.stall || 0) + dt; if (m.stall > 3) { m.st = 'creep'; try { a.go(); a.setSpeed(2.5); } catch {} } }   /* side by side, both standing: it creeps on */
       if (gap < 95 && gap > -6) want = 1;
       if (S.auto && gap < 80) m.auto = true;
-      if (gap < 15 && gap > -3) { m.vMax = Math.max(m.vMax, v); m.vMin = Math.min(m.vMin, v); if (free && F) m.sideMin = Math.min(m.sideMin, F.offset - cfQ(m.q, d)); m.free = m.free || free; }
+      if (gap < 15 && gap > -3) { m.vMax = Math.max(m.vMax, v); m.vMin = Math.min(m.vMin, v); if (free && F) m.sideMin = Math.min(m.sideMin, F.offset); m.free = m.free || free; }
       if (gap < -4 && !m.judged) { m.judged = true; judge(m, a); }
       if (gap < -6) { m.st = 'gone'; try { if (a.hold != null || a.held) a.go(); a.setSpeed(m.c0); } catch {} continue; }
       try {
@@ -169,8 +256,7 @@
     return `⚠ Route étroite (~${w} m, no centre line)${q.name ? ' — ' + q.name : ''}: two cars pass only slowly. Vitesse adaptée à la visibilité, prêt à s'arrêter (now ≤ ${rec} km/h); meet oncoming cars at ${cfg.tightKmh} km/h or less, right wheels at the edge.`; }
   function tick(dt) {
     const r = SIM.route; if (!r || SIM.loading || S.mode !== 'drive') return;
-    if (builtFor !== r) { builtFor = r; items = prepRoute(r); items.forEach(reset); clearActors(); meetW = 0; cfBuild(r); cfT = 3; }
-    if (cfT > 0 && (cfT -= dt) <= 0) cfBuild(r);   /* centre-fix.json may arrive after the first route */
+    if (builtFor !== r) { builtFor = r; items = prepRoute(r); items.forEach(reset); clearActors(); meetW = 0; }
     if (S.paused || !items.length) return;
     tNow += dt; const d = SIM.d, v = SIM.v, auto = !!S.auto;
     for (let i = 0; i < items.length; i++) { const q = items[i];
@@ -187,7 +273,7 @@
         else if (overT > 2 && tNow - lastTip > cfg.tipCool) { lastTip = tNow; stats.tips++;
           toast(`⚠ Narrow road: ${Math.round(sp)} km/h — you can see about ${sight} m; to stop within half of it, ${rec} km/h at most. Someone may come round the bend.`, '', 5200); }
         const F = window.FREEDRIVE;   /* free steering: clearly left of the middle with nobody coming */
-        if (freeOn() && F && meetW < 0.1 && sp > 15 && F.offset - cfQ(q, d) < -0.4) { leftT += dt; if (leftT > 3) { leftT = -6; toast('⚠ Narrow road: keep right — you are left of the middle; a car can appear any moment.', '', 3500); } } else if (leftT > 0) leftT = 0;
+        if (freeOn() && F && meetW < 0.1 && sp > 15 && F.offset < -0.4) { leftT += dt; if (leftT > 3) { leftT = -6; toast('⚠ Narrow road: keep right — you are left of the middle; a car can appear any moment.', '', 3500); } } else if (leftT > 0) leftT = 0;
         else if (leftT < 0) leftT = Math.min(0, leftT + dt); } }
     try { manage(dt, r, d, v); } catch (e) { console.error('narrow manage', e); }
     if (S.auto && !freeOn()) { const cap = capNow(); if (SIM.v > cap) SIM.v = Math.max(0, Math.max(cap, SIM.v - 4 * dt)); }
@@ -234,7 +320,7 @@
     cfg, log, stats, force: null, on: true, drill: D,
     get data() { return DATA; }, get items() { return items; }, get meetW() { return meetW; }, get actors() { return [...live]; },
     at: d => (S && S.r ? inside(S.r, d) : null), recAt: d => { const q = S && S.r ? inside(S.r, d) : null; return q ? recAt(q, d) : null; },
-    excuse, _tick: dt => tick(dt), _cap: () => capNow(),
+    excuse, _tick: dt => tick(dt), _cap: () => capNow(), _classifier: A => classifier(loadArea(A)), _test: { lane: (r, d, o) => laneHook(r, d, o), side: (r, d, sd, dir) => sideAdj(r, d, sd, dir), setup(sim, data) { SIM = sim; S = sim.state; DATA = data; }, set meetW(v) { meetW = v; } },   /* offline checks (node) */
     async init(sim) {
       SIM = sim; S = SIM.state; T = window.TRAFFIC;
       try { DATA = await (await fetch('narrow.json')).json(); } catch (e) { console.warn('narrow.json missing: no narrow roads', e); DATA = null; return; }

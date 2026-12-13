@@ -72,7 +72,7 @@
   }
   function leave() {
     if (!active) return; active = false; SIM.setPoseProvider(null); S.v = Math.abs(car.v); car.steer = 0; car.delta = 0;
-    if (window.TRAFFIC) window.TRAFFIC.guard = guard0;
+    if (window.TRAFFIC) { window.TRAFFIC.guard = guard0; window.TRAFFIC.coachOnly = false; }
     document.body.classList.remove('free'); SIM.toast('On rails: the car follows the route · V = free steering', '', 2200); render();
   }
   function reset() { if (!active) return; snapToRails(S.d, 0); S.auto = false; SIM.toast('Back in the lane', '', 1200); }
@@ -182,7 +182,7 @@
   function aware(dt) { const r = S.r, d = car.d, T = window.TRAFFIC, lane = SIM.laneAt(d), v = Math.abs(car.v);
     if (F.parking && F.parking.precise) { if (T) T.guard = false; leftT = 0; F.keepRight = false; F.offRoute = 0; return; }   // parking: no lane coaching while manoeuvring
     // the traffic guard assumes the learner is in its lane at d: only keep it while that is true (e.g. not while passing on the left)
-    if (T) T.guard = guard0 && Math.abs(car.side - (lane + P.eyeLeft)) < 2;
+    if (T) { T.guard = guard0 && Math.abs(car.side - (lane + P.eyeLeft)) < 2; T.coachOnly = true; }   // user: no auto-slowing behind cars/cyclists in free steering
     const twoWay = lane > 1.3 && (SIM.limitAt(d) || 50) < 100, junction = r.turns.some(t => t.d > d - 20 && t.d < d + 30);
     warnCool -= dt;
     if (twoWay && !junction && car.gear === 'D' && v > 15 / 3.6 && car.side - (SIM.centreFix ? SIM.centreFix(d) : 0) < 0.5 && car.off < 12 && !(window.BIKES && BIKES.overtaking) /* bikes: overtaking a cyclist is a reason to be on the left */) leftT += dt; else leftT = Math.max(0, leftT - dt * 2);

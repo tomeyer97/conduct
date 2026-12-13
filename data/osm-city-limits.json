@@ -1,0 +1,2057 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.4 2390de5a",
+  "osm3s": {
+    "timestamp_osm_base": "119156",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 1989645,
+  "lat": 46.6952153,
+  "lon": 6.4783857,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 245441961,
+  "lat": 46.7295875,
+  "lon": 6.5839773,
+  "tags": {
+    "name": "Essert-Pittet",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 246823539,
+  "lat": 46.7127612,
+  "lon": 6.6374617,
+  "tags": {
+    "name": "Essertines",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 253081371,
+  "lat": 46.6119264,
+  "lon": 6.5122629,
+  "tags": {
+    "name": "Cossonay",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 253081400,
+  "lat": 46.6037334,
+  "lon": 6.5300613,
+  "tags": {
+    "name": "Cossonay",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 253204513,
+  "lat": 46.5222286,
+  "lon": 6.5638271,
+  "tags": {
+    "alt_name": "EPFL",
+    "name": "Ecublens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 253265152,
+  "lat": 46.5409685,
+  "lon": 6.5770666,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 253265189,
+  "lat": 46.5410539,
+  "lon": 6.5771033,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 253447906,
+  "lat": 46.5267167,
+  "lon": 6.6032675,
+  "tags": {
+    "alt_name": "Lausanne",
+    "name": "Prilly",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 253626316,
+  "lat": 46.5834854,
+  "lon": 6.4265081,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 253626334,
+  "lat": 46.5763759,
+  "lon": 6.4361545,
+  "tags": {
+    "name": "Sévery",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 253626344,
+  "lat": 46.5725497,
+  "lon": 6.4524304,
+  "tags": {
+    "name": "Cottens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 253627680,
+  "lat": 46.6216986,
+  "lon": 6.4105712,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 254146544,
+  "lat": 46.5276696,
+  "lon": 6.5748672,
+  "tags": {
+    "name": "Chavannes-près-Renens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 262480362,
+  "lat": 46.5466974,
+  "lon": 6.6045431,
+  "tags": {
+    "name": "Prilly",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 271330468,
+  "lat": 46.6022886,
+  "lon": 6.5387179,
+  "tags": {
+    "name": "Penthaz",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 274807994,
+  "lat": 46.5892080,
+  "lon": 6.6018422,
+  "tags": {
+    "name": "Cheseaux",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 274808070,
+  "lat": 46.5603742,
+  "lon": 6.6118153,
+  "tags": {
+    "name": "Le Mont",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 275555714,
+  "lat": 46.5985164,
+  "lon": 6.5267640,
+  "tags": {
+    "name": "Penthalaz (Cossonay-Gare)",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 275559727,
+  "lat": 46.6035561,
+  "lon": 6.5792393,
+  "tags": {
+    "name": "Boussens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 279096760,
+  "lat": 46.7050488,
+  "lon": 6.6229908,
+  "tags": {
+    "name": "La Robellaz",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 279096952,
+  "lat": 46.6493090,
+  "lon": 6.5896924,
+  "tags": {
+    "name": "Eclagnens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 279757208,
+  "lat": 46.5980454,
+  "lon": 6.4937186,
+  "tags": {
+    "name": "Senarclens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 281501057,
+  "lat": 46.6292577,
+  "lon": 6.5803817,
+  "tags": {
+    "name": "Bettens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 281637969,
+  "lat": 46.5292381,
+  "lon": 6.4628120,
+  "tags": {
+    "name": "Denens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 286033865,
+  "lat": 46.5746655,
+  "lon": 6.5405818,
+  "tags": {
+    "name": "Vufflens-la-Ville",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 286034937,
+  "lat": 46.5721329,
+  "lon": 6.4786638,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 286036505,
+  "lat": 46.5713894,
+  "lon": 6.4842100,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 288252022,
+  "lat": 46.6054535,
+  "lon": 6.5073618,
+  "tags": {
+    "name": "Cossonay",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 288252076,
+  "lat": 46.6981214,
+  "lon": 6.5219029,
+  "tags": {
+    "name": "Arnex",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 288252111,
+  "lat": 46.7163892,
+  "lon": 6.5284499,
+  "tags": {
+    "name": "Orbe",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 291159711,
+  "lat": 46.6093719,
+  "lon": 6.5009426,
+  "tags": {
+    "name": "Cossonay",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 292170357,
+  "lat": 46.5414404,
+  "lon": 6.6313322,
+  "tags": {
+    "name": "Lausanne",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 292620065,
+  "lat": 46.6249613,
+  "lon": 6.4431599,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 294693592,
+  "lat": 46.6481431,
+  "lon": 6.5762289,
+  "tags": {
+    "name": "Oulens-sous-Echallens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 304645619,
+  "lat": 46.6105109,
+  "lon": 6.5852803,
+  "tags": {
+    "name": "Boussens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 306496391,
+  "lat": 46.6325015,
+  "lon": 6.6001285,
+  "tags": {
+    "name": "Saint-Barthélemy",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 317679973,
+  "lat": 46.5580464,
+  "lon": 6.4396772,
+  "tags": {
+    "name": "En Lèvremont",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 321380308,
+  "lat": 46.6504425,
+  "lon": 6.6373534,
+  "tags": {
+    "name": "Villars-Le-Terroir",
+    "traffic_sign": "city_limit",
+    "traffic_sign:direction": "backward"
+  }
+},
+{
+  "type": "node",
+  "id": 321541486,
+  "lat": 46.6053198,
+  "lon": 6.4242941,
+  "tags": {
+    "name": "Mauraz",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 321543283,
+  "lat": 46.5672665,
+  "lon": 6.5065263,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 322555535,
+  "lat": 46.5772723,
+  "lon": 6.6316882,
+  "tags": {
+    "name": "Le Mont",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 322872919,
+  "lat": 46.5733584,
+  "lon": 6.6148926,
+  "tags": {
+    "name": "Vernand-Dessus",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 322872936,
+  "lat": 46.5731807,
+  "lon": 6.6173227,
+  "tags": {
+    "name": "Vernand-Dessus",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 323177887,
+  "lat": 46.5443869,
+  "lon": 6.5943350,
+  "tags": {
+    "name": "Jouxtens-Mezery",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 325918712,
+  "lat": 46.5716588,
+  "lon": 6.6278710,
+  "tags": {
+    "name": "Le Mont",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 330166230,
+  "lat": 46.5327495,
+  "lon": 6.6092710,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 331885832,
+  "lat": 46.5646652,
+  "lon": 6.6104480,
+  "tags": {
+    "name": "Romanel",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 363850200,
+  "lat": 46.5250484,
+  "lon": 6.5806865,
+  "tags": {
+    "name": "UNIL-Dorigny",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 364780057,
+  "lat": 46.6408152,
+  "lon": 6.4800915,
+  "tags": {
+    "name": "Chevilly",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 366934980,
+  "lat": 46.6814343,
+  "lon": 6.5646124,
+  "tags": {
+    "ele": "467",
+    "name": "Bavois",
+    "traffic_sign": "city_limit",
+    "traffic_sign:direction": "forward"
+  }
+},
+{
+  "type": "node",
+  "id": 367112583,
+  "lat": 46.6029470,
+  "lon": 6.5568783,
+  "tags": {
+    "name": "Bournens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 412516630,
+  "lat": 46.5256232,
+  "lon": 6.5805691,
+  "tags": {
+    "name": "Chavannes-Près-Renens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 412516631,
+  "lat": 46.5253426,
+  "lon": 6.5815866,
+  "tags": {
+    "name": "Lausanne",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 415494833,
+  "lat": 46.5200858,
+  "lon": 6.5095836,
+  "tags": {
+    "alt_name": "Lonay",
+    "name": "Morges",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 415494858,
+  "lat": 46.5223962,
+  "lon": 6.5225417,
+  "tags": {
+    "name": "Lonay",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 415494861,
+  "lat": 46.5213113,
+  "lon": 6.5241784,
+  "tags": {
+    "name": "Préverenges",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 418016454,
+  "lat": 46.5343035,
+  "lon": 6.5986449,
+  "tags": {
+    "name": "Prilly",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 418016466,
+  "lat": 46.5462101,
+  "lon": 6.6105531,
+  "tags": {
+    "name": "Prilly",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 418875015,
+  "lat": 46.6938710,
+  "lon": 6.4714888,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 420770572,
+  "lat": 46.5814576,
+  "lon": 6.6058008,
+  "tags": {
+    "name": "Cheseaux",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 420770582,
+  "lat": 46.5448426,
+  "lon": 6.6238561,
+  "tags": {
+    "name": "Lausanne",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 423034723,
+  "lat": 46.5674357,
+  "lon": 6.6047462,
+  "tags": {
+    "name": "Romanel",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 423034738,
+  "lat": 46.5649007,
+  "lon": 6.6035190,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 432782175,
+  "lat": 46.5235090,
+  "lon": 6.5929906,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 436492366,
+  "lat": 46.6467736,
+  "lon": 6.6380972,
+  "tags": {
+    "name": "Echallens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 436492368,
+  "lat": 46.6400789,
+  "lon": 6.6242924,
+  "tags": {
+    "name": "Echallens",
+    "traffic_sign": "city_limit",
+    "traffic_sign:direction": "forward"
+  }
+},
+{
+  "type": "node",
+  "id": 438760207,
+  "lat": 46.6046183,
+  "lon": 6.4255592,
+  "tags": {
+    "name": "Mauraz",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 438760365,
+  "lat": 46.6569628,
+  "lon": 6.4800459,
+  "tags": {
+    "name": "Ferreyres",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 440628291,
+  "lat": 46.5522891,
+  "lon": 6.4218036,
+  "tags": {
+    "name": "Apples",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 440628293,
+  "lat": 46.5493009,
+  "lon": 6.4314591,
+  "tags": {
+    "name": "Apples",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 440628297,
+  "lat": 46.5299249,
+  "lon": 6.4404869,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 440628298,
+  "lat": 46.5270501,
+  "lon": 6.4391584,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 440846147,
+  "lat": 46.5995059,
+  "lon": 6.5891837,
+  "tags": {
+    "name": "Boussens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 441894931,
+  "lat": 46.7255463,
+  "lon": 6.5783332,
+  "tags": {
+    "name": "Essert-Pittet",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 441895581,
+  "lat": 46.7113956,
+  "lon": 6.6398448,
+  "tags": {
+    "name": "Essertines",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 443683268,
+  "lat": 46.6437201,
+  "lon": 6.6267802,
+  "tags": {
+    "name": "Echallens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 443683269,
+  "lat": 46.6569468,
+  "lon": 6.6072909,
+  "tags": {
+    "name": "Goumoens-la-Ville",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 443683271,
+  "lat": 46.6528684,
+  "lon": 6.5931610,
+  "tags": {
+    "name": "Eclagnens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 443683272,
+  "lat": 46.6453593,
+  "lon": 6.5834923,
+  "tags": {
+    "name": "Oulens-sous-Echallens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 444568501,
+  "lat": 46.5947733,
+  "lon": 6.5626865,
+  "tags": {
+    "name": "Sullens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 444568503,
+  "lat": 46.5924433,
+  "lon": 6.5717580,
+  "tags": {
+    "name": "Sullens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 444604788,
+  "lat": 46.5669635,
+  "lon": 6.5112837,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 444604797,
+  "lat": 46.5706833,
+  "lon": 6.4555513,
+  "tags": {
+    "name": "Cottens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 444763040,
+  "lat": 46.5813148,
+  "lon": 6.5446008,
+  "tags": {
+    "name": "Vufflens-la-Ville",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 444763041,
+  "lat": 46.5825586,
+  "lon": 6.5421647,
+  "tags": {
+    "name": "Vufflens-la-Ville",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 444763043,
+  "lat": 46.5847265,
+  "lon": 6.5338233,
+  "tags": {
+    "name": "Vufflens-la-Ville",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 444763044,
+  "lat": 46.5778248,
+  "lon": 6.5322435,
+  "tags": {
+    "direction": "220",
+    "name": "Vufflens-la-Ville",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 447903483,
+  "lat": 46.6493059,
+  "lon": 6.4102370,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 447903496,
+  "lat": 46.6170395,
+  "lon": 6.4151256,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 447903500,
+  "lat": 46.6252795,
+  "lon": 6.4352461,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 447903508,
+  "lat": 46.6179304,
+  "lon": 6.4707845,
+  "tags": {
+    "name": "La Chaux",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 447903510,
+  "lat": 46.6154425,
+  "lon": 6.4769365,
+  "tags": {
+    "name": "La Chaux",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 447903514,
+  "lat": 46.6151233,
+  "lon": 6.4999515,
+  "tags": {
+    "name": "Cossonay",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 448041321,
+  "lat": 46.6695876,
+  "lon": 6.5295011,
+  "tags": {
+    "name": "Orny",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 448041323,
+  "lat": 46.6651514,
+  "lon": 6.5224360,
+  "tags": {
+    "name": "Orny",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 448041428,
+  "lat": 46.6574728,
+  "lon": 6.5190021,
+  "tags": {
+    "name": "La Sarraz",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 448041612,
+  "lat": 46.6538215,
+  "lon": 6.5250546,
+  "tags": {
+    "name": "Eclépens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 448041614,
+  "lat": 46.6558548,
+  "lon": 6.5549133,
+  "tags": {
+    "name": "Eclépens Gare",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 448041615,
+  "lat": 46.6380370,
+  "lon": 6.5767630,
+  "tags": {
+    "name": "Oulens-sous-Echallens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 448041616,
+  "lat": 46.6296528,
+  "lon": 6.5771275,
+  "tags": {
+    "name": "Bettens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 450942915,
+  "lat": 46.7221513,
+  "lon": 6.6296345,
+  "tags": {
+    "name": "Le Villaret",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 450944480,
+  "lat": 46.7257337,
+  "lon": 6.6018703,
+  "tags": {
+    "name": "Suchy",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 450944484,
+  "lat": 46.7208409,
+  "lon": 6.5956704,
+  "tags": {
+    "name": "Suchy",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 450944493,
+  "lat": 46.7218386,
+  "lon": 6.5954032,
+  "tags": {
+    "name": "Suchy",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 450945540,
+  "lat": 46.7073101,
+  "lon": 6.6013327,
+  "tags": {
+    "name": "Corcelles-sur-Chavornay",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 452223474,
+  "lat": 46.6138626,
+  "lon": 6.4714482,
+  "tags": {
+    "name": "La Chaux",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 452232374,
+  "lat": 46.6075451,
+  "lon": 6.4593354,
+  "tags": {
+    "name": "Saint-Denis",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 452232381,
+  "lat": 46.6140684,
+  "lon": 6.4696084,
+  "tags": {
+    "name": "La Chaux",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 452232386,
+  "lat": 46.6023271,
+  "lon": 6.5090457,
+  "tags": {
+    "name": "Allens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 452232394,
+  "lat": 46.5993085,
+  "lon": 6.5070842,
+  "tags": {
+    "name": "Allens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 452232400,
+  "lat": 46.6055074,
+  "lon": 6.5220635,
+  "tags": {
+    "name": "Penthalaz (Cossonay-Gare)",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 454528830,
+  "lat": 46.5770093,
+  "lon": 6.6354952,
+  "tags": {
+    "name": "Cugy",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 454530416,
+  "lat": 46.5883634,
+  "lon": 6.6372208,
+  "tags": {
+    "name": "Cugy",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 454530419,
+  "lat": 46.5891903,
+  "lon": 6.6339189,
+  "tags": {
+    "name": "Morrens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 454531803,
+  "lat": 46.5920152,
+  "lon": 6.6247058,
+  "tags": {
+    "name": "Morrens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 454533512,
+  "lat": 46.5886297,
+  "lon": 6.6063554,
+  "tags": {
+    "name": "Cheseaux",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 457647428,
+  "lat": 46.6998689,
+  "lon": 6.5681684,
+  "tags": {
+    "name": "Chavornay",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 457648425,
+  "lat": 46.6874875,
+  "lon": 6.5660506,
+  "tags": {
+    "name": "Bavois",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 458239347,
+  "lat": 46.5954398,
+  "lon": 6.6078123,
+  "tags": {
+    "name": "Etagnières",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 458239421,
+  "lat": 46.5857624,
+  "lon": 6.5946930,
+  "tags": {
+    "name": "Cheseaux",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 458240043,
+  "lat": 46.5799807,
+  "lon": 6.5948142,
+  "tags": {
+    "name": "Cheseaux",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 458739116,
+  "lat": 46.7033062,
+  "lon": 6.5947016,
+  "tags": {
+    "name": "Corcelles-sur-Chavornay",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 458739117,
+  "lat": 46.6999057,
+  "lon": 6.6011412,
+  "tags": {
+    "name": "Corcelles-sur-Chavornay",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 459466382,
+  "lat": 46.5571204,
+  "lon": 6.6015225,
+  "tags": {
+    "name": "Romanel",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 459467400,
+  "lat": 46.5336764,
+  "lon": 6.6106458,
+  "tags": {
+    "name": "Lausanne",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 460823164,
+  "lat": 46.5496489,
+  "lon": 6.6002054,
+  "tags": {
+    "name": "Jouxtens-Mezery",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 460827628,
+  "lat": 46.5569367,
+  "lon": 6.6033340,
+  "tags": {
+    "name": "Romanel",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 461887470,
+  "lat": 46.5465851,
+  "lon": 6.5844847,
+  "tags": {
+    "name": "Jouxtens-Mézery",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 461887482,
+  "lat": 46.5504270,
+  "lon": 6.5866956,
+  "tags": {
+    "name": "Jouxtens-Mézery",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 461889982,
+  "lat": 46.5578689,
+  "lon": 6.5984957,
+  "tags": {
+    "name": "Romanel",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 461889984,
+  "lat": 46.5597965,
+  "lon": 6.6015815,
+  "tags": {
+    "name": "Romanel",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 462633110,
+  "lat": 46.6216991,
+  "lon": 6.5948353,
+  "tags": {
+    "name": "Bioley-Orjulaz",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 469802599,
+  "lat": 46.5458484,
+  "lon": 6.5837811,
+  "tags": {
+    "name": "Renens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 469815442,
+  "lat": 46.5991348,
+  "lon": 6.6181035,
+  "tags": {
+    "name": "Etagnières",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 469815445,
+  "lat": 46.6009545,
+  "lon": 6.6051159,
+  "tags": {
+    "name": "Etagnières",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 469979253,
+  "lat": 46.5723034,
+  "lon": 6.6279050,
+  "tags": {
+    "name": "Le Mont",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 469979257,
+  "lat": 46.5678994,
+  "lon": 6.6262123,
+  "tags": {
+    "name": "Le Mont",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 471169244,
+  "lat": 46.7131570,
+  "lon": 6.5740537,
+  "tags": {
+    "name": "Chavornay",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 471172441,
+  "lat": 46.6802046,
+  "lon": 6.5629106,
+  "tags": {
+    "name": "Bavois",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 475994017,
+  "lat": 46.5846061,
+  "lon": 6.6293480,
+  "tags": {
+    "name": "Morrens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 475994024,
+  "lat": 46.5822896,
+  "lon": 6.6283695,
+  "tags": {
+    "name": "Les Biolettes (Morrens)",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 475994028,
+  "lat": 46.5793466,
+  "lon": 6.6282864,
+  "tags": {
+    "name": "Les Biolettes (Morrens)",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 479259385,
+  "lat": 46.7044996,
+  "lon": 6.6023896,
+  "tags": {
+    "name": "Corcelles-sur-Chavornay",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 479261909,
+  "lat": 46.7044723,
+  "lon": 6.6262722,
+  "tags": {
+    "name": "La Robellaz",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 486077272,
+  "lat": 46.5274387,
+  "lon": 6.6031359,
+  "tags": {
+    "alt_name": "Lausanne",
+    "name": "Prilly",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 497277889,
+  "lat": 46.7253795,
+  "lon": 6.5969358,
+  "tags": {
+    "name": "Suchy",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 497280776,
+  "lat": 46.6782753,
+  "lon": 6.6036700,
+  "tags": {
+    "name": "Penthéréaz",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 500856155,
+  "lat": 46.5391162,
+  "lon": 6.5745616,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 500856176,
+  "lat": 46.5410588,
+  "lon": 6.5809435,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 500856260,
+  "lat": 46.5392562,
+  "lon": 6.5981920,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 513770057,
+  "lat": 46.7112938,
+  "lon": 6.5650781,
+  "tags": {
+    "name": "Chavornay",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 523159976,
+  "lat": 46.6406112,
+  "lon": 6.4779083,
+  "tags": {
+    "name": "Chevilly",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 523191049,
+  "lat": 46.6046718,
+  "lon": 6.4592329,
+  "tags": {
+    "name": "Saint-Denis",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 523193994,
+  "lat": 46.5926474,
+  "lon": 6.4694781,
+  "tags": {
+    "name": "Grancy",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 523197706,
+  "lat": 46.5997294,
+  "lon": 6.4858113,
+  "tags": {
+    "name": "Senarclens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 529637665,
+  "lat": 46.6577984,
+  "lon": 6.6308835,
+  "tags": {
+    "name": "Villars-le-Terroir",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 530797019,
+  "lat": 46.6643369,
+  "lon": 6.5144152,
+  "tags": {
+    "name": "Pompaples",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 534841815,
+  "lat": 46.7254605,
+  "lon": 6.5448289,
+  "tags": {
+    "name": "Orbe",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 542483058,
+  "lat": 46.6177128,
+  "lon": 6.5282205,
+  "tags": {
+    "name": "Penthalaz",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 542489300,
+  "lat": 46.6296604,
+  "lon": 6.5222745,
+  "tags": {
+    "name": "Lussery-Villars",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 682164588,
+  "lat": 46.6147936,
+  "lon": 6.5318028,
+  "tags": {
+    "name": "Penthalaz",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 682179718,
+  "lat": 46.5610726,
+  "lon": 6.4436112,
+  "tags": {
+    "name": "En Lèvremont",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 682179767,
+  "lat": 46.5777064,
+  "lon": 6.4547899,
+  "tags": {
+    "name": "Cottens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 682179772,
+  "lat": 46.5884880,
+  "lon": 6.4616621,
+  "tags": {
+    "name": "Grancy",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 682179780,
+  "lat": 46.6024274,
+  "lon": 6.4912784,
+  "tags": {
+    "name": "Senarclens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 682261625,
+  "lat": 46.5205930,
+  "lon": 6.4580201,
+  "tags": {
+    "name": "Denens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 682262489,
+  "lat": 46.5241006,
+  "lon": 6.4633256,
+  "tags": {
+    "name": "Vufflens-le-Château",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 682263083,
+  "lat": 46.5567853,
+  "lon": 6.4785623,
+  "tags": {
+    "name": "Colombier",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 682263084,
+  "lat": 46.5814879,
+  "lon": 6.5061987,
+  "tags": {
+    "name": "Gollion",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 682263819,
+  "lat": 46.5954285,
+  "lon": 6.5354346,
+  "tags": {
+    "name": "Penthaz",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 703877036,
+  "lat": 46.5247463,
+  "lon": 6.6024383,
+  "tags": {
+    "alt_name": "Lausanne",
+    "name": "Prilly",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 703877059,
+  "lat": 46.5236386,
+  "lon": 6.5974129,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 731435967,
+  "lat": 46.5638119,
+  "lon": 6.6109874,
+  "tags": {
+    "name": "Romanel",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 846335048,
+  "lat": 46.6188377,
+  "lon": 6.4752779,
+  "tags": {
+    "name": "La Chaux",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 916886935,
+  "lat": 46.7159208,
+  "lon": 6.5077082,
+  "tags": {
+    "name": "Agiez",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 916886947,
+  "lat": 46.7058532,
+  "lon": 6.4959520,
+  "tags": {
+    "name": "Bofflens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 1033309021,
+  "lat": 46.5961292,
+  "lon": 6.5634977,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 1181320839,
+  "lat": 46.6176366,
+  "lon": 6.5936349,
+  "tags": {
+    "name": "Bioley-Orjulaz",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 1181320954,
+  "lat": 46.6230437,
+  "lon": 6.5784198,
+  "tags": {
+    "name": "Bettens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 1183442072,
+  "lat": 46.6437847,
+  "lon": 6.5721996,
+  "tags": {
+    "name": "Oulens-sous-Echallens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 1243647623,
+  "lat": 46.6228529,
+  "lon": 6.5550428,
+  "tags": {
+    "name": "Daillens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 1274749343,
+  "lat": 46.6389914,
+  "lon": 6.5311045,
+  "tags": {
+    "name": "Lussery-Villars",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 1347761017,
+  "lat": 46.7203276,
+  "lon": 6.5464968,
+  "tags": {
+    "name": "Orbe",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 1679701172,
+  "lat": 46.6181786,
+  "lon": 6.4171683,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 3097657941,
+  "lat": 46.7070166,
+  "lon": 6.5773217,
+  "tags": {
+    "name": "Chavornay",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 3490836266,
+  "lat": 46.5864332,
+  "lon": 6.5124991,
+  "tags": {
+    "name": "Gollion",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 4015465415,
+  "lat": 46.6145643,
+  "lon": 6.6277039,
+  "tags": {
+    "name": "Assens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 4015465432,
+  "lat": 46.6080937,
+  "lon": 6.6187962,
+  "tags": {
+    "name": "Assens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 4033652545,
+  "lat": 46.6218737,
+  "lon": 6.5991057,
+  "tags": {
+    "name": "Bioley-Orjulaz",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 4230891894,
+  "lat": 46.6055759,
+  "lon": 6.5655615,
+  "tags": {
+    "name": "Bournens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 4380734329,
+  "lat": 46.6935275,
+  "lon": 6.4635560,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 5233140174,
+  "lat": 46.6484011,
+  "lon": 6.5299251,
+  "tags": {
+    "name": "Eclépens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 5285942548,
+  "lat": 46.6503411,
+  "lon": 6.5391438,
+  "tags": {
+    "name": "Eclépens",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 5334586143,
+  "lat": 46.6547169,
+  "lon": 6.5497082,
+  "tags": {
+    "name": "Eclépens Gare",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 5340988650,
+  "lat": 46.6607418,
+  "lon": 6.5148084,
+  "tags": {
+    "name": "La Sarraz",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 5377768570,
+  "lat": 46.6281501,
+  "lon": 6.5240287,
+  "tags": {
+    "name": "Lussery-Villars",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 5926277688,
+  "lat": 46.5631020,
+  "lon": 6.6176675,
+  "tags": {
+    "name": "La Naz",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 8957454497,
+  "lat": 46.6814315,
+  "lon": 6.5646637,
+  "tags": {
+    "direction": "5",
+    "ele": "467",
+    "name": "Bavois",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 9683371369,
+  "lat": 46.5285760,
+  "lon": 6.6049062,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 11375341222,
+  "lat": 46.5895621,
+  "lon": 6.5620702,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 11375341225,
+  "lat": 46.5580903,
+  "lon": 6.5630203,
+  "tags": {
+    "name": "Bussigny",
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 11691979722,
+  "lat": 46.6585042,
+  "lon": 6.5018563,
+  "tags": {
+    "name": "La Sarraz",
+    "traffic_sign": "city_limit",
+    "traffic_sign:direction": "both"
+  }
+},
+{
+  "type": "node",
+  "id": 11691979723,
+  "lat": 46.6458048,
+  "lon": 6.4793944,
+  "tags": {
+    "name": "Chevilly",
+    "traffic_sign": "city_limit",
+    "traffic_sign:direction": "both"
+  }
+},
+{
+  "type": "node",
+  "id": 12909357143,
+  "lat": 46.6353765,
+  "lon": 6.6366501,
+  "tags": {
+    "traffic_sign": "city_limit"
+  }
+},
+{
+  "type": "node",
+  "id": 13428626418,
+  "lat": 46.5819334,
+  "lon": 6.5361223,
+  "tags": {
+    "direction": "310",
+    "traffic_sign": "city_limit"
+  }
+}
+
+  ]
+}

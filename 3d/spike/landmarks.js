@@ -21,14 +21,29 @@
     const at = (c, up = 0) => C.Cartesian3.fromRadians(c.longitude, c.latitude, (c.height || 560) + up);
     const col = s => C.Color.fromCssColorString(s);
     // --- signboards: the name of the place, at first-floor height on the street side
-    for (const o of pois) E.add({ position: at(o.c, 3.3), label: { text: (ICON[o.kind] || '') + o.name, font: '600 30px system-ui, sans-serif', scale: 0.5,
+    if ((window.LANDMARKS || {}).shopLabels) for (const o of pois) E.add({ position: at(o.c, 3.3), label: { text: (ICON[o.kind] || '') + o.name, font: '600 30px system-ui, sans-serif', scale: 0.5,
       fillColor: C.Color.WHITE, showBackground: true, backgroundColor: col(BG[o.kind] || '#22303c').withAlpha(0.92), backgroundPadding: new C.Cartesian2(12, 7),
       verticalOrigin: C.VerticalOrigin.CENTER, distanceDisplayCondition: new C.DistanceDisplayCondition(0, 120), scaleByDistance: new C.NearFarScalar(8, 1.5, 110, 0.55),
       disableDepthTestDistance: 140 } });
     // --- church / temple: a beacon above the tower, readable from far
-    for (const o of tw) E.add({ position: at(o.c, 34), label: { text: '⛪ ' + o.name, font: '700 30px system-ui, sans-serif', scale: 0.5, fillColor: C.Color.WHITE, showBackground: true,
+    if ((window.LANDMARKS || {}).shopLabels) for (const o of tw) E.add({ position: at(o.c, 34), label: { text: '⛪ ' + o.name, font: '700 30px system-ui, sans-serif', scale: 0.5, fillColor: C.Color.WHITE, showBackground: true,
       backgroundColor: col('#5a3b1b').withAlpha(0.9), distanceDisplayCondition: new C.DistanceDisplayCondition(0, 900), scaleByDistance: new C.NearFarScalar(30, 1.4, 800, 0.7), disableDepthTestDistance: 1000 },
       polyline: { positions: [at(o.c, 12), at(o.c, 33)], width: 2, material: col('#ffffff').withAlpha(0.6) } });
+    // --- villages: a name above each village centre, seen from afar; hidden once you are in it (the chip shows it then)
+    const clean = n => String(n).replace(/ VD$/, '').replace(/ \(.*\)$/, '').replace(/^Cossonay-Ville$/, 'Cossonay');
+    const vil = (D.villages || []).map(v => ({ name: clean(v.name), lon: v.p[0], lat: v.p[1], c: C.Cartographic.fromDegrees(v.p[0], v.p[1]) }));
+    try { if (vil.length) await SIM.sampleHeights(vil.map(v => v.c)); } catch (e) {}
+    for (const v of vil) E.add({ position: at(v.c, 70), label: { text: v.name.toUpperCase(), font: '800 34px system-ui, sans-serif', scale: 0.6, fillColor: C.Color.WHITE,
+      outlineColor: C.Color.BLACK, outlineWidth: 4, style: C.LabelStyle.FILL_AND_OUTLINE, verticalOrigin: C.VerticalOrigin.BOTTOM,
+      distanceDisplayCondition: new C.DistanceDisplayCondition(350, 4500), scaleByDistance: new C.NearFarScalar(400, 1.1, 4000, 0.6), disableDepthTestDistance: 5000 } });
+    if (vil.length) {
+      const chip = document.createElement('div'); chip.id = 'village';
+      chip.style.cssText = 'position:absolute;top:228px;left:12px;z-index:10;font:700 13px system-ui,sans-serif;color:#e8eaed;background:rgba(15,17,21,.72);padding:4px 10px;border-radius:8px;pointer-events:none;display:none';
+      document.body.appendChild(chip); let last = '';
+      setInterval(() => { const p = SIM.cameraPose && SIM.cameraPose(); if (!p) return; const kx = 111320 * Math.cos(p.lat * Math.PI / 180);
+        let best = null, bd = 1e9; for (const v of vil) { const d = Math.hypot((v.lon - p.lon) * kx, (v.lat - p.lat) * 110540); if (d < bd) { bd = d; best = v; } }
+        const t = best && bd < 1300 ? '📍 ' + best.name : ''; if (t !== last) { last = t; chip.textContent = t; chip.style.display = t ? '' : 'none'; } }, 1000);
+    }
     // --- hedges and walls as volumes
     const rect = (w, h) => [new C.Cartesian2(-w / 2, -h / 2), new C.Cartesian2(w / 2, -h / 2), new C.Cartesian2(w / 2, h / 2), new C.Cartesian2(-w / 2, h / 2)];
     const vol = (line, w, h, color) => { if (line.length < 2) return; E.add({ polylineVolume: { positions: line.map(c => at(c, h / 2 - 0.1)), shape: rect(w, h), cornerType: C.CornerType.MITERED, material: color } }); };
@@ -40,7 +55,7 @@
       E.add({ position: at(c, 1.0), cylinder: { length: 2.0, topRadius: 0.18, bottomRadius: 0.25, material: col('#a39d8f') } }); }
     // --- bus stops: glass shelter + sign
     for (const o of bus) { E.add({ position: at(o.c, 1.25), box: { dimensions: new C.Cartesian3(3.2, 1.4, 2.5), material: col('#9fc4d8').withAlpha(0.35), outline: true, outlineColor: col('#39424e') } });
-      E.add({ position: at(o.c, 3.0), label: { text: '🚌 ' + (o.name || 'Bus'), font: '600 28px system-ui, sans-serif', scale: 0.5, fillColor: C.Color.BLACK, showBackground: true, backgroundColor: col('#ffd200').withAlpha(0.95),
+      if ((window.LANDMARKS || {}).shopLabels) E.add({ position: at(o.c, 3.0), label: { text: '🚌 ' + (o.name || 'Bus'), font: '600 28px system-ui, sans-serif', scale: 0.5, fillColor: C.Color.BLACK, showBackground: true, backgroundColor: col('#ffd200').withAlpha(0.95),
         distanceDisplayCondition: new C.DistanceDisplayCondition(0, 150), disableDepthTestDistance: 150 } }); }
     // --- pavements: light strips on the ground
     for (const l of D.sidewalks) if (l.length > 1) E.add({ corridor: { positions: C.Cartesian3.fromDegreesArray(l.flat()), width: 1.7, material: col('#d9d4c8').withAlpha(0.55), classificationType: C.ClassificationType.TERRAIN, cornerType: C.CornerType.MITERED } });

@@ -455,7 +455,7 @@
   // ------------------------------------------------------------------ learner guard: no driving through solid actors
   let lastWarn = -1e9;
   function guard() {
-    if (!T.guard || !LRN.ok || SIM.v <= 0) return; const r = SIM.route; let allow = Infinity, tight = false;
+    if (!T.guard || !LRN.ok || SIM.v <= 0) return; const r = SIM.route; let allow = Infinity, tight = false, leadV = 0;
     for (let k = 0; k < actors.length; k++) { const a = actors[k]; if (!a.solid || a.removed || a.blocked || !a.model) continue; let g;
       const P = a.P;
       if (P.route === r) { if (P.dir < 0) continue;   // oncoming
@@ -468,9 +468,12 @@
         if (f < 0 || f > 25 || Math.abs(l) > a.hw + 0.6) continue; const cosd = a.hx * LRN.hx + a.hy * LRN.hy; g = f - (Math.abs(cosd) > 0.5 ? a.hl : a.hw) - 2.5; }
       // allowed learner speed: the actor's own speed + what can still be braked away (4.5 m/s²) before a 2 m + 0.7 s gap
       const cosd = a.hx * LRN.hx + a.hy * LRN.hy, av = Math.max(0, a._v * cosd), room = g - 2 - 0.7 * av, al = room > 0 ? av + Math.sqrt(9 * (window.WEATHER ? WEATHER.brakeK : 1) * room) /* weather: less braking on a wet road */ : Math.max(0, av + room * 1.5);
-      if (al < allow) { allow = al; tight = room < 1; } }
+      if (al < allow) { allow = al; tight = room < 1; leadV = av; } }
     if (SIM.v > allow) { const hard = tight && SIM.v > 3; SIM.v = Math.max(0, allow);
-      const now = performance.now(); if (hard && now - lastWarn > 12000) { lastWarn = now; SIM.toast(`Too close: keep ${window.WEATHER ? WEATHER.follow : 2} seconds behind the vehicle ahead${window.WEATHER && WEATHER.wet ? ' on a wet road' : ''}`, 's3', 2200);   /* weather: 3 s in rain */ } }
+      const now = performance.now();
+      // the car ahead is stopped or crawling: the "2 seconds" rule is meaningless there; the mistake is braking too late
+      if (hard && leadV < 2.5 && now - lastWarn > 12000) { lastWarn = now; SIM.toast(`⚠ Brake earlier: the vehicle ahead is ${leadV < 0.3 ? 'stopped' : 'crawling'}. Slow down in good time and stop about 2 m behind it`, '', 2600); }
+      else if (hard && now - lastWarn > 12000) { lastWarn = now; SIM.toast(`Too close: keep ${window.WEATHER ? WEATHER.follow : 2} seconds behind the vehicle ahead${window.WEATHER && WEATHER.wet ? ' on a wet road' : ''}`, 's3', 2200);   /* weather: 3 s in rain */ } }
   }
 
   // ------------------------------------------------------------------ ambient traffic

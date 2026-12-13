@@ -272,7 +272,9 @@
     if (el.style.display === 'none' || !el.textContent) return;
     const now = performance.now(); if (now - toastAt < 350) return;
     const c = el.classList, txt = el.textContent;
-    if (c.contains('s3')) { toastAt = now; if (/💥|collision|crash|you hit|hit the|touched/i.test(txt)) impact(); else play('buzz'); }
+    // collisions pause the drive with a 💥 message that often has no 's3' class: match the text first
+    if (/💥|collision|crash|you hit|hit the|head-on/i.test(txt)) { toastAt = now; impact(); }
+    else if (c.contains('s3')) { toastAt = now; if (/touched/i.test(txt)) impact(); else play('buzz'); }
     else if (c.contains('ok')) { toastAt = now; play('chime'); }
   }
   function impact() { if (wallT - lastImpact < 1.2) return; lastImpact = wallT; const kmh = Math.max(5, ...vHist.map(x => x[1] * 3.6)); play('crash', kmh); }
@@ -386,6 +388,8 @@
       const el = document.querySelector('#toast');
       if (el && window.MutationObserver) new MutationObserver(() => onToast(el)).observe(el, { attributes: true, attributeFilter: ['class', 'style'], childList: true, characterData: true, subtree: true });
       SIM.onTick(tick);
+      // every collision in any module goes through SIM.pause('💥 …'): play the crash there too (impact() de-duplicates)
+      const p0 = SIM.pause; if (p0 && !p0._crash) { SIM.pause = function (msg, cls) { try { if (msg && /💥|collision|head-on|you hit/i.test(String(msg))) { ensure(); impact(); } } catch (e) {} return p0.apply(this, arguments); }; SIM.pause._crash = true; }
     },
     toggleMute, setVolume,
     get graph() { return G; },   // weather: the live audio graph (null before the first key press) so weather.js can add rain / wiper sounds to G.duck

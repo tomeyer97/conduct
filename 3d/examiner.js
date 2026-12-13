@@ -33,7 +33,7 @@
     [/speed|too fast|km\/h over/i, 'speeding'],
   ];
   let L = null, on = true, last = {}, faults = [], lastAny = -1e9, startedFor = null, overSince = 0, lastSpeedLine = -1e9;
-  let lastVoice = performance.now(), talkAfter = 45000 + Math.random() * 35000, slowSince = 0, lastSlow = -1e9, lastBrake = -1e9, prevV = 0;
+  let lastVoice = performance.now(), talkAfter = 45000 + Math.random() * 35000, slowSince = 0, lastSlow = -1e9, lastBrake = -1e9, prevV = 0, decS = 0, hardT = 0, brakeFrom = 0;
   const bag = {};   // small talk: a shuffled bag, so every line comes once before any repeats
   const fromBag = cat => { const arr = L && L[cat]; if (!arr) return null; if (!bag[cat] || !bag[cat].length) bag[cat] = [...arr].sort(() => Math.random() - 0.5); return bag[cat].pop(); };
   try { on = JSON.parse(localStorage.getItem('3d:examiner') ?? 'true'); } catch {}
@@ -48,6 +48,7 @@
     if (faults.length >= 3 && Math.random() < 0.7) { faults = []; setTimeout(() => { const e = pick('escalate'); if (e && on) VOICE_FR.say(e, true); }, 2600); }
   }
   const WARN_RULES = [   // ⚠ warnings (no colour class) -> line category
+    [/brake earlier/i, 'brake_late'],
     [/amber light at/i, 'light_amber'], [/over the stop line/i, 'light_line'], [/before green/i, 'light_early'],   // lights: (lights.js)
     [/road works ahead/i, 'works_ahead'],   // roadworks: heads-up ~200 m before a zone
     [/amber at the temporary light/i, 'works_amber'],   // roadworks:
@@ -102,8 +103,10 @@
           const line = fromBag('smalltalk'); if (line && window.VOICE_FR) { VOICE_FR.say(line, false); lastVoice = now; lastAny = now; talkAfter = 40000 + Math.random() * 50000; }
         }
         // harsh braking (> 6.5 m/s²), not when an emergency was the right call (fault toasts handle those)
-        const dec = (prevV - SIM.v) / Math.max(dt, 0.016); prevV = SIM.v;
-        if (!S.auto && dec > 6.5 && SIM.v > 1 && now - lastBrake > 30000 && !scenarioActive) { lastBrake = now; say('hard_brake'); }
+        // smoothed over ~0.3 s; 'too hard' = close to full braking for half a second from above 25 km/h (normal stops stay quiet)
+        const raw = (prevV - SIM.v) / Math.max(dt, 0.016); prevV = SIM.v; decS += (raw - decS) * Math.min(1, dt / 0.3);
+        const bMax = (window.WEATHER && WEATHER.brake) || 6.5; hardT = decS > 0.85 * bMax ? hardT + dt : 0; if (decS < 0.5) brakeFrom = SIM.v;
+        if (!S.auto && hardT > 0.5 && brakeFrom > 7 && SIM.v > 1 && now - lastBrake > 30000 && !scenarioActive) { lastBrake = now; hardT = 0; say('hard_brake'); }
         // far too slow on a clear road (under 60 % of a ≥ 50 limit for 8 s, no turn within 150 m, nobody right ahead)
         const blocked = window.TRAFFIC && TRAFFIC.actors && TRAFFIC.actors.some(a => !a.removed && a.d != null && a.d > SIM.d && a.d - SIM.d < 70 && a.P && a.P.route === r && a.P.dir > 0);
         const slowOk = lim >= 50 && !S.auto && SIM.v > 1.5 && kmh < lim * 0.6 && (!nt || nt.d - SIM.d > 150) && !blocked && !scenarioActive;

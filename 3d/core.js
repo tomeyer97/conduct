@@ -276,7 +276,7 @@
     if (a) { const nums = String(a.keep).match(/\d+/g); if (nums) { const v = Math.min(...nums.map(Number)); return (v === 0 ? 0 : Math.max(10, Math.min(v + 3, lim))) / 3.6; } }
     return lim / 3.6;
   }
-  let autoHold = 0, warnT = 0, accel = 0, stopDone = -1e9, goUntil = -1e9, stopRi = -1;
+  let sHoldR = 0, autoHold = 0, warnT = 0, accel = 0, stopDone = -1e9, goUntil = -1e9, stopRi = -1;
   // where the autopilot must stop: hard = always (STOP), soft = only when the coach says "0" (give way / end of road)
   function stopPoints(r) { if (r._stops) return r._stops; const a = [];
     for (const t of r.turns) { if (t.stop) a.push({ d: t.d, hard: true }); else if (t.type === 'end of road') a.push({ d: t.d, hard: false }); }
@@ -304,7 +304,8 @@
     } else {
       // petrol-car feel: 0–50 km/h in about 6 s, engine braking when coasting, firm foot brake
       const bMax = WX().brake;   // weather: foot brake 6.5 m/s² dry, 5.0 wet, 4.5 in heavy rain
-      if (k.s) S.v -= (S.v < 3 ? Math.min(4.5, bMax) : bMax) * dt; else if (k.w) S.v += Math.max(0, 2.75 * (1 - S.v / 46)) * dt; else S.v -= (0.35 + 0.0007 * S.v * S.v) * dt;
+      sHoldR = k.s ? sHoldR + dt : 0; const kb = Math.min(1, 0.35 + 0.65 * sHoldR / 1.2);   // keyboard brake builds up: tap = gentle, hold = full
+      if (k.s) S.v -= (S.v < 3 ? Math.min(4.5, bMax) : bMax) * kb * dt; else if (k.w) S.v += Math.max(0, 2.75 * (1 - S.v / 46)) * dt; else S.v -= (0.35 + 0.0007 * S.v * S.v) * dt;
       S.v = Math.max(0, Math.min(S.v, 38));
       // too fast for a bend ahead: the car slows itself (as an instructor's foot would) and says why
       if (S.v > cap + 0.4) { S.v = Math.max(cap, S.v - 5 * dt); bendWarn(true, `Too fast for the bend ahead: slowing to ${Math.max(15, Math.round(capBend * 3.6 / 5) * 5)} km/h`); }

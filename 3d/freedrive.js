@@ -119,9 +119,11 @@
     const want = Math.atan(2 * P.L * Math.sin(al) / L) * (1 + P.K * v * v); return clamp(want / lockAt(v), -1, 1); }
 
   // ---------------- vehicle ----------------
+  let sHold = 0;
   function step(dt) {
     const k = S.keys, gp = F._input || gamepad(), v0 = car.v;
-    const thr = Math.max(k.w ? 1 : 0, gp ? gp.throttle || 0 : 0), brk = Math.max(k.s ? 1 : 0, gp ? gp.brake || 0 : 0);
+    sHold = k.s ? sHold + dt : 0; const kb = k.s ? Math.min(1, 0.35 + 0.65 * sHold / 1.2) : 0;   // keyboard brake builds up like a real pedal
+    const thr = Math.max(k.w ? 1 : 0, gp ? gp.throttle || 0 : 0), brk = Math.max(kb, gp ? gp.brake || 0 : 0);
     if (gp && (gp.throttle > 0.05 || gp.brake > 0.05)) S.auto = false;
     const brkEdge = brk > 0.1 && !prevBrk; prevBrk = brk > 0.1;
     const PK = F.parking;   // parking: set by parking.js during a parking exercise ({ precise, vCmd, steerCmd, after })

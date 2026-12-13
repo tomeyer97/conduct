@@ -343,5 +343,9 @@
  "park_traffic": [
   "Attention, une voiture arrive en face !",
   "Attendez, il y a du trafic."
+ ],
+ "brake_late": [
+  "Freinez plus tôt ! Il est arrêté devant vous !",
+  "Anticipez ! La voiture devant est à l'arrêt."
  ]
 }

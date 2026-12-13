@@ -297,7 +297,8 @@
   // ------------------------------------------------------------------ learner as an obstacle
   const LRN = { lane: 1.6, x: 0, y: 0, hx: 0, hy: 1, v: 0, hl: 2.3, hw: 0.9, d: 0, ok: false };
   function updateLearner() { const r = SIM.route; if (!r) { LRN.ok = false; return; }
-    LRN.lane = (SIM.laneAt ? SIM.laneAt(SIM.d) : 1.6) + (SIM.state.lateral || 0) /* bikes: the learner's sideways offset on rails (overtaking) */; routeXY(r, SIM.d + 0.4, LRN.lane, tmp4); LRN.x = tmp4[0]; LRN.y = tmp4[1]; LRN.hx = tmp4[2]; LRN.hy = tmp4[3]; LRN.v = SIM.v; LRN.d = SIM.d; LRN.ok = SIM.state.mode === 'drive' && !(window.PARKING && PARKING.offLane) /* parking: parked at the kerb / in a bay = not an obstacle in the lane */; }
+    LRN.lane = (SIM.laneAt ? SIM.laneAt(SIM.d) : 1.6) + (SIM.state.lateral || 0) /* bikes: the learner's sideways offset on rails (overtaking) */; routeXY(r, SIM.d + 0.4, LRN.lane, tmp4); LRN.x = tmp4[0]; LRN.y = tmp4[1]; LRN.hx = tmp4[2]; LRN.hy = tmp4[3]; LRN.v = SIM.v; LRN.d = SIM.d;
+    { const F = window.FREEDRIVE, c = F && F.active && F.pose; if (c && c.lon) { const h = c.h * rad; LRN.x = X(c.lon); LRN.y = Y(c.lat); LRN.hx = Math.sin(h); LRN.hy = Math.cos(h); LRN.v = Math.abs(c.v); } }   /* free steering: other road users see the real car (kerb, junction mouth, reversing), not the lane centre */ LRN.ok = SIM.state.mode === 'drive' && !(window.PARKING && PARKING.offLane) /* parking: parked at the kerb / in a bay = not an obstacle in the lane */; }
 
   // ------------------------------------------------------------------ actors
   let nextId = 1, carto, scratchPos;

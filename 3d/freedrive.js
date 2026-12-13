@@ -247,7 +247,7 @@ body.fly #free{display:none}`;
 
   Object.defineProperties(F, {
     active: { get: () => active }, steer: { get: () => active ? car.steer : 0 }, wheelAngle: { get: () => active ? car.delta * P.ratio : 0 },
-    gear: { get: () => car.gear }, offset: { get: () => car.side }, state: { get: () => ({ ...car, active, auto: !!S.auto, lane: S.r ? SIM.laneAt(car.d) + P.eyeLeft : 0 }) }, params: { value: P },
+    gear: { get: () => car.gear }, offset: { get: () => car.side }, pose: { get: () => car } /* traffic.js: the real car position, read-only */, state: { get: () => ({ ...car, active, auto: !!S.auto, lane: S.r ? SIM.laneAt(car.d) + P.eyeLeft : 0 }) }, params: { value: P },
   });
   F.toggle = on => { if (on == null) on = !active; if (on) enter(); else leave(); return active; };
   F.reset = reset;

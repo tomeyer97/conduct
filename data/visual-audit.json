@@ -41,16 +41,6 @@
  },
  {
   "route": "R-A1-S",
-  "d": 5439,
-  "kind": "priority_right",
-  "text": "No signs here: priorité de droite, give way to En Plan on your right",
-  "sev": 3,
-  "lat": 46.625949,
-  "lon": 6.515761,
-  "src": "junction-audit #63"
- },
- {
-  "route": "R-A1-S",
   "d": 6299,
   "kind": "priority_right",
   "text": "No signs here: priorité de droite, give way to Route de Penthalaz and Rue de la Dîme on your right",

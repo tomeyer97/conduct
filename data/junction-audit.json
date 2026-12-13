@@ -6586,21 +6586,21 @@
     }
    ],
    "old": "main",
-   "verdict": "PR",
-   "conf": 0.75,
+   "verdict": "MAIN",
+   "conf": 0.7,
    "own": "none seen (A/B, R approach tiles): no sign facing the learner, no line across the lane",
    "signs": [
     "two danger-warning triangles (point up) with plates at the En Plan mouth, facing En Plan drivers, content unreadable"
    ],
-   "evidence": "Mouth sheet x063 tile 2 shows the En Plan mouth bare of any teeth or line, and the signs there are point-up warning triangles, not give-way. Unsigned paved public lane on the right => priority to the right.",
-   "look": "Paved lane joining from behind-right on the descent: check right over your shoulder / right mirror before the mouth and yield to anything coming out.",
+   "evidence": "Mouth sheet x063 tile 2 shows the En Plan mouth bare of any teeth or line, and the signs there are point-up warning triangles, not give-way. Unsigned paved public lane on the right => priority to the right. | Reviewed 2026-12-13 against the user's local knowledge: En Plan is a narrow farm/access lane (a few houses and fields) joining an 80 km/h cantonal road at a sharp angle from behind; the downhill pass (#43) also judged it a field road. Minor access lanes like this do not get priorité de droite (OCR art. 15 al. 3), so the learner on Route de Cossonay has priority.",
+   "look": "Glance right as you pass the lane mouth; cover the brake only if something is moving there. Do not stop or brake hard on the 80 road for it.",
    "coverage": "side road has no coverage (mouth well seen from the main road)",
    "reshoot": "Face of the two warning signs from inside En Plan, to read them",
    "note": "",
-   "title": "",
-   "plain": "",
+   "title": "near Lussery-Villars: Route de Cossonay / En Plan (farm lane)",
+   "plain": "You have priority: En Plan is a small farm/access lane joining from behind your right; it must give way to you. Keep your speed, but watch for a car nosing out.",
    "hint": "",
-   "changedText": "",
+   "changedText": "the app said priorité de droite here; corrected: En Plan is a minor access lane and gives way",
    "passes": 3,
    "firstVerdict": "UNKNOWN",
    "arms": [

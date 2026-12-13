@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every village on the instructor's list: all entries and exits</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#1c2420;--mute:#5d6a63;--line:#dfe3dc;--acc:#2563eb}
+@media (prefers-color-scheme:dark){:root{--bg:#141815;--card:#1d2320;--ink:#e9eee9;--mute:#9aa8a0;--line:#2f3833;--acc:#7aa7ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header,main{max-width:980px;margin:0 auto;padding:0 16px}
+header{padding-top:18px}
+h1{font-size:1.45rem;line-height:1.2;margin:0 0 6px}
+header p{margin:4px 0;color:var(--mute)}
+a{color:var(--acc)}
+#over{height:340px;border-radius:12px;border:1px solid var(--line);margin:12px 0}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.toc a{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 11px;text-decoration:none;color:var(--ink);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:14px 0;padding:12px 14px;scroll-margin-top:10px}
+.card h2{margin:0 0 2px;font-size:1.15rem}
+.meta{color:var(--mute);font-size:.86rem;margin:2px 0 8px}
+.grid{display:grid;grid-template-columns:300px 1fr;gap:14px}
+@media (max-width:720px){.grid{grid-template-columns:1fr}}
+.grid>div{min-width:0}
+.map{height:260px;border-radius:8px;border:1px solid var(--line)}
+a.drive{display:inline-block;padding:6px 12px;border-radius:8px;background:#2563eb;color:#fff;text-decoration:none;font-weight:600;font-size:14px;margin:0 6px 6px 0}
+a.drive.alt{background:#ea580c}
+ol.gates{margin:6px 0 8px;padding-left:22px;font-size:.93rem}
+ol.gates li{margin:2px 0}
+details{font-size:.92rem}summary{cursor:pointer;color:var(--mute);margin:4px 0}
+ul.combos{list-style:none;margin:6px 0;padding:0;columns:2;column-gap:18px}
+@media (max-width:720px){ul.combos{columns:1}}
+ul.combos li{margin:3px 0;break-inside:avoid}
+ul.combos a{text-decoration:none}
+.gl{background:#2563eb;color:#fff;border-radius:50%;width:22px;height:22px;line-height:22px;text-align:center;font:700 12px system-ui;border:2px solid #fff;box-shadow:0 0 3px #000}
+.sg{color:var(--mute);font-size:.8rem}
+</style>
+</head>
+<body>
+<header>
+  <h1>Every village on the instructor's list: all entries and exits</h1>
+  <p>20 villages. For each one: its <b>gates</b> (the through-roads where the built-up area begins and ends, numbered clockwise from north) and every
+  entry → exit combination as a short 3D drive with the examiner's French directions. In the 3D drive: <b>]</b> next combination, <b>[</b> repeat, <b>Shift+V</b> village picker.</p>
+  <p>What to practise at every gate: <b>entering</b> — 50 from the name sign (often 30 in the centre), foot ready, priority to the right in the village;
+  <b>leaving</b> — accelerate only after the end-of-village sign, 80 outside. <a href="junctions.html">Who has priority? (junction study page)</a> · <a href="3d/">3D drive</a> · <a href="index.html">Street View trainer</a></p>
+  <div class="toc" id="toc"></div>
+  <div id="over"></div>
+</header>
+<main id="list"></main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="routes.js"></script>
+<script>
+const esc = t => String(t).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]);
+const tiles = () => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' });
+const ll = p => [p[1], p[0]];
+function combosOf(v) { const out = []; for (const a of v.gates) { if (a.oneway === 'out') continue; for (const b of v.gates) { if (b === a || b.oneway === 'in') continue; out.push({ a: a.i, b: b.i }); } } return out; }   // = 3d/village-drill.js
+const gname = g => `${g.towards || g.compass} (${g.compass})`;
+fetch('3d/villages.json', { cache: 'no-cache' }).then(r => r.json()).then(J => {
+  const over = L.map('over', { scrollWheelZoom: false }); tiles().addTo(over);
+  const names = { }; for (const r of window.ROUTES || []) names[r.id] = (window.ROUTES.indexOf(r) + 1) + ' · ' + r.name;
+  (window.ROUTES || []).forEach((r, k) => L.polyline(r.line.map(ll), { color: k < 7 ? '#64748b' : '#ea580c', weight: 2, opacity: .55 }).addTo(over).bindTooltip(names[r.id]));
+  const all = [];
+  document.getElementById('toc').innerHTML = J.villages.map(v => `<a href="#${v.slug}">${esc(v.name)}</a>`).join('');
+  const list = document.getElementById('list');
+  for (const v of J.villages) {
+    all.push(ll(v.c));
+    L.circle(ll(v.c), { radius: v.r, color: '#2563eb', weight: 2, fillOpacity: .12 }).addTo(over).bindTooltip(v.name, { permanent: true, direction: 'top', opacity: .85 }).on('click', () => { location.hash = v.slug; });
+    const cs = combosOf(v), card = document.createElement('section'); card.className = 'card'; card.id = v.slug;
+    card.innerHTML = `<h2>${esc(v.name)}</h2>
+      <div class="meta">${v.gates.length} gates · ${cs.length} ways through · on route${v.routes.length === 1 ? '' : 's'}: ${v.routes.map(id => esc(names[id] || id)).join('; ') || '—'}</div>
+      <div class="grid"><div><div class="map" id="m-${v.slug}"></div></div><div>
+        <a class="drive" href="3d/?village=${v.slug}">▶ Drive all ${cs.length} entries / exits in 3D</a><a class="drive alt" href="3d/?village=${v.slug}&order=random">▶ Random order</a>
+        <ol class="gates">${v.gates.map(g => `<li><b>${esc(g.compass)}</b>: ${esc(g.road || 'road')} — towards ${esc(g.towards || '?')} <span class="sg">${g.sign ? '· at the village name sign' : '· edge of the built-up area'}${g.oneway ? ' · one-way (' + (g.oneway === 'in' ? 'entry only' : 'exit only') + ')' : ''}</span></li>`).join('')}</ol>
+        <details><summary>Single combinations (${cs.length})</summary><ul class="combos">${cs.map((c, i) => `<li><a href="3d/?village=${v.slug}&combo=${i}&only">▶ ${c.a + 1} → ${c.b + 1}</a> from ${esc(gname(v.gates[c.a]))} towards ${esc(gname(v.gates[c.b]))}</li>`).join('')}</ul></details>
+      </div></div>`;
+    list.appendChild(card);
+    const m = L.map('m-' + v.slug, { scrollWheelZoom: false, zoomControl: false, attributionControl: false }); tiles().addTo(m);
+    L.circle(ll(v.c), { radius: v.r, color: '#2563eb', weight: 1, fillOpacity: .06, dashArray: '4 4' }).addTo(m);
+    const b = [ll(v.c)];
+    for (const g of v.gates) { L.polyline(g.out.map(ll), { color: '#ea580c', weight: 4, opacity: .8 }).addTo(m); g.out.forEach(p => b.push(ll(p)));
+      L.marker(ll(g.p), { icon: L.divIcon({ className: '', html: `<div class="gl">${g.i + 1}</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(m).bindTooltip(`${g.i + 1}: ${g.road || 'road'} → ${g.towards || g.compass}`); }
+    m.fitBounds(b, { padding: [14, 14] });
+  }
+  over.fitBounds(all, { padding: [30, 30] });
+  if (location.hash) { const el = document.getElementById(location.hash.slice(1)); if (el) el.scrollIntoView(); }
+}).catch(e => { document.getElementById('list').textContent = 'Could not load 3d/villages.json: ' + e; });
+</script>
+</body>
+</html>

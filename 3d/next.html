@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cossonay 3D Drive — new renderer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🚙%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="../routes.js"></script>
+<script src="../advice.js"></script>
+<script src="../voice/manifest.js"></script>
+<script src="../voice-fr.js"></script>
+<style>
+  :root { --bg: #0f1115; --panel: rgba(15,17,21,.9); --line: #2a2f3a; --text: #e8eaed; --muted: #9aa3b2; --accent: #4f8cff; --sev2: #ffb020; --sev3: #ff4d4f; --ok: #2ecc71; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  #cesium { position: absolute; inset: 0; }
+  .cesium-viewer-bottom { display: none; }
+  .hud { position: absolute; z-index: 10; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #top { top: 12px; left: 50%; transform: translateX(-50%); padding: 8px 14px; min-width: 380px; max-width: 640px; }
+  #top.soon { border-color: var(--sev2); } #top.now { border-color: var(--sev3); }
+  #mrow { display: flex; gap: 12px; align-items: center; } #mIc { font-size: 28px; } #mDist { font-size: 20px; font-weight: 800; white-space: nowrap; } #mTxt { font-weight: 600; font-size: 15px; }
+  #pills { top: 12px; left: 12px; display: flex; gap: 4px; padding: 6px; }
+  #pills button, .btn { font: inherit; font-weight: 700; color: var(--text); background: #1f232c; border: 1px solid var(--line); border-radius: 8px; height: 30px; min-width: 30px; cursor: pointer; }
+  #pills button.on { background: var(--accent); border-color: var(--accent); }
+  #dash { left: 12px; bottom: 12px; padding: 10px 14px; display: flex; gap: 14px; align-items: center; }
+  #spd { font-size: 40px; font-weight: 800; line-height: 1; min-width: 70px; text-align: right; } #spd small { font-size: 12px; color: var(--muted); display: block; text-align: right; font-weight: 600; }
+  #spd.over { color: var(--sev3); }
+  #lim { width: 56px; height: 56px; border-radius: 50%; background: #fff; border: 7px solid #e3141b; color: #111; font: 800 21px/42px system-ui; text-align: center; box-sizing: border-box; }
+  #coach { left: 50%; transform: translateX(-50%); bottom: 12px; padding: 8px 12px; display: none; gap: 12px; align-items: center; max-width: 620px; border-left: 4px solid var(--accent); }
+  #coach.s2 { border-left-color: var(--sev2); } #coach.s3 { border-left-color: var(--sev3); } #coach.quiet { opacity: .8; }
+  #coach .ck b { display: block; font-size: 20px; white-space: nowrap; } #coach .ck small { color: var(--muted); font-size: 10px; }
+  #cDo { font-weight: 600; } #cLook { font-size: 13px; color: #c9d1dc; } #cAoi { font-size: 12px; color: #ffc861; } #cLook:empty, #cAoi:empty { display: none; }
+  #help { right: 12px; top: 12px; padding: 10px 14px; font-size: 12px; color: var(--muted); max-width: 260px; }
+  #help b { color: var(--text); } kbd { background: #1f232c; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; font: 600 11px ui-monospace, monospace; color: var(--text); }
+  #toast { left: 50%; top: 38%; transform: translate(-50%, -50%); padding: 12px 18px; font-size: 16px; font-weight: 700; display: none; max-width: 560px; text-align: center; }
+  #toast { pointer-events: none; }
+  #toast.s3 { border-color: var(--sev3); } #toast.ok { border-color: var(--ok); }
+  #load { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; align-content: center; gap: 14px; background: #0f1115; font-size: 16px; color: var(--muted); text-align: center; }
+  #load .spin { width: 34px; height: 34px; border-radius: 50%; border: 4px solid #2a2f3a; border-top-color: var(--accent); animation: spin 1s linear infinite; margin: 0 auto; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loadTrack { width: min(360px, 70vw); height: 6px; border-radius: 3px; background: #2a2f3a; overflow: hidden; margin: 0 auto; }
+  #loadBar { width: 2%; height: 100%; background: var(--accent); border-radius: 3px; transition: width .4s ease-out; }
+  #loadStep { font-size: 12px; color: #6b7482; }
+  #load.veil { background: rgba(15,17,21,.62); color: var(--text); } #load.veil #loadTrack, #load.veil #loadStep { display: none; }
+  #mini { top: 62px; left: 12px; width: 220px; height: 160px; overflow: hidden; cursor: pointer; background: #1f232c; }
+  #mini .leaflet-tile-pane { filter: saturate(.8) brightness(.95); }
+  .miniMe div { width: 0; height: 0; margin: 1px 3px; border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 20px solid #e3141b; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff); transform-origin: 50% 55%; }
+  #bend { left: 12px; bottom: 96px; padding: 6px 12px; font-weight: 800; color: #fff; background: rgba(190,30,34,.92); border-color: var(--sev3); display: none; }
+  /* the car: bonnet + dashboard edge seen from the driver's seat (left-hand drive: the bonnet's middle is right of the driver) */
+  #car { position: absolute; left: 0; right: 0; bottom: 0; height: 21vh; z-index: 4; pointer-events: none; overflow: hidden; }
+  #bonnet { position: absolute; left: -15%; width: 130%; bottom: 0; height: 100%; transition: opacity .15s; }
+  #cesium canvas { cursor: pointer; }
+  #lookHint { left: 50%; top: 84px; transform: translateX(-50%); padding: 4px 12px; font-size: 12px; color: var(--muted); display: none; pointer-events: none; white-space: nowrap; }
+  body.fly #car, body.fly #bend { display: none; }
+  #look { position: absolute; top: 0; bottom: 0; width: 120px; z-index: 5; pointer-events: none; display: none; }
+  #look.l { left: 0; background: linear-gradient(90deg, rgba(79,140,255,.45), transparent); display: block; }
+  #look.r { right: 0; background: linear-gradient(270deg, rgba(79,140,255,.45), transparent); display: block; }
+</style>
+<style>
+  /* next: the Three.js renderer + the traffic-awareness panel (key I) */
+  #cesium canvas { display: block; }
+  .chip { position: fixed; z-index: 9; --glass: rgba(14,18,26,.72); --line: rgba(255,255,255,.12); --ink: #f2f4f7; --dim: #a9b2c0; --acc: #ffb454; color: var(--ink); background: var(--glass); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(12px); box-shadow: 0 8px 30px rgba(0,0,0,.28); }
+  .noaware #aware, .noaware #labels { display: none !important; }
+  #labels { z-index: 6; --acc: #ffb454; }
+  #aware button { font: inherit; color: #a9b2c0; background: none; border-radius: 8px; cursor: pointer; }
+  #aware { top: 210px; right: 12px; width: 310px; max-height: calc(100vh - 330px); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  #aware h2 { margin: 0; font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .awTop { display: flex; gap: 12px; align-items: center; }
+  #awLim { flex: none; width: 46px; height: 46px; border-radius: 50%; background: #fff; border: 5px solid #d8141b; color: #111; font-weight: 750; font-size: 17px; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+  #awRoad { font-weight: 650; display: block; } #awKind { color: var(--dim); font-size: 12px; }
+  #awMain { border-top: 1px solid var(--line); padding-top: 10px; overflow-y: auto; min-height: 0; }
+  .awT { display: flex; gap: 9px; align-items: flex-start; } .awT > i { flex: none; width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; }
+  .awT b { display: block; font-size: 15px; line-height: 1.25; } .awT span { color: var(--dim); font-size: 12px; } .awT em { margin-left: auto; font-style: normal; font-weight: 700; color: var(--acc); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .awDia { display: flex; gap: 10px; align-items: center; margin: 8px 0 2px; } .awDia svg { flex: none; background: rgba(255,255,255,.05); border-radius: 10px; }
+  .awDia ul, #awList, .why { list-style: none; margin: 0; padding: 0; } .awDia li { font-size: 12px; color: var(--dim); display: flex; gap: 6px; align-items: center; margin: 3px 0; } .awDia li i { width: 14px; height: 6px; border-radius: 3px; }
+  #awMain p { margin: 8px 0; font-size: 13px; line-height: 1.45; text-wrap: pretty; }
+  #awMain details { font-size: 12px; color: var(--dim); } #awMain summary { cursor: pointer; } .why li { margin: 4px 0 4px 10px; list-style: disc; }
+  .awS { display: flex; gap: 8px; font-size: 11px; color: var(--dim); margin-top: 8px; } .awS span { border: 1px solid var(--line); border-radius: 20px; padding: 1px 8px; } .awS .ok { color: #7fe0a6; } .awS .warn { color: #ffc247; }
+  #awList { border-top: 1px solid var(--line); padding-top: 6px; overflow-y: auto; min-height: 0; flex: 0 1 auto; max-height: 34vh; }
+  #awList li { display: flex; gap: 8px; align-items: center; padding: 4px 4px; border-radius: 7px; cursor: pointer; font-size: 13px; } #awList li:hover { background: rgba(255,255,255,.08); }
+  #awList li i { flex: none; width: 8px; height: 8px; border-radius: 50%; } #awList li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #awList li em { margin-left: auto; font-style: normal; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12px; }
+  #awList li.lo span { color: var(--dim); } #awList li.past { opacity: .45; }
+  #awInv { font-size: 11px; color: var(--dim); line-height: 1.4; border-top: 1px solid var(--line); padding-top: 8px; } #awInv b { color: var(--ink); }
+  #awAll { align-self: flex-start; padding: 3px 10px; border: 1px solid var(--line); font-size: 12px; }
+  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .wl { position: absolute; left: 0; top: 0; display: none; will-change: transform; }
+  .wl .pill { position: absolute; transform: translate(-50%, -100%); display: flex; gap: 6px; align-items: center; white-space: nowrap; background: rgba(12, 16, 24, .78); border: 1px solid rgba(255,255,255,.18); border-radius: 20px; padding: 3px 9px 3px 7px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+  .wl .pill i { width: 8px; height: 8px; border-radius: 50%; } .wl .pill b { font-weight: 600; } .wl .pill em { font-style: normal; color: var(--acc); font-variant-numeric: tabular-nums; }
+  .wl .stem { position: absolute; left: -0.5px; top: 0; width: 1px; height: 22px; background: linear-gradient(rgba(255,255,255,.7), rgba(255,255,255,0)); }
+  .wl.off .pill { background: rgba(12, 16, 24, .55); font-size: 11px; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+</head>
+<body>
+<div id="cesium"></div>
+<div id="car"><svg id="bonnet" viewBox="0 0 1300 210" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b6470" stop-opacity=".93"/><stop offset=".35" stop-color="#39404a" stop-opacity=".96"/><stop offset="1" stop-color="#1b1f26" stop-opacity=".98"/></linearGradient>
+    <linearGradient id="bg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15181d"/><stop offset="1" stop-color="#0b0d10"/></linearGradient>
+  </defs>
+  <path d="M150,210 C170,150 260,92 420,74 C560,60 860,58 1010,72 C1130,84 1200,130 1230,210 Z" fill="url(#bg1)"/>
+  <path d="M190,150 C240,104 320,86 430,78 C570,66 850,64 1000,76 C1090,84 1150,110 1185,150" fill="none" stroke="#aeb7c4" stroke-opacity=".5" stroke-width="2"/>
+  <path d="M600,66 C596,110 590,160 580,210 M830,64 C836,110 846,160 860,210" fill="none" stroke="#11141a" stroke-opacity=".35" stroke-width="2"/>
+  <path d="M0,210 L0,176 C200,150 420,140 650,140 C880,140 1100,150 1300,176 L1300,210 Z" fill="url(#bg2)"/>
+</svg></div>
+<div id="load"><div class="spin"></div><div id="loadMsg">Loading Switzerland in 3D (swisstopo terrain, buildings, trees, aerial imagery)…</div><div id="loadTrack"><div id="loadBar"></div></div><div id="loadStep"></div></div>
+<div id="mini" class="hud"></div>
+<div id="bend" class="hud"></div>
+<div id="lookHint" class="hud"></div>
+<div id="pills" class="hud"></div>
+<div id="top" class="hud"><div id="mrow"><span id="mIc"></span><span id="mDist"></span><span id="mTxt"></span></div></div>
+<div id="dash" class="hud"><div id="spd">0<small>km/h</small></div><div id="lim" style="display:none"></div></div>
+<div id="coach" class="hud"><div class="ck"><b id="cKeep"></b><small>km/h</small></div><div><div id="cDo"></div><div id="cLook"></div><div id="cAoi"></div></div></div>
+<div id="help" class="hud"><b>Drive</b>: hold <kbd>W</kbd> gas · <kbd>S</kbd> brake · <kbd>Space</kbd> autopilot<br><b>Look</b>: click the view once, then just move the mouse (<kbd>Esc</kbd> frees the mouse)<br><kbd>N</kbd>/<kbd>B</kbd> next/prev turn · <kbd>1</kbd>–<kbd>7</kbd> route · <kbd>F</kbd> fly/drive · <kbd>G</kbd> graphics · <kbd>H</kbd> hide this<br><kbd>K</kbd> French voice · <kbd>M</kbd> sound (<kbd>Shift</kbd>+<kbd>M</kbd> volume) · <kbd>T</kbd> traffic · <kbd>L</kbd> pedestrians · <kbd>P</kbd> scenarios · <kbd>J</kbd> next scenario</div>
+<div id="toast" class="hud"></div>
+<div id="look"></div>
+<div id="labels"></div>
+<div class="chip" id="aware"><h2>Traffic awareness</h2>
+  <div class="awTop"><div id="awLim">50</div><div><span id="awRoad">—</span><span id="awKind"></span></div></div>
+  <div id="awMain"></div><ul id="awList"></ul><button id="awAll">All on this route</button><div id="awInv"></div><button id="awBtn" style="display:none"></button></div>
+<!-- The existing drive modules are loaded UNCHANGED by next/main.js (through next/cesium-shim.js); see the MODS list there. -->
+<script>window.FULL = true;</script>
+<script type="module" src="next/main.js"></script>
+</body>
+</html>

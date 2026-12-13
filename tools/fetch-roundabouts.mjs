@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { ROUTES, dist, bearing } from './geo.mjs';
 
 const RAW = new URL('../data/osm-roundabouts.json', import.meta.url), OUT = new URL('../3d/roundabouts.json', import.meta.url);
-const BBOX = '46.535,6.44,46.668,6.60', ARM_LEN = 150, MINI_R = 4;
+const BBOX = '46.524,6.415,46.725,6.635', ARM_LEN = 150, MINI_R = 4;
 const HW = '^(motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street|service)$';
 const Q = `[out:json][timeout:90];
 way["junction"~"roundabout|circular"](${BBOX})->.r;
@@ -23,9 +23,15 @@ node["highway"="mini_roundabout"](${BBOX})->.m;
 let raw;
 if (existsSync(RAW) && !process.argv.includes('--fetch')) raw = JSON.parse(readFileSync(RAW, 'utf8'));
 else {
-  const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'User-Agent': 'route-practice-tool', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(Q) });
-  if (!res.ok) throw new Error('Overpass ' + res.status + ' ' + (await res.text()).slice(0, 300));
-  raw = await res.json(); writeFileSync(RAW, JSON.stringify(raw));
+  let res; for (const host of ['https://overpass-api.de', 'https://overpass.osm.ch', 'https://overpass-api.de', 'https://overpass.osm.ch']) {
+    try { res = await fetch(host + '/api/interpreter', { method: 'POST', headers: { 'User-Agent': 'route-practice-tool', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(Q) }); } catch (e) { res = null; }
+    if (res && res.ok) break; console.error(host, res ? res.status : 'unreachable'); await new Promise(r => setTimeout(r, 5000)); }
+  if (!res || !res.ok) throw new Error('Overpass not reachable');
+  raw = await res.json();
+  // MERGE: what is already cached stays as it is (the rings of the first routes must not move), only new ids are added
+  if (existsSync(RAW)) { const old = JSON.parse(readFileSync(RAW, 'utf8')), ids = new Set(old.elements.map(e => e.type + e.id));
+    old.elements.push(...raw.elements.filter(e => !ids.has(e.type + e.id))); raw = old; }
+  writeFileSync(RAW, JSON.stringify(raw));
   console.log('fetched', raw.elements.length, 'elements');
 }
 

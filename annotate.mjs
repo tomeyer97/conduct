@@ -300,6 +300,10 @@ const NAMES = {
   'R-COUNTRY': 'Villages, no motorway',
   'L-DAILLENS': 'Daillens & Lussery, no motorway',
   'L-TOWN': 'Short loop via Gollion',
+  'L-N-CHAVORNAY': 'Eclépens, Orny, Chavornay + A1 south, La Sarraz',
+  'L-E-GOUMOENS': 'A1 north + Penthéréaz, Goumoens, Bettens, Daillens',
+  'L-S-CRISSIER': 'A1 to Crissier + Bussigny, Mex, Penthaz',
+  'L-E-BOURNENS': 'Penthaz, Bournens, Bettens, Daillens (no motorway)',
 };
 for (const r of routes) { delete r._xy; delete r._cum; if (NAMES[r.id]) r.name = NAMES[r.id]; delete r.note; }
 writeFileSync(here + 'routes.js', 'window.ROUTES = ' + JSON.stringify(routes) + ';\n');

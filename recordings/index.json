@@ -14,5 +14,53 @@
   "maxKmh": 66,
   "ended": "stop",
   "bytes": 90180
+ },
+ {
+  "name": "20261213-124657-scn-mxlq29ig",
+  "json": "20261213-124657-scn-mxlq29ig.json",
+  "video": "20261213-124657-scn-mxlq29ig.webm",
+  "started": "2026-12-13T11:47:06.395Z",
+  "route": "scn-mxlq29ig",
+  "routeName": "Scenario: Route de Cossonay (loop)",
+  "duration": 203,
+  "km": 0.79,
+  "samples": 2031,
+  "events": 681,
+  "faults": 0,
+  "maxKmh": 42,
+  "ended": "route",
+  "bytes": 263441
+ },
+ {
+  "name": "20261213-125029-R-A1-S",
+  "json": "20261213-125029-R-A1-S.json",
+  "video": "20261213-125029-R-A1-S.webm",
+  "started": "2026-12-13T11:50:32.978Z",
+  "route": "R-A1-S",
+  "routeName": "Dizy village + A1 south",
+  "duration": 68.2,
+  "km": 0.536,
+  "samples": 683,
+  "events": 182,
+  "faults": 5,
+  "maxKmh": 24,
+  "ended": "route",
+  "bytes": 168237
+ },
+ {
+  "name": "20261213-125141-scn-mxls9q2t",
+  "json": "20261213-125141-scn-mxls9q2t.json",
+  "video": "20261213-125141-scn-mxls9q2t.webm",
+  "started": "2026-12-13T11:51:46.404Z",
+  "route": "scn-mxls9q2t",
+  "routeName": "Scenario: Route de Cossonay → Route du Milieu du Monde",
+  "duration": 1205,
+  "km": 0.502,
+  "samples": 2440,
+  "events": 401,
+  "faults": 7,
+  "maxKmh": 43,
+  "ended": "route",
+  "bytes": 382660
  }
 ]

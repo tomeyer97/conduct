@@ -296,6 +296,7 @@
           if (ttsOk == null) { const h = await fetch('scenario-draw.js', { method: 'HEAD' }); ttsOk = h.headers.get('X-Tts') === '1'; } if (!ttsOk) return;
           for (const text of need) { const res = await fetch('/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }); if (!res.ok) { if (res.status !== 502) ttsOk = false; return; }
             const j = await res.json(); if (j && j.file) window.VOICE_MANIFEST[text] = j.file; } } catch (e) { console.info('scenario: examiner voice stays on the browser voice', e); } }
+      self.pills = pills; self.resign = resign; self.voiceLines = voiceLines;   // village drill (village-drill.js) drives its own short routes the same way
       // ---- pop the map out into its own window (second screen) / dock it back ----
       const ch = 'BroadcastChannel' in window ? new BroadcastChannel('cossonay-trainer') : null; let detached = false;
       const back = document.createElement('div'); back.id = 'miniBack'; back.className = 'hud'; back.textContent = '⇤ map is in its own window · click to dock'; document.body.appendChild(back);

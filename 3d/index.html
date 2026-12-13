@@ -81,7 +81,7 @@
 <div id="top" class="hud"><div id="mrow"><span id="mIc"></span><span id="mDist"></span><span id="mTxt"></span></div></div>
 <div id="dash" class="hud"><div id="spd">0<small>km/h</small></div><div id="lim" style="display:none"></div></div>
 <div id="coach" class="hud"><div class="ck"><b id="cKeep"></b><small>km/h</small></div><div><div id="cDo"></div><div id="cLook"></div><div id="cAoi"></div></div></div>
-<div id="help" class="hud"><b>Drive</b>: hold <kbd>W</kbd> gas · <kbd>S</kbd> brake · <kbd>Space</kbd> autopilot<br><b>Look</b>: click the view once, then just move the mouse (<kbd>Esc</kbd> frees the mouse)<br><kbd>N</kbd>/<kbd>B</kbd> next/prev turn · <kbd>1</kbd>–<kbd>7</kbd> route · <kbd>F</kbd> fly/drive · <kbd>G</kbd> graphics · <kbd>H</kbd> hide this<br><kbd>K</kbd> French voice · <kbd>M</kbd> sound (<kbd>Shift</kbd>+<kbd>M</kbd> volume) · <kbd>T</kbd> traffic · <kbd>L</kbd> pedestrians · <kbd>P</kbd> scenarios · <kbd>J</kbd> next scenario</div>
+<div id="help" class="hud"><b>Drive</b>: hold <kbd>W</kbd> gas · <kbd>S</kbd> brake · <kbd>Space</kbd> autopilot<br><b>Look</b>: click the view once, then just move the mouse (<kbd>Esc</kbd> frees the mouse)<br><kbd>N</kbd>/<kbd>B</kbd> next/prev turn · <kbd>1</kbd>–<kbd>9</kbd> route (more: the pills) · <kbd>Shift</kbd>+<kbd>V</kbd> village drill · <kbd>F</kbd> fly/drive · <kbd>G</kbd> graphics · <kbd>H</kbd> hide this<br><kbd>K</kbd> French voice · <kbd>M</kbd> sound (<kbd>Shift</kbd>+<kbd>M</kbd> volume) · <kbd>T</kbd> traffic · <kbd>L</kbd> pedestrians · <kbd>P</kbd> scenarios · <kbd>J</kbd> next scenario</div>
 <div id="toast" class="hud"></div>
 <div id="look"></div>
 <script src="scenario-draw.js"></script><!-- draw: scenario mode; before core.js so saved scenarios are ordinary routes at boot -->
@@ -107,6 +107,7 @@
 <script src="freedrive.js"></script>
 <script src="parking.js"></script>
 <script src="drill.js"></script><!-- junction drill from ../junctions.html -->
+<script src="village-drill.js"></script><!-- village drill: every entry → exit of a village (villages.json; ../villages.html; Shift+V) -->
 <script src="telemetry.js"></script><!-- telemetry: drive recorder (10 Hz state + events + small video) for replay.html -->
 <script src="spike/facades.js"></script>
 <script src="spike/landmarks.js"></script>

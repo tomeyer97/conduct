@@ -1,6 +1,6 @@
 // Builds routes.js: likely exam routes from TCS Cossonay, routed with OSRM (OpenStreetMap).
 // Run: node build-routes.mjs   (needs internet). Edit ROUTES below to add/change routes.
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 
 // Points: [lon, lat, bearing?]  bearing forces direction of travel (used on the motorway).
 const P = {
@@ -32,6 +32,22 @@ const P = {
   vufflens:     [6.5387, 46.5784],
   villarsStC:   [6.5616, 46.5676],
   mex:          [6.5538, 46.5784],
+  // --- villages of the instructor's list that the first 7 routes do not cross (points sit ON the village's through-road)
+  crissier:     [6.57669, 46.55384],        // Route de Cossonay, old village centre
+  bussigny:     [6.55235, 46.55172],        // Rue du Jura / Rue des Collèges
+  penthalazVil: [6.52630, 46.61082],        // Route de la Gare, Penthalaz village (not the route-9 roundabout)
+  penthazVil:   [6.53948, 46.59776],        // Route de Lausanne, Penthaz centre
+  eclepensVil:  [6.52830, 46.65129],        // Rue du Village
+  laSarrazVil:  [6.51303, 46.65846],        // Grand-Rue
+  mexRd:        [6.55154, 46.57769],        // Route de Cossonay below Mex village
+  bournens:     [6.56367, 46.60419],
+  bettens:      [6.57726, 46.62762],
+  chavornay:    [6.56935, 46.70631],        // Grand Rue
+  orny:         [6.52608, 46.66754],
+  penthereaz:   [6.60369, 46.68181],
+  goumoens:     [6.60488, 46.65795],
+  a1NorthHigh:  [6.570272, 46.675007, 8],   // A1 between La Sarraz and Chavornay, northbound
+  a1SouthHigh:  [6.570050, 46.674702, 188], // same, southbound
 };
 
 const ROUTES = [
@@ -56,10 +72,30 @@ const ROUTES = [
   { id: 'L-TOWN', name: 'LEFT · short Cossonay / Penthalaz / Gollion loop',
     note: 'Short urban loop: roundabouts, Grand\'Rue, station area, Penthaz and back. Good for practising priorities.',
     pts: ['start','grandRue','route9MidS','gollion','grandRue','tcsReturn','start'] },
+  // --- added for the instructor's village list (every listed village is crossed by at least one route)
+  { id: 'L-N-CHAVORNAY', name: 'LEFT · Lussery → Eclépens → Orny → Bavois → Chavornay → A1 south → Eclépens → La Sarraz → Cossonay',
+    note: 'North loop: Lussery-Villars and Eclépens village, the plain through Orny and Bavois to Chavornay, A1 towards Lausanne, exit La Sarraz, Eclépens again the other way, La Sarraz centre and back on the main road.',
+    pts: ['start','route9North','eclepensVil','orny','chavornay','a1SouthHigh','eclepensRd','eclepensVil','laSarrazVil','tcsReturn','start'] },
+  { id: 'L-E-GOUMOENS', name: 'LEFT · A1 north → exit Chavornay → Penthéréaz → Goumoens-la-Ville → Bettens → Daillens → Penthalaz',
+    note: 'East loop: A1 from La Sarraz to Chavornay, then the Gros-de-Vaud villages back to Penthalaz and Cossonay.',
+    pts: ['start','route9North','eclepensRd','a1NorthHigh','penthereaz','goumoens','daillens','penthalazVil','grandRue','tcsReturn','start'] },
+  { id: 'L-S-CRISSIER', name: 'LEFT · A1 south → Crissier → Bussigny → Villars-Sainte-Croix → Mex → Penthaz → Penthalaz',
+    note: 'South loop: A1 to Crissier, town traffic in Crissier and Bussigny, back through the villages.',
+    pts: ['start','grandRue','route9MidS','a1SouthLow','crissier','bussigny','villarsStC','mexRd','penthazVil','route9MidN','grandRue','tcsReturn','start'] },
+  { id: 'L-E-BOURNENS', name: 'LEFT · Penthalaz → Penthaz → Bournens → Bettens → Daillens → route 9 (no motorway)',
+    note: 'Villages east of Cossonay, no motorway: priority to the right, narrow village streets.',
+    pts: ['start','grandRue','route9MidS','penthazVil','bournens','bettens','daillens','route9South','tcsReturn','start'] },
 ];
 
+// Routes already in data/routes-base.json are KEPT as they are (all their per-route data - Street View labels, coach advice,
+// junction audit, 3D heights... - is tied to that exact line): only ids that are not there yet are routed. --all re-routes everything.
+const basePath = new URL('./data/routes-base.json', import.meta.url);
+const have = existsSync(basePath) && !process.argv.includes('--all') ? JSON.parse(readFileSync(basePath, 'utf8')) : [];
+const only = process.argv.includes('--redo') ? process.argv[process.argv.indexOf('--redo') + 1].split(',') : [];   // --redo id,id : route these again
 const out = [];
 for (const r of ROUTES) {
+  const kept = have.find(x => x.id === r.id);
+  if (kept && !only.includes(r.id)) { out.push(kept); console.log(`${r.id.padEnd(14)} kept (${kept.km} km)`); continue; }
   const pts = r.pts.map(k => { if (!P[k]) throw new Error('unknown point ' + k); return P[k]; });
   const coords = pts.map(p => `${p[0]},${p[1]}`).join(';');
   const bearings = pts.map(p => (p[2] != null ? `${p[2]},40` : '')).join(';');
@@ -88,5 +124,5 @@ for (const r of ROUTES) {
     min: Math.round(route.duration / 60), line: route.geometry.coordinates.map(c => [+c[0].toFixed(6), +c[1].toFixed(6)]), steps });
   await new Promise(res => setTimeout(res, 1100));
 }
-writeFileSync(new URL('./data/routes-base.json', import.meta.url), JSON.stringify(out));
+writeFileSync(basePath, JSON.stringify(out));
 console.log('wrote data/routes-base.json (now run: node annotate.mjs)');

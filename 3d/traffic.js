@@ -360,7 +360,7 @@
     _leader() {   // nearest obstacle ahead on my path: sets this.gap, returns its speed along my heading
       const P = this.P, look = Math.max(14, this._v * 4 + 12), look2 = (look + 8) * (look + 8); let best = Infinity, bv = 0;
       const n = actors.length + (LRN.ok ? 1 : 0);
-      for (let k = 0; k < n; k++) { const o = k < actors.length ? actors[k] : LRN; if (o === this || o.removed || o.blocked) continue;
+      for (let k = 0; k < n; k++) { const o = k < actors.length ? actors[k] : LRN; if (o === this || o.removed || o.blocked || (o === LRN && this.noLrn) /* rbt: a ring vehicle that drives around the learner standing at the give-way line (rbtraffic.js) */) continue;
         const dx = o.x - this.x, dy = o.y - this.y; if (dx * dx + dy * dy > look2) continue;
         const cosd = o.hx * this.hx + o.hy * this.hy; if (cosd < -0.5 && !(o.kind === 'ped')) continue;   // oncoming: ignore
         if (dx * this.hx + dy * this.hy < -2) continue;

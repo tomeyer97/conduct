@@ -39,6 +39,7 @@
   function bendCap(r, d) { let cap = 99; capBend = 60; const gk = WX().gripK, bk = WX().brakeK;   // weather: wet road = slower through bends, gentler braking towards them
     for (let s = 0; s <= 150; s += 5) { let vb = bendSpeedAt(r, d + s); if (vb < 59) { vb *= gk; const c = Math.sqrt(vb * vb + 2 * 2.8 * bk * s); if (c < cap) { cap = c; capBend = vb; } } } return cap; }
   // metres right of the centreline where the car drives at d (right lane; ~0 on one-lane slip roads)
+  let CFX = null; fetch('centre-fix.json').then(x => x.json()).then(j => { CFX = j; }).catch(() => {});   // tools/centre-fix.mjs
   function laneAt(r, d) { let o = S.laneOffset; for (const [a, b] of r._ramps || []) { if (d > a - 40 && d < b + 40) { const t = Math.min(1, (d - (a - 40)) / 40, ((b + 40) - d) / 40); o = Math.min(o, S.laneOffset * (1 - t) + 1.0 * t); } } return o; }
   // heading for the driver's eyes: average of several chords, biased ahead (a driver looks into the bend); no steps at polyline vertices
   function camHeadingAt(r, d) { let sx = 0, sy = 0; for (const o of [-6, -2, 2, 6, 10, 14]) { const a = pointAt(r, Math.max(0, d + o - 7)), b = pointAt(r, Math.min(r._len, d + o + 7)); if (a[0] === b[0] && a[1] === b[1]) continue;
@@ -521,6 +522,9 @@
     toast, describe: s => describe(s, S.r),
     get look() { return S.look; },           // current look offset in degrees (- left, + right)
     // --- additions (core v2) ---
+    // centre-fix: metres the real road centre (swisstopo TLM, matches the aerial photo) lies RIGHT (+) of the route line at d; used to judge "keep right"
+    centreFix: (d, r = S.r) => { const F = CFX && r && CFX.fix[r.id]; if (!F) return 0; const i = d / CFX.step, k = Math.floor(i), a = F[Math.max(0, Math.min(F.length - 1, k))] || 0, b = F[Math.max(0, Math.min(F.length - 1, k + 1))] || 0;
+      return Math.max(-3.5, Math.min(3.5, a + (b - a) * (i - k))); },
     laneAt: (d, r = S.r) => laneAt(r, d),          // metres right of the centreline where the car drives at d
     curvatureAt: (d, r = S.r) => curvAt(r, d),     // signed curvature 1/m (+ = right-hand bend)
     bendSpeedAt: (d, r = S.r) => bendSpeedAt(r, d),// comfortable speed (m/s) through the bend at d
@@ -574,7 +578,7 @@
       });
       viewer.scene.postRender.addEventListener(() => { for (const fn of afterFns) try { fn(SIM) } catch (e) { console.error(e); } });
       say(2, 'Setting up signs, traffic, scenarios, cockpit…', 0.15);
-      const mods = Object.entries({ SETTINGS: window.SETTINGS, WEATHER: window.WEATHER, SIGNS: window.SIGNS, TRAFFIC: window.TRAFFIC, LIGHTS: window.LIGHTS /* lights: before life.js (it asks LIGHTS.exclFor) */, SCENARIOS: window.SCENARIOS, LIFE: window.LIFE, AUDIO: window.AUDIO, VOICE_FR: window.VOICE_FR, EXAMINER: window.EXAMINER, CALMUI: window.CALMUI, COCKPIT: window.COCKPIT, FREEDRIVE: window.FREEDRIVE, SIGNALS: window.SIGNALS /* signals: */, BIKES: window.BIKES /* bikes: */, ROADWORKS: window.ROADWORKS /* roadworks: last, its panel block wraps the others */, PARKING: window.PARKING /* parking: */ });
+      const mods = Object.entries({ SETTINGS: window.SETTINGS, WEATHER: window.WEATHER, SIGNS: window.SIGNS, TRAFFIC: window.TRAFFIC, LIGHTS: window.LIGHTS /* lights: before life.js (it asks LIGHTS.exclFor) */, SCENARIOS: window.SCENARIOS, RBT: window.RBT /* rbt: roundabout traffic, after scenarios.js */, LIFE: window.LIFE, AUDIO: window.AUDIO, VOICE_FR: window.VOICE_FR, EXAMINER: window.EXAMINER, CALMUI: window.CALMUI, COCKPIT: window.COCKPIT, FREEDRIVE: window.FREEDRIVE, SIGNALS: window.SIGNALS /* signals: */, BIKES: window.BIKES /* bikes: */, ROADWORKS: window.ROADWORKS /* roadworks: last, its panel block wraps the others */, PARKING: window.PARKING /* parking: */ });
       for (let i = 0; i < mods.length; i++) { const [name, m] = mods[i]; if (!m || !m.init) continue;
         await timed('init:' + name, () => m.init(SIM)); say(2, 'Setting up signs, traffic, scenarios, cockpit…', 0.15 + 0.3 * (i + 1) / mods.length); await breathe(); }
       await timed('route', () => applyRoute(S.ri, 0)); booted = true;

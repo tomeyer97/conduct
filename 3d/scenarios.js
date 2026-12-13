@@ -320,6 +320,12 @@
     for (const l of r.labels || []) if (l.kind === 'roundabout') z.push([l.d - 45, l.d + 60]);
     let d = d0; for (let k = 0; k < 5; k++) { const hit = z.find(q => d > q[0] && d < q[1]); if (!hit) break; d = hit[1] + 1; }
     return d - d0 > 170 || d > r._len - 200 || (SIM.limitAt(d, r) || 50) > 50 ? null : d; }
+  // the route's STOP distances can sit several metres before the white line signs.js paints (user: "I stop at the STOP but he says I didn't"):
+  // judge against the painted line when one is within 15 m
+  function snapStop(r, d) { const M = window.SIGNS && SIGNS.data && SIGNS.data.marks; if (!M || d == null) return d; let best = null;
+    for (const m of M) { if (!(m.t === 'stop' || (m.t === 'line' && (m.w || 0) >= 0.4))) continue; const c = m.c; if (!c) continue;
+      const pr = SIM.projectToRoute(c[0], c[1], d, r); if (pr && pr[1] < 8 && Math.abs(pr[0] - d) < 15 && (best == null || Math.abs(pr[0] - d) < Math.abs(best - d))) best = pr[0]; }
+    return best == null ? d : best; }
   function defsFor(r) {
     const out = [], near = (d, m = 150) => out.some(s => d > s.trig - m && d < s.end + m), P = d => SIM.pointAt(Math.max(0, Math.min(r._len, d)), r);
     for (const J of JUNCTIONS) { const A = PATHS[J.path]; if (!A) continue; const cum = cumOf(A.pts), pIn = posOn(A.pts, cum, A.cs - 14);
@@ -327,10 +333,10 @@
         if (Math.abs(dAng(rel, J.rel)) > J.tol) continue;
         if (J.ramp && distToPath(P(d - 150), A.pts) < 5) continue;   // already on that road: not joining it here
         const stp = (r.steps || []).find(q => q.stop && q.d > d - 40 && q.d < d + 6);   // the route's own STOP line position, if it has one here
-        out.push({ ...J.make(d, { stopD: stp ? stp.d : null, exit: dAng(bearing(P(d + 6), P(d + 22)), hd) }), id: J.id + '@' + Math.round(d) }); } }
+        out.push({ ...J.make(d, { stopD: stp ? snapStop(r, stp.d) : null, exit: dAng(bearing(P(d + 6), P(d + 22)), hd) }), id: J.id + '@' + Math.round(d) }); } }
     // any other STOP line on the route (no cross traffic modelled there): still judge the full stop and the looks
-    for (const s of r.steps || []) if (s.stop && !near(s.d, 60)) out.push({ id: 'stop@' + Math.round(s.d), title: 'STOP: ' + (s.name || 'junction'), at: s.d, trig: Math.max(5, s.d - 90), end: s.d + 30, brief: 'STOP line ahead: full stop, look left and right.',
-      make: StopScenario({ stopD: s.d, boxD: s.d + 6, turn: /left/.test(s.mod || '') ? 'left' : 'right', cross: [] }) });
+    for (const s0 of r.steps || []) if (s0.stop && !near(s0.d, 60)) { const s = { ...s0, d: snapStop(r, s0.d) }; out.push({ id: 'stop@' + Math.round(s.d), title: 'STOP: ' + (s.name || 'junction'), at: s.d, trig: Math.max(5, s.d - 90), end: s.d + 30, brief: 'STOP line ahead: full stop, look left and right.',
+      make: StopScenario({ stopD: s.d, boxD: s.d + 6, turn: /left/.test(s.mod || '') ? 'left' : 'right', cross: [] }) }); }
     for (const L of LABELS) for (const l of r.labels || []) { if (l.kind !== L.kind || !L.re.test(l.text) || l.d < 150 || l.d > r._len - 200) continue;
       if (L.bus) { const bd = busSpot(r, l.d);   // signals: bug fix, the label can sit on a roundabout ring (Champ-Vionnet): the bus stood on the roundabout
         if (bd != null && !near(bd, 120) && !out.some(s => s.bus)) out.push({ id: 'bus@' + Math.round(bd), bus: true, title: 'PostBus pulling out (' + l.text.replace(/^Bus stop /, '').replace(/:.*/, '') + ')', at: bd, trig: bd - 92, end: bd + 200, brief: 'Bus stop ahead: a bus that indicates has priority in town.', make: BusScenario({ stopD: bd }) }); }

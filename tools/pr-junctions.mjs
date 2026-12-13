@@ -14,6 +14,9 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { ROUTES, dist, bearing, route as R_, pointAt, headingAt } from './geo.mjs';
 
 const raw = JSON.parse(readFileSync(new URL('../data/osm-pr-ways.json', import.meta.url), 'utf8'));
+// Street View audit (data/junction-audit.json, one record per junction + direction of travel): what the signs and markings really are. It WINS over the OSM guesses below.
+const AUF = new URL('../data/junction-audit.json', import.meta.url), AUD = existsSync(AUF) ? JSON.parse(readFileSync(AUF, 'utf8')).junctions.filter(j => j.verdict && j.verdict !== 'UNKNOWN' && j.conf >= 0.5) : [];
+const auditFor = (n, p, h) => AUD.find(j => Math.abs(((j.hIn - h) % 360 + 540) % 360 - 180) < 40 && (j.node === n || Math.hypot((j.lon - p[0]) * 76500, (j.lat - p[1]) * 111200) < 12)) || null;
 const OVF = new URL('../data/pr-overrides.json', import.meta.url), OV = existsSync(OVF) ? JSON.parse(readFileSync(OVF, 'utf8')) : [];
 const nodes = new Map(), ways = [];
 for (const e of raw.elements) { if (e.type === 'node') nodes.set(e.id, e); else if (e.type === 'way') ways.push(e); }
@@ -98,8 +101,18 @@ ROUTES.forEach((r0, ri) => {
     const inHw = inA.a.hw, rkIn = RANK[inHw] ?? 0, zone30 = +inA.a.tags.maxspeed <= 30 || /zone30|zone:30/i.test(inA.a.tags['maxspeed:type'] || '') || pub.some(a => +a._a.tags.maxspeed <= 30);
     const prLbl = labelNear(r, d, null, ['priority_right'], 130, 45)[0] || labelNear(r, d, /priority to the right|no priority/i, null, 130, 45)[0];
     const mainLbl = labelNear(r, d, /you have priority|main road|give-way (marks|on both)/i, null, 80, 40)[0];
-    const ev = []; let status = null, conf = 0;
-    if (!pub.length) { if (!minor.length && !signedSide.length) continue; status = 'main'; conf = 0.8; ev.push(signedSide.length ? 'side road signed: ' + signedSide.map(a => a.yields).join('; ') : 'only ' + minor.map(a => a.yields).join(' / ') + ' joins here: it gives way to everyone'); }
+    const ev = []; let status = null, conf = 0, hint = null;
+    const AU = auditFor(n, ll(n), hIn);
+    if (AU) {
+      for (const a of A) { const m = (AU.arms.find(x => x.side === a.side && (x.name || '') === (a.name || '')) || AU.arms.find(x => x.side === a.side && Math.abs(x.rel - a.rel) < 25) || {}).marking || '';
+        if (/give_way|teeth|stop/.test(m)) a.yields = (/stop/.test(m) ? 'STOP' : 'give-way') + ' on it (Street View)';
+        else if (/^not_public/.test(m)) a.yields = a.yields || 'driveway / track / exit over the kerb (Street View)';
+        else if (m === 'none_seen' && /^PR/.test(AU.verdict) && ROAD.has(a.hw) && a.yields && !/one-way|private/.test(a.yields)) a.yields = null; }
+      if (!/^(MAIN|PR|PR_LEFT)$/.test(AU.verdict)) continue;   // STOP / give way / roundabout / lights for the learner: the STOP and roundabout scenarios cover those
+      status = AU.verdict === 'MAIN' ? 'main' : AU.verdict === 'PR' ? 'pr' : 'pr_left'; conf = AU.conf; ev.push('Street View audit #' + AU.n + ': ' + AU.evidence);
+      if (status === 'main' && AU.hint) hint = AU.hint;
+    }
+    else if (!pub.length) { if (!minor.length && !signedSide.length) continue; status = 'main'; conf = 0.8; ev.push(signedSide.length ? 'side road signed: ' + signedSide.map(a => a.yields).join('; ') : 'only ' + minor.map(a => a.yields).join(' / ') + ' joins here: it gives way to everyone'); }
     else if (ownSign || stp || ownLbl) { continue; }
     else if (pub.every(x => x.side === 'ahead')) { continue; }   // plain left turn off a road: give way to oncoming traffic (not a priority-to-the-right case)   // the learner has a STOP / give-way here: other scenarios cover it
     else {
@@ -120,7 +133,7 @@ ROUTES.forEach((r0, ri) => {
     }
     const names = [...new Set([inA.a.name, ...pub.map(a => a.name), ...A.map(a => a.name)].filter(Boolean))];
     const J = { id: r.id + '@' + Math.round(d), d: Math.round(d), lon: +ll(n)[0].toFixed(6), lat: +ll(n)[1].toFixed(6), node: n, name: names.slice(0, 2).join(' / ') || inHw, status, conf, turn, zone30: !!zone30,
-      inHw, inName: inA.a.name, outName: outA.a.name, hIn: Math.round(hIn), evidence: ev, arms: A.filter(a => a.side !== 'behind').map(({ _a, ...a }) => a) };
+      inHw, inName: inA.a.name, outName: outA.a.name, hIn: Math.round(hIn), evidence: ev, ...(hint ? { hint } : {}), ...(AU ? { audit: AU.n } : {}), arms: A.filter(a => a.side !== 'behind').map(({ _a, ...a }) => a) };
     list.push(J);
   }
   list.sort((a, b) => a.d - b.d);

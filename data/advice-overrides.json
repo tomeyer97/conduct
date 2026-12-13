@@ -14,5 +14,61 @@
   "do": "No signs, priorité de droite: slow to 20, yield to both right-hand roads, then bear left",
   "look": "Right: Rte de Penthalaz, then back-right Rue de la Dîme; zebra",
   "why": "pr: Lussery-Villars 5-arm unsigned junction (routes 2 and 3): the road looks like the main road but both roads on the right have priority"
+ },
+ {
+  "match": "Brake to walking pace between the walls, keep signalling right, prepare to stop",
+  "do": "Slow to 20 between the walls, signal right. No STOP for you: it is on Route de Vufflens (left)",
+  "look": "Car at the STOP on your left, traffic mirror, mouth of Rue de Mussel on the right",
+  "aoi": [
+   {
+    "kind": "junction",
+    "text": "The STOP painted here belongs to the side road on the left"
+   },
+   {
+    "kind": "narrow",
+    "text": "Wall on the right hides Rue de Mussel"
+   }
+  ],
+  "why": "junction audit (Street View, each side road checked): #185 Gollion, STOP is on Route de Vufflens, not on Route de Crausaz"
+ },
+ {
+  "match": "Full stop at the STOP line, wheels still, then creep forward to see",
+  "do": "No STOP on your road: walking pace, look into Rue de Mussel (it is on your right), then turn right",
+  "look": "Left: car waiting at its STOP; right: anything coming out of Rue de Mussel",
+  "aoi": [
+   {
+    "kind": "junction",
+    "text": "Unmarked mouth of Rue de Mussel on your right: let a car come out if it is tight"
+   }
+  ],
+  "why": "junction audit (Street View, each side road checked): #185",
+  "keep": "10–15"
+ },
+ {
+  "match": "Walking pace: check your lane for give-way teeth, yield to right and oncoming, then turn left",
+  "do": "Give way: teeth and sign on YOUR road. Let Route Neuve / La Chaux traffic pass from both sides, then turn left",
+  "look": "Left and right along the through road; the car opposite has a STOP",
+  "aoi": [
+   {
+    "kind": "give_way",
+    "text": "Give-way sign half hidden in the tree, teeth across your lane"
+   },
+   {
+    "kind": "junction",
+    "text": "Turn left towards La Chaux"
+   }
+  ],
+  "why": "junction audit (Street View, each side road checked): #136 Chevilly: learner has give-way, not priorité de droite"
+ },
+ {
+  "match": "Town sign: 50 now. Check the speedo, keep right of the yellow cycle-lane line",
+  "look": "Chemin du Chalet on the right has give-way teeth: you have priority, just glance right; cyclists",
+  "why": "junction audit (Street View, each side road checked): #4 Route de Dizy has priority over Chemin du Chalet"
+ },
+ {
+  "match": "School zone: 20, cover the brake, expect children running out",
+  "do": "Give way at the teeth (Cuvillard–Bovon is the priority road), then school zone: 20, cover the brake",
+  "look": "LEFT up Cuvillard first, then ahead; children sign, 'ECOLE' marking",
+  "why": "junction audit (Street View, each side road checked): #127 Vufflens-la-Ville centre: teeth across Grand-Rue"
  }
 ]

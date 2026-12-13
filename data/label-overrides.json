@@ -29,13 +29,20 @@
   "why": "stale: route 5 follows the main road through La Chaux (fable part 5)"
  },
  {
-  "match": "Entering Ecl\u00e9pens (Cinq-Sols): slow to 50 km/h",
-  "text": "Entering Ecl\u00e9pens (Cinq-Sous): slow to 50 km/h",
+  "match": "Entering Eclépens (Cinq-Sols): slow to 50 km/h",
+  "text": "Entering Eclépens (Cinq-Sous): slow to 50 km/h",
   "why": "teardown 3d-r1: the hamlet/bus stop is Cinq-Sous"
  },
  {
   "match": "Bus stops and zebra by Cinq-Sols houses: buses and pedestrians",
   "text": "Bus stops and zebra at Cinq-Sous: buses and pedestrians",
   "why": "same"
+ },
+ {
+  "match": "STOP marked on the road at Rue de Mussel",
+  "text": "Gollion centre: NO STOP for you (the STOP is on Route de Vufflens, left). Turn right into Rue de Mussel, look into it first",
+  "kind": "junction",
+  "sev": 2,
+  "why": "junction audit #185: Street View 40/22/12/4 m before shows no stop line or STOP sign on Route de Crausaz; STOP lettering is on the side road"
  }
 ]

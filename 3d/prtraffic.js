@@ -1,7 +1,7 @@
 // Cossonay 3D Drive — priorité de droite (pr): awareness + dynamic side traffic at EVERY unsigned junction of the route.
 //
 // Data: pr-junctions.json (tools/pr-junctions.mjs: OSM side roads + STOP / give-way nodes + the Street View labels and coach
-// texts; nothing is fetched at runtime). Per junction: status 'pr' (give way to the right), 'pr_left' (unsigned, the only
+// texts, then overridden by the Street View audit data/junction-audit.json; nothing is fetched at runtime). Per junction: status 'pr' (give way to the right), 'pr_left' (unsigned, the only
 // side road is on the LEFT: it gives way to you), 'likely' (no sign known, not confirmed: treat it as priority to the right).
 // 1. Heads-up: a calm ⚠ toast ~140 m before each of them (examiner.js speaks its 'pr_ahead' / 'pr_unsigned' lines), a second
 //    short "who goes first" toast ~70 m before the complex ones, small orange dots on the minimap.
@@ -24,7 +24,7 @@
 // Skipped where a scripted scenario of scenarios.js sits at the junction (dizy / daillens / lussery, zebras, STOP lines).
 // API (window.PRT): cfg, sites, log, stats, force ('right' | 'left' | 'both' | 'none' for tests), on, _tick(dt), explain(i).
 (() => {
-  let SIM, S, T, DATA = null, sites = [], cur = null, marks = [], tNow = 0;
+  let SIM, S, T, DATA = null, sites = [], mains = [], cur = null, marks = [], tNow = 0;
   const cfg = {
     p: { light: 0.25, normal: 0.5, heavy: 0.8, rush: 0.8 },   // share of approaches on which somebody comes out of a side road
     mix: { right: 0.6, left: 0.22, both: 0.18 },              // what comes (where both sides exist)
@@ -102,7 +102,9 @@
       const right = J.arms.filter(a => !a.yields && a.inbound && (a.side === 'right' || (a.side === 'ahead' && J.turn === 'left'))), left = J.arms.filter(a => !a.yields && a.inbound && a.side === 'left');
       sites.push({ J, d: J.d, right, left, st: 'idle', warned: 0, res: null }); }
     try { const L = window.L, mini = SIM.mini; if (L && mini) for (const s of sites) marks.push(L.circleMarker([s.J.lat, s.J.lon], { radius: s.J.status === 'pr' ? 5 : 3.5, color: '#7a4a00', weight: 1, fillColor: s.J.status === 'likely' ? '#ffe08a' : '#ffa51f', fillOpacity: 0.95, interactive: false }).addTo(mini)); } catch (e) { console.warn('pr: minimap marks', e); }
-    say('route', r.id, sites.length, 'sites');
+    // junctions verified on Street View where the learner HAS priority but it is not obvious (side road looks equal): one calm ✓ toast, no traffic drama
+    mains = js.filter(J => J.status === 'main' && J.hint && J.d >= 60 && J.d < r._len - 40 && pd(SIM.pointAt(J.d), [J.lon, J.lat]) <= 12).map(J => ({ J, d: J.d, shown: false }));
+    say('route', r.id, sites.length, 'sites', mains.length, 'priority hints');
   }
   const names = arms => [...new Set(arms.map(a => a.name).filter(Boolean))].slice(0, 2).join(' + ');
   function headsUp(s, m) {
@@ -206,6 +208,9 @@
         if (m > cfg.armAt + 60 || m < -260) finish(s, 'left the area'); }
       if (s.st === 'done' && (m > cfg.armAt + 30 || m < -320)) { s.st = 'idle'; s.spawned = false; s.warned = 0; s.auto = false; s.lgo = false; s.lost = false; }
     }
+    for (const q of mains) { const m = q.d - d;
+      if (!q.shown && m <= 110 && m > 20 && SIM.v > 1 && !sites.some(x => x.st === 'armed' && x.d > d && x.d < q.d)) { q.shown = true; SIM.toast('✓ ' + q.J.hint, 'ok', 4200); }
+      if (q.shown && (m > 200 || m < -300)) q.shown = false; }
     if (cur && cur.st !== 'armed') cur = null;
     for (const w of [...live]) { if (w.dead) { live.delete(w); continue; } if (tNow - w.born > 90) w.remove(); }
   }

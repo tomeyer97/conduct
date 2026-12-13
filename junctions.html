@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who has priority? Every junction on the exam routes</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#1c2420;--mute:#5d6a63;--line:#dfe3dc;--pr:#c2410c;--prbg:#fff1e6;--main:#17703f;--mainbg:#e7f5ec;--stop:#b91c1c;--stopbg:#fdeaea;--yield:#9a6700;--yieldbg:#fff6d6;--rb:#1d4f9c;--rbbg:#e8f0fb;--unk:#555;--unkbg:#ececec;--acc:#1d4f9c}
+@media (prefers-color-scheme:dark){:root{--bg:#141815;--card:#1d2320;--ink:#e9eee9;--mute:#9aa8a0;--line:#2f3833;--prbg:#3a2414;--pr:#ffa366;--mainbg:#143222;--main:#6fd39a;--stopbg:#3b1717;--stop:#ff8a8a;--yieldbg:#33290a;--yield:#f1c84b;--rbbg:#152540;--rb:#8ab4f8;--unkbg:#2a2f2c;--unk:#b8c0ba;--acc:#8ab4f8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:18px 16px 8px;max-width:980px;margin:0 auto}
+h1{font-size:1.45rem;line-height:1.2;margin:0 0 6px}
+header p{margin:4px 0;color:var(--mute)}
+a{color:var(--acc)}
+main{max-width:980px;margin:0 auto;padding:0 16px 80px}
+.rules{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:10px 0}
+.rules h2{font-size:1.05rem;margin:0 0 6px}
+.rules ol{margin:0;padding-left:20px}.rules li{margin:5px 0}
+.bar{position:sticky;top:0;z-index:900;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)}
+.tabs,.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0;scrollbar-width:thin}
+button{font:inherit;color:inherit}
+.tabs button,.chips button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+.tabs button[aria-pressed=true],.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips{margin-top:6px;font-size:.9rem}
+#over{height:300px;border-radius:12px;border:1px solid var(--line);margin:10px 0}
+#count{color:var(--mute);font-size:.9rem;margin:8px 0}
+.card{background:var(--card);border:1px solid var(--line);border-left:8px solid var(--unk);border-radius:12px;margin:12px 0;padding:12px 14px;scroll-margin-top:110px}
+.card.PR{border-left-color:var(--pr)}.card.MAIN{border-left-color:var(--main)}.card.STOP{border-left-color:var(--stop)}.card.YIELD,.card.PR_LEFT{border-left-color:var(--yield)}.card.ROUNDABOUT,.card.LIGHTS{border-left-color:var(--rb)}
+.top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.km{font-variant-numeric:tabular-nums;color:var(--mute);font-size:.9rem}
+.card h3{margin:0;font-size:1.08rem;flex:1 1 220px}
+.badge{font-weight:700;font-size:.82rem;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.b-PR{background:var(--prbg);color:var(--pr)}.b-MAIN{background:var(--mainbg);color:var(--main)}.b-STOP{background:var(--stopbg);color:var(--stop)}.b-YIELD,.b-PR_LEFT{background:var(--yieldbg);color:var(--yield)}.b-ROUNDABOUT,.b-LIGHTS{background:var(--rbbg);color:var(--rb)}.b-UNKNOWN,.b-NONE{background:var(--unkbg);color:var(--unk)}
+.verdict{font-size:1.05rem;font-weight:600;margin:8px 0 4px}
+.look{margin:4px 0}.look b{color:var(--mute);font-weight:600}
+.grid{display:grid;grid-template-columns:230px 1fr;gap:12px;margin-top:8px}
+@media (max-width:700px){.grid{grid-template-columns:1fr}}
+.grid>div{min-width:0}
+.map{height:190px;border-radius:8px;border:1px solid var(--line);background:var(--unkbg)}
+.thumbs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.thumbs figure{margin:0;flex:none;width:230px}
+.thumbs img{width:230px;height:150px;object-fit:cover;border-radius:8px;display:block;background:var(--unkbg);cursor:zoom-in}
+.thumbs figcaption{font-size:.74rem;color:var(--mute);line-height:1.25;margin-top:3px}
+ul.arms{margin:6px 0;padding-left:18px;font-size:.93rem}
+.meta{font-size:.82rem;color:var(--mute);margin-top:6px}
+.chg{color:var(--pr);font-weight:600}
+details{margin-top:6px;font-size:.9rem}summary{cursor:pointer;color:var(--mute)}
+#zoom{position:fixed;inset:0;background:#000d;display:none;z-index:2000;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:10px}
+#zoom img{max-width:100%;max-height:82vh;border-radius:8px}#zoom a{color:#fff}
+.dir{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:18px solid #111;filter:drop-shadow(0 0 2px #fff)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Who has priority? Every junction on the exam routes</h1>
+  <p>TCS Cossonay practice routes 1–7, each junction checked on Street View imagery: signs on your approach and on every side road. <a href="index.html">Street View trainer</a> · <a href="3d/index.html">3D drive</a></p>
+</header>
+<main>
+  <section class="rules" id="rules"></section>
+  <div class="bar">
+    <div class="tabs" id="tabs" role="group" aria-label="Route"></div>
+    <div class="chips" id="chips" role="group" aria-label="Filter"></div>
+  </div>
+  <div id="over"></div>
+  <div id="count"></div>
+  <div id="list"></div>
+</main>
+<div id="zoom"><img alt=""><a target="_blank" rel="noopener">Open this spot in Google Street View ↗</a></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="routes.js"></script>
+<script src="junctions-data.js"></script>
+<script>
+(() => {
+  const D = window.JUNCTIONS, R = window.ROUTES, $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const LAB = { PR: 'PRIORITÉ DE DROITE', MAIN: 'YOU HAVE PRIORITY', STOP: 'STOP', YIELD: 'GIVE WAY', PR_LEFT: 'UNSIGNED · ROAD ON LEFT', ROUNDABOUT: 'ROUNDABOUT', LIGHTS: 'TRAFFIC LIGHTS', UNKNOWN: 'NOT VERIFIED', NONE: 'NO CONFLICT' };
+  const COL = { PR: '#ea580c', MAIN: '#16a34a', STOP: '#dc2626', YIELD: '#d4a106', PR_LEFT: '#d4a106', ROUNDABOUT: '#2563eb', LIGHTS: '#2563eb', UNKNOWN: '#777', NONE: '#999' };
+  const FIL = [['all', 'All'], ['care', 'Where YOU must give way'], ['PR', 'Priorité de droite'], ['STOP', 'STOP / give way'], ['MAIN', 'You have priority'], ['chg', 'Corrected in this audit'], ['low', 'Low confidence']];
+  const J = new Map(D.junctions.map(j => [j.n, j]));
+  let route = localStorage.getItem('jx-route') || D.routes[0].id, fil = 'all';
+  $('#rules').innerHTML = D.rulesHtml;
+  const conf = c => c >= 0.85 ? 'high' : c >= 0.6 ? 'medium' : 'low';
+  const match = j => fil === 'all' || (fil === 'care' ? /^(PR|STOP|YIELD|ROUNDABOUT)$/.test(j.verdict) : fil === 'PR' ? /^PR/.test(j.verdict) : fil === 'STOP' ? /^(STOP|YIELD)$/.test(j.verdict) : fil === 'MAIN' ? j.verdict === 'MAIN' : fil === 'chg' ? !!j.changed : (j.conf < 0.6 || j.verdict === 'UNKNOWN'));
+  const over = L.map('over', { scrollWheelZoom: false }); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(over);
+  let layer = L.layerGroup().addTo(over);
+  const km = d => d < 1000 ? d + ' m' : (d / 1000).toFixed(1) + ' km';
+  function card(j, u) {
+    const r = R.find(x => x.id === route);
+    const others = j.uses.filter(x => x.id !== route || x.d !== u.d).map(x => 'route ' + x.r + ' @ ' + km(x.d));
+    const arms = (j.arms || []).map(a => `<li><b>${esc(a.side)}</b>: ${esc(a.name || 'unnamed road')} — ${esc(a.markingText)}</li>`).join('');
+    return `<article class="card ${j.verdict}" id="j${j.n}-${u.d}" data-n="${j.n}">
+      <div class="top"><span class="km">${km(u.d)}</span><h3>${esc(j.title)}</h3><span class="badge b-${j.verdict}">${LAB[j.verdict] || j.verdict}</span></div>
+      <p class="verdict">${esc(j.plain)}</p>
+      ${j.look ? `<p class="look"><b>What to do / look for:</b> ${esc(j.look)}</p>` : ''}
+      ${j.own ? `<p class="look"><b>Signs facing you:</b> ${esc(j.own)}</p>` : ''}
+      ${arms ? `<ul class="arms">${arms}</ul>` : ''}
+      <div class="grid"><div class="map" data-lat="${j.lat}" data-lon="${j.lon}" data-h="${j.hIn}" data-d="${u.d}"></div>
+      <div><div class="thumbs">${(j.tiles || []).map(t => `<figure><img loading="lazy" src="junctions/${t.f}" alt="${esc(t.lab)}" data-sv="${t.lat},${t.lon},${t.h}"><figcaption>${esc(t.lab)}</figcaption></figure>`).join('')}</div>
+      <details><summary>Evidence and confidence</summary><p>${esc(j.evidence || '—')}</p>${j.note ? `<p>${esc(j.note)}</p>` : ''}</details></div></div>
+      <div class="meta">Confidence: <b>${conf(j.conf)}</b>${j.changed ? ` · <span class="chg">corrected: ${esc(j.changed)}</span>` : ''}${others.length ? ' · also on ' + esc(others.join(', ')) : ''} · junction #${j.n}</div>
+    </article>`;
+  }
+  const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); mini(e.target); } }, { rootMargin: '300px' });
+  function mini(el) {
+    const r = R.find(x => x.id === route), lat = +el.dataset.lat, lon = +el.dataset.lon;
+    const m = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, keyboard: false }).setView([lat, lon], 18);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(m);
+    const near = r.line.filter(p => Math.abs(p[1] - lat) < 0.004 && Math.abs(p[0] - lon) < 0.006);
+    L.polyline(r.line.map(p => [p[1], p[0]]), { color: '#2563eb', weight: 5, opacity: 0.55 }).addTo(m);
+    L.marker([lat, lon], { icon: L.divIcon({ className: '', html: `<div class="dir" style="transform:rotate(${el.dataset.h}deg)"></div>`, iconSize: [14, 18], iconAnchor: [7, 9] }) }).addTo(m);
+  }
+  function render() {
+    const r = R.find(x => x.id === route), ord = D.order[route] || [];
+    const rows = ord.map(u => [J.get(u.n), u]).filter(([j]) => j && match(j));
+    $('#list').innerHTML = rows.map(([j, u]) => card(j, u)).join('') || '<p>No junction matches this filter.</p>';
+    const c = {}; for (const u of ord) { const j = J.get(u.n); if (j) c[j.verdict] = (c[j.verdict] || 0) + 1; }
+    $('#count').textContent = `${r.name}: ${ord.length} junctions — ` + Object.entries(c).map(([k, v]) => v + ' ' + (LAB[k] || k).toLowerCase()).join(' · ') + (fil !== 'all' ? ` — showing ${rows.length}` : '');
+    document.querySelectorAll('.map').forEach(el => io.observe(el));
+    layer.clearLayers(); const line = L.polyline(r.line.map(p => [p[1], p[0]]), { color: '#2563eb', weight: 3, opacity: 0.6 }).addTo(layer);
+    for (const [j, u] of rows) L.circleMarker([j.lat, j.lon], { radius: /^(PR|STOP|YIELD)$/.test(j.verdict) ? 7 : 4, color: '#111', weight: 1, fillColor: COL[j.verdict] || '#777', fillOpacity: 0.95 }).bindTooltip(`${km(u.d)} · ${LAB[j.verdict] || j.verdict} · ${j.title}`).on('click', () => document.getElementById(`j${j.n}-${u.d}`)?.scrollIntoView({ behavior: 'smooth' })).addTo(layer);
+    over.fitBounds(line.getBounds(), { padding: [10, 10] });
+  }
+  $('#tabs').innerHTML = D.routes.map((r, i) => `<button data-r="${r.id}">${i + 1} · ${esc(r.name)}</button>`).join('');
+  $('#chips').innerHTML = FIL.map(([k, t]) => `<button data-f="${k}">${t}</button>`).join('');
+  const press = () => { document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === route)); document.querySelectorAll('#chips button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === fil)); };
+  $('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; route = b.dataset.r; try { localStorage.setItem('jx-route', route); } catch {} press(); render(); };
+  $('#chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; fil = b.dataset.f; press(); render(); };
+  $('#list').onclick = e => { const im = e.target.closest('.thumbs img'); if (!im) return; const [la, lo, h] = im.dataset.sv.split(','); $('#zoom img').src = im.src; $('#zoom a').href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${la},${lo}&heading=${h}`; $('#zoom').style.display = 'flex'; };
+  $('#zoom').onclick = e => { if (e.target.tagName !== 'A') $('#zoom').style.display = 'none'; };
+  if (!R.some(x => x.id === route)) route = R[0].id;
+  press(); render();
+})();
+</script>
+</body>
+</html>

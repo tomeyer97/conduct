@@ -1,0 +1,127 @@
+{
+ "1": {
+  "verdict": "YIELD",
+  "confidence": 0.8,
+  "title": "TCS centre: leaving the yard, right onto Chemin de Grand-Verney",
+  "plain": "Leaving the TCS yard you come out of private ground: you give way to everything on Chemin de Grand-Verney (buses from the depot next door), then turn right.",
+  "own": "No sign needed: leaving a yard / car park always gives way (OCR art. 15 al. 3)",
+  "look_for": "Walking pace, look left and right for buses and cars on the lane, signal right.",
+  "evidence": "Street View (2021) only shows the depot yard; the rule follows from leaving private ground. Not a priorité de droite situation.",
+  "coverage": "yard itself has no Street View"
+ },
+ "2": {
+  "verdict": "STOP",
+  "confidence": 0.92,
+  "title": "End of Chemin de Grand-Verney: STOP onto Route de Dizy",
+  "plain": "STOP (sign + thick line + STOP painted on the road): full stop, then give way to both directions on Route de Dizy. The opening on your right just before the line is a gated site access, not a road: no priorité de droite there.",
+  "own": "STOP sign on the right, stop line and painted STOP, blue keep-right arrow on the island",
+  "look_for": "Wheels completely still at the line. Look left, right, left. The fence on the right hides traffic: creep forward after the stop if needed.",
+  "evidence": "2024 imagery from Route de Dizy shows the octagon, the stop line and the painted STOP; the opening on the right of Grand-Verney is closed by a green site gate (2024) and was a fenced gravel site track in 2021. If that access has since been opened as a real road without teeth, it would count as a road from the right: look for the gate tomorrow.",
+  "arms": [
+   {
+    "name": "",
+    "side": "right",
+    "marking": "not_public(gated site access, gravel)",
+    "evidence": "custom shots: green gate across it (2024), construction fences (2021)"
+   }
+  ]
+ },
+ "4": {
+  "verdict": "MAIN",
+  "confidence": 0.95,
+  "title": "Cossonay, Route de Dizy: Chemin du Chalet on the right",
+  "plain": "You have priority. Chemin du Chalet (right, a dead end) has give-way teeth painted across its mouth: vehicles coming out must wait for you.",
+  "own": "Cossonay town sign with 50 just before; 'give way + roundabout' advance sign after it (for the roundabout, not for this junction)",
+  "look_for": "Keep rolling at 50 or less, glance right: the teeth are hard to see from your direction, and a lorry may still nose out.",
+  "evidence": "2024 imagery looking back at the mouth from Route de Dizy: a row of white triangles (teeth) and a solid line across Chemin du Chalet, plus its dead-end sign. From the learner's approach only the dashed edge line shows, which is why it was guessed as priorité de droite before.",
+  "arms": [
+   {
+    "name": "Chemin du Chalet",
+    "side": "right",
+    "marking": "teeth",
+    "evidence": "custom mouth shots j004-x1, j004-x2"
+   }
+  ],
+  "hint": "You have priority here: Chemin du Chalet on the right has give-way teeth. Keep going, glance right."
+ },
+ "5": {
+  "verdict": "ROUNDABOUT",
+  "confidence": 0.85,
+  "own": "Advance sign 'give way + roundabout' on the approach; give-way line at the entry",
+  "evidence": "Cossonay Route de Dizy / Rue de la Sarraz roundabout. The nearest panoramas at the entry are indoor shop photos, so the entry itself could not be photographed; the advance give-way + roundabout sign was read on the approach frames by the earlier Street View review, and the island is visible from a distance.",
+  "look_for": "Brake to 20, give way to the left, cyclists may sit on your right.",
+  "coverage": "entry tiles misplaced (indoor photospheres)"
+ },
+ "47": {
+  "verdict": "ROUNDABOUT",
+  "confidence": 0.85,
+  "own": "Advance sign 'give way + roundabout' on the approach; give-way line at the entry",
+  "evidence": "Cossonay Route de Dizy / Rue de la Sarraz roundabout. The nearest panoramas at the entry are indoor shop photos, so the entry itself could not be photographed; the advance give-way + roundabout sign was read on the approach frames by the earlier Street View review, and the island is visible from a distance.",
+  "look_for": "Brake to 20, give way to the left, cyclists may sit on your right.",
+  "coverage": "entry tiles misplaced (indoor photospheres)"
+ },
+ "64": {
+  "verdict": "PR",
+  "confidence": 0.88
+ },
+ "104": {
+  "verdict": "ROUNDABOUT",
+  "confidence": 0.85,
+  "own": "Advance sign 'give way + roundabout' on the approach; give-way line at the entry",
+  "evidence": "Cossonay Route de Dizy / Rue de la Sarraz roundabout. The nearest panoramas at the entry are indoor shop photos, so the entry itself could not be photographed; the advance give-way + roundabout sign was read on the approach frames by the earlier Street View review, and the island is visible from a distance.",
+  "look_for": "Brake to 20, give way to the left, cyclists may sit on your right.",
+  "coverage": "entry tiles misplaced (indoor photospheres)"
+ },
+ "127": {
+  "verdict": "YIELD",
+  "confidence": 0.9,
+  "title": "Vufflens-la-Ville centre: Grand-Rue meets Cuvillard / Route de Bovon",
+  "plain": "Give way (Cédez le passage): teeth are painted across YOUR road, Grand-Rue, at the little island. The priority road bends here from Cuvillard (your left) into Route de Bovon (ahead): let traffic on it pass, from the left and from ahead turning into Cuvillard. La Ruelle (right) has a STOP.",
+  "own": "Give-way teeth across Grand-Rue at the island with the blue keep-right arrow (the sign itself was not visible in the imagery)",
+  "look_for": "Brake to walking pace before the red surface, look LEFT up Cuvillard first, then ahead. Just after the junction the priority road ends (crossed-out diamond under the school sign): the next street on the right, Chemin de l'Escabole, is priorité de droite again.",
+  "evidence": "Photosphere views looking back from the junction show a row of white teeth across the Grand-Rue mouth; a yellow priority-road diamond with a bend plate faces drivers arriving from Route de Bovon and from Cuvillard (an end-of-priority diamond faces drivers leaving towards Route de Bovon); STOP painted on La Ruelle. The app treated this as priorité de droite before.",
+  "arms": [
+   {
+    "name": "Cuvillard",
+    "side": "left",
+    "marking": "priority road (diamond + bend plate): you give way to it",
+    "evidence": "r127 tile 4, y127b"
+   },
+   {
+    "name": "La Ruelle",
+    "side": "right",
+    "marking": "stop",
+    "evidence": "STOP painted, y127 tile 6"
+   }
+  ],
+  "changedText": "the app said priorité de droite here; in fact YOU have give-way teeth and the priority road bends Cuvillard ↔ Route de Bovon",
+  "coverage": "user photospheres (recent, sharp) + Google 2014"
+ },
+ "185": {
+  "verdict": "MAIN",
+  "confidence": 0.85,
+  "title": "Gollion centre (Place de l'Orme): right into Rue de Mussel",
+  "plain": "No STOP for you here. The STOP painted on the road belongs to Route de Vufflens, which joins from your LEFT: it waits. You stay on the through road and turn right into Rue de Mussel; a car coming OUT of Rue de Mussel is on your right and its mouth is unmarked, so let it come out if the lane is too narrow for both.",
+  "own": "none: centre dashes continue through, no line across your lane",
+  "look_for": "Mirror, signal right, slow to 15–20 for the tight right turn; look into Rue de Mussel before you swing in. Do not stop in the road without a reason.",
+  "evidence": "Google imagery on Route de Crausaz 40, 22, 12 and 4 m before the junction shows no stop line and no STOP sign for the learner; STOP lettering and stop line are on Route de Vufflens (side road on the left). The app used to place a STOP for the learner here.",
+  "arms": [
+   {
+    "name": "Route de Vufflens",
+    "side": "left",
+    "marking": "stop",
+    "evidence": "r185 tile 3: STOP painted + stop line"
+   }
+  ],
+  "changedText": "the app had a STOP for you here; the STOP is actually on the side road (Route de Vufflens)"
+ },
+ "136": {
+  "title": "Chevilly crossroads: Route de Dizy meets Route Neuve / Route de la Chaux",
+  "plain": "Give way (Cédez le passage): teeth are painted across YOUR road and a give-way sign stands half hidden in a tree. Route Neuve (right) → Route de la Chaux (left) is the through road: let both directions pass, then turn left. The street opposite (Rue des Fontaines) has a STOP.",
+  "look_for": "Brake early, stop at the teeth if anything moves, look left, right, and at the car opposite; then turn left towards La Chaux.",
+  "changedText": "the app said priorité de droite here; in fact YOU have a give-way sign and teeth"
+ },
+ "128": {
+  "look_for": "Second gear, 25–30, look right into Chemin de l'Escabole and be ready to stop. Signs may have changed: if you see teeth on the side street, you have priority."
+ }
+}

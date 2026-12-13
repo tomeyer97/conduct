@@ -21,7 +21,7 @@ for (const f of readdirSync(here + 'data/advice').filter(f => /^part-\d+\.json$/
     const k = ranges.length;
     const lim = Math.min(...[...Array(a.to - a.from + 1)].map((_, j) => frames[a.from + j]).filter(Boolean).map(limitAt).filter(Boolean), 999);
     const nod = t => String(t || '').replace(/\b(is|are)\s+(in |about |approx\.? |~)?\d+(\.\d+)? ?(m|km)\b( ahead| away)?/gi, '$1 ahead').replace(/\s*\b(in )?(about |approx\.? |~)?\d+(\.\d+)? ?(m|km)\b( ahead| away| later)?/gi, '').replace(/\s+([,;:.])/g, '$1').replace(/\s{2,}/g, ' ').trim();
-    for (const o of overrides) if ((a.do || '').includes(o.match)) { if (o.do) a.do = o.do; if (o.look) a.look = o.look; }
+    for (const o of overrides) if ((a.do || '').includes(o.match)) { if (o.do) a.do = o.do; if (o.look) a.look = o.look; if (o.aoi) a.aoi = o.aoi; if (o.keep) a.keep = o.keep; }
     a.aoi = (a.aoi || []).map(x => ({ ...x, text: scrub(x.text) }));
     ranges.push({ keep: clampKeep(String(a.keep).replace(/\s*km\/h/i, ''), lim < 999 ? lim : null), do: scrub(nod(a.do)), look: scrub(nod(a.look)), aoi: (a.aoi || []).slice(0, 2), sev: a.sev || 1, quiet: !!a.quiet });
     for (let i = a.from; i <= a.to; i++) { const fr = frames[i]; if (fr) pts.push([fr.lat, fr.lon, fr.h, k, fr.h50 ?? -1]); }

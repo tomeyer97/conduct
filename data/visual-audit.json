@@ -1,0 +1,302 @@
+[
+ {
+  "route": "L-A1-N",
+  "d": 242,
+  "kind": "junction",
+  "text": "You have priority here: Chemin du Chalet on the right has give-way teeth.",
+  "sev": 1,
+  "lat": 46.619622,
+  "lon": 6.506155,
+  "src": "junction-audit #4"
+ },
+ {
+  "route": "L-A1-N",
+  "d": 16724,
+  "kind": "junction",
+  "text": "You have priority here: the side road on the right has a give-way sign.",
+  "sev": 1,
+  "lat": 46.648361,
+  "lon": 6.529889,
+  "src": "junction-audit #36"
+ },
+ {
+  "route": "L-A1-N",
+  "d": 18356,
+  "kind": "junction",
+  "text": "You have priority here: Chemin du Refuge on the right has a STOP.",
+  "sev": 1,
+  "lat": 46.635172,
+  "lon": 6.528312,
+  "src": "junction-audit #39"
+ },
+ {
+  "route": "R-A1-S",
+  "d": 2545,
+  "kind": "junction",
+  "text": "No signs here: priorité de droite, give way to the side road on your right",
+  "sev": 3,
+  "lat": 46.632131,
+  "lon": 6.496709,
+  "src": "junction-audit #58"
+ },
+ {
+  "route": "R-A1-S",
+  "d": 5439,
+  "kind": "priority_right",
+  "text": "No signs here: priorité de droite, give way to En Plan on your right",
+  "sev": 3,
+  "lat": 46.625949,
+  "lon": 6.515761,
+  "src": "junction-audit #63"
+ },
+ {
+  "route": "R-A1-S",
+  "d": 6299,
+  "kind": "priority_right",
+  "text": "No signs here: priorité de droite, give way to Route de Penthalaz and Rue de la Dîme on your right",
+  "sev": 3,
+  "lat": 46.630367,
+  "lon": 6.524548,
+  "src": "junction-audit #64"
+ },
+ {
+  "route": "R-A1-S",
+  "d": 6375,
+  "kind": "junction",
+  "text": "No signs here: priorité de droite, give way to Chemin de la Fusion on your right",
+  "sev": 3,
+  "lat": 46.630753,
+  "lon": 6.525339,
+  "src": "junction-audit #65"
+ },
+ {
+  "route": "R-A1-S",
+  "d": 6858,
+  "kind": "junction",
+  "text": "You have priority here: Chemin du Refuge on the left has a STOP.",
+  "sev": 1,
+  "lat": 46.63468,
+  "lon": 6.527976,
+  "src": "junction-audit #67"
+ },
+ {
+  "route": "R-A1-S",
+  "d": 7223,
+  "kind": "junction",
+  "text": "No signs here: priorité de droite, give way to the side road on your right",
+  "sev": 3,
+  "lat": 46.637482,
+  "lon": 6.530419,
+  "src": "junction-audit #68"
+ },
+ {
+  "route": "R-A1-S",
+  "d": 8492,
+  "kind": "junction",
+  "text": "You have priority here: the side road on the left has a give-way sign.",
+  "sev": 1,
+  "lat": 46.647862,
+  "lon": 6.529799,
+  "src": "junction-audit #70"
+ },
+ {
+  "route": "R-A1-S",
+  "d": 18699,
+  "kind": "give_way",
+  "text": "Give way (Cédez le passage) at the teeth: Route du Grand-Pré has priority",
+  "sev": 3,
+  "lat": 46.598236,
+  "lon": 6.552636,
+  "src": "junction-audit #86"
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 11875,
+  "kind": "give_way",
+  "text": "Give way (Cédez le passage) at the teeth: the crossing road has priority",
+  "sev": 3,
+  "lat": 46.54989,
+  "lon": 6.563735,
+  "src": "junction-audit #111"
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 15591,
+  "kind": "junction",
+  "text": "No signs here: priorité de droite, give way to the side road on your right",
+  "sev": 3,
+  "lat": 46.573406,
+  "lon": 6.543921,
+  "src": "junction-audit #121"
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 15891,
+  "kind": "priority_right",
+  "text": "No signs here: priorité de droite, give way to Chemin de la Forge on your right",
+  "sev": 3,
+  "lat": 46.574645,
+  "lon": 6.540606,
+  "src": "junction-audit #122"
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 16165,
+  "kind": "priority_right",
+  "text": "No signs here: priorité de droite, give way to Rue de la Poste on your right",
+  "sev": 3,
+  "lat": 46.576835,
+  "lon": 6.53939,
+  "src": "junction-audit #126"
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 16369,
+  "kind": "give_way",
+  "text": "Give way (Cédez le passage) at the teeth: the crossing road has priority",
+  "sev": 3,
+  "lat": 46.578666,
+  "lon": 6.53937,
+  "src": "junction-audit #127"
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 16441,
+  "kind": "priority_right",
+  "text": "No signs here: priorité de droite, give way to Chemin de l'Escabole on your right",
+  "sev": 3,
+  "lat": 46.579303,
+  "lon": 6.539533,
+  "src": "junction-audit #128"
+ },
+ {
+  "route": "L-A1-LSN",
+  "d": 19102,
+  "kind": "junction",
+  "text": "You have priority here: Chemin de Fleuret on the right has a give-way sign.",
+  "sev": 1,
+  "lat": 46.597276,
+  "lon": 6.526933,
+  "src": "junction-audit #132"
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 2627,
+  "kind": "junction",
+  "text": "No signs here: priorité de droite, give way to the side road on your right",
+  "sev": 3,
+  "lat": 46.639205,
+  "lon": 6.488743,
+  "src": "junction-audit #134"
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 3743,
+  "kind": "priority_right",
+  "text": "No signs here: priorité de droite, give way to Chemin du Tombey on your right",
+  "sev": 3,
+  "lat": 46.641943,
+  "lon": 6.479751,
+  "src": "junction-audit #135"
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 3803,
+  "kind": "give_way",
+  "text": "Give way (Cédez le passage) at the teeth: Route de la Chaux has priority",
+  "sev": 3,
+  "lat": 46.642212,
+  "lon": 6.479085,
+  "src": "junction-audit #136"
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 5063,
+  "kind": "junction",
+  "text": "No signs here: priorité de droite, give way to the side road on your right",
+  "sev": 3,
+  "lat": 46.631584,
+  "lon": 6.474132,
+  "src": "junction-audit #137"
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 13743,
+  "kind": "priority_right",
+  "text": "No signs here: priorité de droite, give way to Rue de Mussel on your right",
+  "sev": 3,
+  "lat": 46.585893,
+  "lon": 6.511527,
+  "src": "junction-audit #160"
+ },
+ {
+  "route": "R-COUNTRY",
+  "d": 15586,
+  "kind": "junction",
+  "text": "You have priority here: the side road on the right has a give-way sign.",
+  "sev": 1,
+  "lat": 46.596912,
+  "lon": 6.52694,
+  "src": "junction-audit #162"
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 7272,
+  "kind": "junction",
+  "text": "You have priority here: Chemin du Fossey on the right has a give-way sign.",
+  "sev": 1,
+  "lat": 46.618941,
+  "lon": 6.545532,
+  "src": "junction-audit #170"
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 8670,
+  "kind": "junction",
+  "text": "You have priority here: Chemin des Plantaz on the left has a give-way sign.",
+  "sev": 1,
+  "lat": 46.614754,
+  "lon": 6.532111,
+  "src": "junction-audit #171"
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 9172,
+  "kind": "junction",
+  "text": "You have priority here: Chemin d'Azilly on the left has give-way teeth.",
+  "sev": 1,
+  "lat": 46.615419,
+  "lon": 6.528511,
+  "src": "junction-audit #176"
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 9348,
+  "kind": "junction",
+  "text": "You have priority here: Chemin de la Forêt on the left has a STOP.",
+  "sev": 1,
+  "lat": 46.616937,
+  "lon": 6.527946,
+  "src": "junction-audit #177"
+ },
+ {
+  "route": "L-DAILLENS",
+  "d": 11218,
+  "kind": "junction",
+  "text": "You have priority here: the side road on the left has a STOP.",
+  "sev": 1,
+  "lat": 46.628417,
+  "lon": 6.524386,
+  "src": "junction-audit #181"
+ },
+ {
+  "route": "L-TOWN",
+  "d": 6253,
+  "kind": "junction",
+  "text": "No signs here: priorité de droite, give way to Impasse des Pruniers on your right",
+  "sev": 3,
+  "lat": 46.585805,
+  "lon": 6.511712,
+  "src": "junction-audit #186"
+ }
+]

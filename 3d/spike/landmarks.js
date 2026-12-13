@@ -33,12 +33,12 @@
     const clean = n => String(n).replace(/ VD$/, '').replace(/ \(.*\)$/, '').replace(/^Cossonay-Ville$/, 'Cossonay');
     const vil = (D.villages || []).map(v => ({ name: clean(v.name), lon: v.p[0], lat: v.p[1], c: C.Cartographic.fromDegrees(v.p[0], v.p[1]) }));
     try { if (vil.length) await SIM.sampleHeights(vil.map(v => v.c)); } catch (e) {}
-    for (const v of vil) E.add({ position: at(v.c, 70), label: { text: v.name.toUpperCase(), font: '800 34px system-ui, sans-serif', scale: 0.6, fillColor: C.Color.WHITE,
+    for (const v of vil) E.add({ position: at(v.c, 90), label: { text: v.name.toUpperCase(), font: '800 34px system-ui, sans-serif', scale: 0.6, fillColor: C.Color.WHITE,
       outlineColor: C.Color.BLACK, outlineWidth: 4, style: C.LabelStyle.FILL_AND_OUTLINE, verticalOrigin: C.VerticalOrigin.BOTTOM,
-      distanceDisplayCondition: new C.DistanceDisplayCondition(350, 4500), scaleByDistance: new C.NearFarScalar(400, 1.1, 4000, 0.6), disableDepthTestDistance: 5000 } });
+      distanceDisplayCondition: new C.DistanceDisplayCondition(600, 4500), scaleByDistance: new C.NearFarScalar(600, 1.0, 4000, 0.6), disableDepthTestDistance: 0 } });   // depth-tested: never drawn through houses
     if (vil.length) {
       const chip = document.createElement('div'); chip.id = 'village';
-      chip.style.cssText = 'position:absolute;top:228px;left:12px;z-index:10;font:700 13px system-ui,sans-serif;color:#e8eaed;background:rgba(15,17,21,.72);padding:4px 10px;border-radius:8px;pointer-events:none;display:none';
+      chip.style.cssText = 'position:absolute;top:192px;left:18px;z-index:10;font:700 13px system-ui,sans-serif;color:#e8eaed;background:rgba(15,17,21,.72);padding:4px 10px;border-radius:8px;pointer-events:none;display:none';
       document.body.appendChild(chip); let last = '';
       setInterval(() => { const p = SIM.cameraPose && SIM.cameraPose(); if (!p) return; const kx = 111320 * Math.cos(p.lat * Math.PI / 180);
         let best = null, bd = 1e9; for (const v of vil) { const d = Math.hypot((v.lon - p.lon) * kx, (v.lat - p.lat) * 110540); if (d < bd) { bd = d; best = v; } }

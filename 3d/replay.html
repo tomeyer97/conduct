@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drive replay</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E⏺%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<!-- Replay viewer for the drives recorded by telemetry.js. No 3D: the recorded video (if any) + the HUD, map, radar and events drawn from the telemetry.
+     ?rec=<name> (also recordings/<name> or <name>.json) · &t=<seconds> · &autoplay=1.  Without ?rec: the list of recordings (recordings/index.json).
+     For AI testers: window.REPLAY = { ready (Promise), meta, duration, t, playing, seek(t), play(), pause(), setSpeed(x), state(t), events({from,to,type,cat,text}), summary(), list() } -->
+<style>
+  :root { --bg: #0f1115; --panel: #171a21; --line: #2a2f3a; --text: #e8eaed; --muted: #9aa3b2; --accent: #4f8cff; --warn: #ffb020; --fault: #ff4d4f; --ok: #2ecc71; --voice: #6cb6ff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+  header { display: flex; gap: 14px; align-items: baseline; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; } header .sub { color: var(--muted); font-size: 13px; }
+  #list { max-width: 980px; margin: 18px auto; padding: 0 16px; }
+  #list table { width: 100%; border-collapse: collapse; } #list th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  #list td { padding: 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; } #list tr:hover td { background: var(--panel); }
+  #list .empty { color: var(--muted); padding: 28px 8px; }
+  #app { display: none; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 12px; padding: 12px 16px; }
+  @media (max-width: 1000px) { #app { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  #stage { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; border-radius: 10px; border: 1px solid var(--line); }
+  #stage video, #stage #radarBig { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #noVideo { position: absolute; left: 10px; bottom: 44px; font-size: 11px; color: var(--muted); background: rgba(15,17,21,.7); padding: 2px 8px; border-radius: 6px; display: none; }
+  .ov { position: absolute; background: rgba(15,17,21,.82); border: 1px solid var(--line); border-radius: 10px; pointer-events: none; }
+  #oTop { top: 8px; left: 50%; transform: translateX(-50%); padding: 5px 12px; max-width: 70%; text-align: left; }
+  #oTop .row { display: flex; gap: 10px; align-items: center; } #oIc { font-size: 22px; } #oDist { font-size: 17px; font-weight: 800; white-space: nowrap; } #oTxt { font-weight: 600; }
+  #oTop.soon { border-color: var(--warn); } #oTop.now { border-color: var(--fault); }
+  #oFr { font-style: italic; color: var(--voice); font-size: 13px; } #oFr:empty { display: none; }
+  #oDash { left: 8px; bottom: 8px; padding: 6px 12px; display: flex; gap: 12px; align-items: center; }
+  #oSpd { font-size: 34px; font-weight: 800; line-height: 1; min-width: 58px; text-align: right; } #oSpd small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; } #oSpd.over { color: var(--fault); }
+  #oLim { width: 46px; height: 46px; border-radius: 50%; background: #fff; border: 6px solid #e3141b; color: #111; font: 800 17px/34px system-ui; text-align: center; }
+  #oSig { display: flex; gap: 6px; font-size: 22px; color: #3a404c; } #oSig .on { color: #3df07a; }
+  #oMode { right: 8px; bottom: 30px; padding: 5px 10px; font-size: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; max-width: 46%; justify-content: flex-end; }
+  .chip { padding: 1px 7px; border-radius: 6px; background: #1f232c; border: 1px solid var(--line); font-weight: 600; white-space: nowrap; } .chip.hot { background: var(--accent); border-color: var(--accent); } .chip.bad { background: var(--fault); border-color: var(--fault); } .chip.key { font-family: ui-monospace, monospace; }
+  #oToast { left: 8px; top: 64px; padding: 4px 10px; font-weight: 600; font-size: 13px; max-width: 62%; border-left: 3px solid var(--muted); display: none; }
+  #oToast.s3 { border-left-color: var(--fault); } #oToast.ok { border-left-color: var(--ok); } #oToast.warn { border-left-color: var(--warn); }
+  #oVoice { left: 50%; transform: translateX(-50%); bottom: 64px; padding: 4px 12px; font-style: italic; color: var(--voice); max-width: 80%; text-align: center; display: none; }
+  #oPause { inset: 0; display: none; place-items: center; background: rgba(15,17,21,.55); border: 0; border-radius: 0; font-size: 16px; font-weight: 700; text-align: center; padding: 20px; }
+  #tl { width: 100%; height: 92px; display: block; margin-top: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
+  #bar { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 600; color: var(--text); background: #1f232c; border: 1px solid var(--line); border-radius: 8px; height: 30px; padding: 0 10px; cursor: pointer; } button:hover { border-color: var(--accent); } button.on { background: var(--accent); border-color: var(--accent); }
+  #time { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 120px; } #next { color: var(--muted); font-size: 12px; flex: 1; min-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .legend { font-size: 11px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; } .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  #side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  #mapRow { display: grid; grid-template-columns: 1fr 170px; gap: 10px; } #map { height: 250px; border-radius: 10px; border: 1px solid var(--line); background: #1f232c; overflow: hidden; }
+  #radar { width: 170px; height: 250px; border-radius: 10px; border: 1px solid var(--line); background: #12151b; }
+  #state { padding: 8px 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 12px; font-size: 12px; } #state div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #state b { color: var(--muted); font-weight: 500; margin-right: 4px; }
+  #evWrap { display: flex; flex-direction: column; min-height: 0; } #evHead { display: flex; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; align-items: center; }
+  #evHead button { height: 24px; font-size: 12px; padding: 0 8px; } #evHead span { color: var(--muted); font-size: 12px; margin-left: auto; }
+  #ev { overflow-y: auto; height: 300px; font-size: 12.5px; } .e { display: flex; gap: 8px; padding: 3px 10px; border-left: 3px solid transparent; cursor: pointer; } .e:hover { background: #1c2029; }
+  .e .tt { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 44px; } .e.fault { border-left-color: var(--fault); } .e.warn { border-left-color: var(--warn); } .e.ok { border-left-color: var(--ok); } .e.voice { border-left-color: var(--voice); } .e.voice .tx { font-style: italic; color: #c5e1ff; }
+  .e.cur { background: #222838; } .e.past { opacity: .62; } .e .k { color: var(--muted); }
+  #sum { padding: 8px 12px; font-size: 12.5px; color: #c9d1dc; } #sum b { color: var(--text); }
+  .car div { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 18px solid #e3141b; filter: drop-shadow(0 0 2px #fff); transform-origin: 50% 55%; }
+  #msg { padding: 40px 16px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<header><h1>Drive replay</h1><span class="sub" id="hSub">recordings of the 3D drive</span><span style="flex:1"></span><a href="replay.html" id="hAll">All recordings</a><a href="./">3D drive</a></header>
+<div id="msg">Loading…</div>
+<div id="list" style="display:none"></div>
+<div id="app">
+  <div id="main">
+    <div id="stage">
+      <video id="vid" muted playsinline preload="auto" style="display:none"></video><canvas id="radarBig" style="display:none"></canvas>
+      <div id="noVideo">no video in this recording: top-down view drawn from the telemetry</div>
+      <div class="ov" id="oTop"><div class="row"><span id="oIc"></span><span id="oDist"></span><span id="oTxt"></span></div><div id="oFr"></div></div>
+      <div class="ov" id="oToast"></div><div class="ov" id="oVoice"></div>
+      <div class="ov" id="oDash"><div id="oSpd"><span>0</span><small>km/h</small></div><div id="oLim"></div><div id="oSig"><span id="sigL">◀</span><span id="sigR">▶</span></div></div>
+      <div class="ov" id="oMode"></div><div class="ov" id="oPause"></div>
+    </div>
+    <canvas id="tl"></canvas>
+    <div class="legend"><span><i style="background:var(--fault)"></i>fault</span><span><i style="background:var(--warn)"></i>warning</span><span><i style="background:var(--ok)"></i>ok</span><span><i style="background:var(--voice)"></i>voice</span><span><i style="background:#e8eaed"></i>speed</span><span><i style="background:#e3141b"></i>limit</span><span><i style="background:#26324d"></i>autopilot</span><span><i style="background:#3a3f4a"></i>paused</span></div>
+    <div id="bar"><button id="bPlay" title="Space">▶ Play</button><button data-j="-5" title="←">−5 s</button><button data-j="5" title="→">+5 s</button><button data-j="-0.1" title=",">◂ step</button><button data-j="0.1" title=".">step ▸</button>
+      <button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="4">4×</button><button id="bPrevF" title="[ previous fault / warning">⏮ issue</button><button id="bNextF" title="] next fault / warning">issue ⏭</button>
+      <span id="time">0:00.0 / 0:00</span><span id="next"></span></div>
+    <div class="card" id="sum" style="margin-top:10px"></div>
+  </div>
+  <div id="side">
+    <div id="mapRow"><div id="map"></div><canvas id="radar" title="Top-down view, car heading up: route (blue), traffic, where the driver looks (cone)"></canvas></div>
+    <div class="card" id="state"></div>
+    <div class="card" id="evWrap"><div id="evHead"><button data-f="main" class="on">Main</button><button data-f="fault">Faults</button><button data-f="warn">Warnings</button><button data-f="voice">Voice</button><button data-f="all">All</button><span id="evN"></span></div><div id="ev"></div></div>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), BASE = '../recordings/';
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const mmss = (t, dec) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (dec ? s.toFixed(1).padStart(4, '0') : String(Math.floor(s)).padStart(2, '0')); };
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rad = Math.PI / 180;
+  const COL = { fault: '#ff4d4f', warn: '#ffb020', ok: '#2ecc71', voice: '#6cb6ff', info: '#9aa3b2' };
+  let readyRes; const R = window.REPLAY = { ready: new Promise(r => { readyRes = r; }), meta: null, duration: 0, t: 0, playing: false, speed: 1, loaded: false, video: false,
+    list: () => fetch(BASE + 'index.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).catch(() => []) };
+  const recName = (Q.get('rec') || '').replace(/^.*\//, '').replace(/\.json$/i, '').replace(/[^0-9A-Za-z_-]/g, '');
+
+  // ---------------- list page ----------------
+  async function showList() {
+    const L = (await R.list()).slice().reverse(); $('#msg').style.display = 'none'; const el = $('#list'); el.style.display = ''; $('#hAll').style.display = 'none';
+    if (!L.length) { el.innerHTML = '<div class="empty">No recordings yet. Drive in the <a href="./">3D drive</a>: every drive is recorded (red REC dot, bottom-right) and saved here when the route ends, when you switch route, or with <b>F8</b>.<br>If nothing appears, the local server was started before the recorder existed: restart <code>tools/serve.py</code>, or use Shift+F8 (export) and put the files in <code>recordings/</code>.</div>'; return; }
+    el.innerHTML = '<table><tr><th>Recording</th><th>Route</th><th>Length</th><th>Distance</th><th>Faults</th><th>Events</th><th>Top speed</th><th>Video</th><th>Ended</th></tr>' + L.map(x =>
+      `<tr><td><a href="?rec=${esc(x.name)}">${esc(x.name)}</a></td><td>${esc(x.routeName || x.route || '')}</td><td>${mmss(x.duration || 0)}</td><td>${(+x.km || 0).toFixed(2)} km</td><td>${x.faults || 0}</td><td>${x.events || 0}</td><td>${x.maxKmh || 0} km/h</td><td>${x.video ? 'yes' : 'no'}</td><td>${esc(x.ended || '')}</td></tr>`).join('') + '</table>';
+    R.loaded = true; readyRes(R); }
+
+  // ---------------- data ----------------
+  let rec, X, n, EV = [], TR = [], meta, FL;
+  function classify(e) {
+    if (e.type === 'toast') return e.cls === 's3' ? 'fault' : e.cls === 'ok' ? 'ok' : /^\s*⚠/.test(e.text) ? 'warn' : 'info';
+    if (e.type === 'judge') return /fault|fail/.test(e.kind || '') || (e.src === 'parking' && e.ok === false) ? 'fault' : /warn|tip/.test(e.kind || '') ? 'warn' : /^(ok|good|pass)/.test(e.kind || '') || (e.src === 'parking' && e.ok) ? 'ok' : 'info';
+    if (e.type === 'scenario') return e.st === 'done' ? (e.ok ? 'ok' : 'fault') : 'info';
+    if (e.type === 'bend') return 'warn'; if (e.type === 'voice') return 'voice'; return 'info'; }
+  function label(e) {
+    switch (e.type) {
+      case 'toast': return (e.cls === 's3' && !/^\s*✗/.test(e.text) ? '✗ ' : e.cls === 'ok' && !/^\s*[✓🅿]/.test(e.text) ? '✓ ' : '') + e.text;
+      case 'voice': return `🗣 « ${e.text} »` + (e.category || e.on === false || e.urgent ? ` <span class="k">[${esc(e.category || 'line')}${e.on === false ? ', voice muted' : ''}${e.urgent ? ', urgent' : ''}]</span>` : '');
+      case 'judge': return `<span class="k">${esc(e.src)} · ${esc(e.kind || '')}${e.auto ? ' · autopilot' : ''}:</span> ${esc(e.msg || e.label || (e.faults || []).join('; ') || '')}`;
+      case 'scenario': return `<span class="k">scenario ${esc(e.st)}${e.variant ? ' (' + esc(e.variant) + ')' : ''}${e.auto ? ' · autopilot' : ''}:</span> ${esc(e.title)}` + (e.st === 'done' ? (e.ok ? ' — passed' : ' — FAILED: ' + esc((e.faults || []).join('; '))) : '');
+      case 'key': return `<span class="k">key</span> ${esc((e.shift ? 'Shift+' : '') + e.key)} ${e.down ? '↓' : '↑'}`;
+      case 'signal': return `<span class="k">indicator</span> ${esc(e.v)}${e.auto ? ' (autopilot)' : ''}`;
+      case 'mode': return `<span class="k">mode</span> ${Object.entries(e).filter(([k]) => !['t', 'type', 'cat', 'i'].includes(k)).map(([k, v]) => k + ' ' + (v ? 'on' : 'off')).join(', ')}`;
+      case 'pause': return `<span class="k">paused:</span> ${esc(e.msg || '')}`; case 'bend': return '⚠ ' + esc(e.text);
+      case 'coach': return `<span class="k">coach (${esc(e.keep)} km/h):</span> ${esc(e.do)}${e.look ? ' 👀 ' + esc(e.look) : ''}`;
+      case 'jump': return `<span class="k">jump</span> ${e.from} m → ${e.to} m`; case 'setting': case 'config': return `<span class="k">${e.type}</span> ${esc(e.name)} = ${esc(e.value)}`;
+      default: return `<span class="k">${esc(e.type)}</span> ${esc(Object.entries(e).filter(([k]) => !['t', 'type', 'cat', 'i'].includes(k)).map(([k, v]) => k + '=' + v).join(' '))}`; } }
+  const NOISE = new Set(['key', 'toastEnd', 'coach', 'mouselook', 'config', 'visibility', 'video']);
+  function idxAt(t) { let lo = 0, hi = n - 1; if (t <= X.t[0]) return 0; if (t >= X.t[hi]) return hi; while (lo < hi - 1) { const m = (lo + hi) >> 1; if (X.t[m] <= t) lo = m; else hi = m; } return lo; }
+  const lastLE = (arr, t) => { let lo = -1, hi = arr.length; while (lo < hi - 1) { const m = (lo + hi) >> 1; if (arr[m].t <= t) lo = m; else hi = m; } return lo; };
+  const lookName = y => Math.abs(y) < 12 ? 'ahead' : (Math.abs(y) > 100 ? 'over the shoulder ' : Math.abs(y) > 60 ? 'far ' : '') + (y < 0 ? 'left' : 'right');
+  function state(t) {
+    t = clamp(t == null ? R.t : +t, 0, R.duration); const i = idxAt(t), j = Math.min(n - 1, i + 1), f = X.t[j] > X.t[i] ? clamp((t - X.t[i]) / (X.t[j] - X.t[i]), 0, 1) : 0;
+    const L = k => X[k][i] + (X[k][j] - X[k][i]) * f, hdg = (X.hdg[i] + (((X.hdg[j] - X.hdg[i]) % 360 + 540) % 360 - 180) * f + 360) % 360, fl = X.flags[i], d = L('d'), v = L('v'), lim = X.lim[i], kmh = v * 3.6;
+    const nt = meta.turns.find(q => q.d > d + 2) || null, lon = L('lon'), lat = L('lat');
+    let toast = null; for (let k = lastLE(EV, t); k >= 0 && t - EV[k].t < 8; k--) { const e = EV[k]; if (e.type === 'toastEnd' || e.type === 'resume') break; if (e.type === 'toast') { toast = { text: e.text, cls: e.cls, cat: e.cat, since: +(t - e.t).toFixed(2) }; break; } }
+    let voice = null; for (let k = lastLE(EV, t); k >= 0 && t - EV[k].t < 6; k--) { const e = EV[k]; if (e.type === 'voice') { voice = { text: e.text, category: e.category, src: e.src, muted: e.on === false, since: +(t - e.t).toFixed(2) }; break; } }
+    let pauseMsg = ''; if (fl & 4) for (let k = lastLE(EV, t); k >= 0; k--) if (EV[k].type === 'pause') { pauseMsg = EV[k].msg || ''; break; }
+    const ti = lastLE(TR, t), ts = ti >= 0 && t - TR[ti].t < 1.2 ? TR[ti].a : [], ch = Math.cos(hdg * rad), sh = Math.sin(hdg * rad);
+    const traffic = ts.map(a => ({ kind: a[0], east: a[1], north: a[2], ahead: +(a[1] * sh + a[2] * ch).toFixed(1), right: +(a[1] * ch - a[2] * sh).toFixed(1), dist: +Math.hypot(a[1], a[2]).toFixed(1), v: a[3], kmh: Math.round(a[3] * 3.6), heading: a[4], id: a[5], tag: a[6] }));
+    return { t: +t.toFixed(2), sample: i, d: +d.toFixed(1), lon, lat, heading: +hdg.toFixed(1), v: +v.toFixed(2), speedKmh: Math.round(kmh), limit: lim || null, overLimitKmh: lim ? Math.max(0, Math.round(kmh - lim)) : 0, accel: X.acc[i], steer: X.steer[i],
+      gear: X.gear[i] < 0 ? 'R' : 'D', lookYaw: +L('look').toFixed(1), lookPitch: X.pitch[i], lookDir: lookName(L('look')), indicator: X.sig[i] < 0 ? 'left' : X.sig[i] > 0 ? 'right' : 'off',
+      mode: fl & 8 ? 'fly' : fl & 1 ? 'autopilot' : fl & 2 ? 'free steering' : 'on rails', auto: !!(fl & 1), free: !!(fl & 2), paused: !!(fl & 4), pauseMsg, fly: !!(fl & 8), offRoute: !!(fl & 16), loading: !!(fl & 32),
+      keys: { gas: !!(fl & 64), brake: !!(fl & 128), steerLeft: !!(fl & 256), steerRight: !!(fl & 512) }, keepRightWarning: !!(fl & 1024), fps: X.fps[i], offRouteM: X.off[i], sideM: X.side[i],
+      nextTurn: nt ? { d: nt.d, dist: Math.round(nt.d - d), text: nt.txt, french: nt.fr, icon: nt.ic, type: nt.type, mod: nt.mod, stop: nt.stop } : null, routeDone: !nt, toast, voice, traffic }; }
+  function events(o = {}) { const from = o.from == null ? 0 : +o.from, to = o.to == null ? Infinity : +o.to, ty = o.type ? [].concat(o.type) : null, cat = o.cat ? [].concat(o.cat) : null, re = o.text ? (o.text instanceof RegExp ? o.text : new RegExp(String(o.text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')) : null;
+    return EV.filter(e => e.t >= from && e.t <= to && (!ty || ty.includes(e.type)) && (!cat || cat.includes(e.cat)) && (!re || re.test(e.text || e.msg || e.title || ''))); }
+  let SUM = null;
+  function summary() { if (SUM) return SUM;
+    const byType = {}, byCat = {}; for (const e of EV) { byType[e.type] = (byType[e.type] || 0) + 1; if (!NOISE.has(e.type)) byCat[e.cat] = (byCat[e.cat] || 0) + 1; }
+    const pick = c => EV.filter(e => e.cat === c && !NOISE.has(e.type)).map(e => ({ t: e.t, type: e.type, text: e.text || e.msg || e.title || '', d: Math.round(X.d[idxAt(e.t)]), src: e.src }));
+    let maxOver = { kmh: 0, t: 0, d: 0, speed: 0, limit: 0 }, over5 = 0, auto = 0, free = 0, paused = 0, moving = 0, vmax = 0, vsum = 0, fmin = 1e9, fsum = 0, fn = 0; const stalls = []; let st0 = -1;
+    for (let i = 0; i < n; i++) { const dt = i ? X.t[i] - X.t[i - 1] : 0, kmh = X.v[i] * 3.6, lim = X.lim[i], fl = X.flags[i]; if (dt > 2) { st0 = -1; continue; }
+      if (fl & 1) auto += dt; else if (fl & 2) free += dt; if (fl & 4) paused += dt; if (kmh > 1) { moving += dt; vsum += kmh * dt; } if (kmh > vmax) vmax = kmh;
+      if (lim && !(fl & 1) && kmh - lim > maxOver.kmh) maxOver = { kmh: Math.round(kmh - lim), t: X.t[i], d: Math.round(X.d[i]), speed: Math.round(kmh), limit: lim }; if (lim && kmh > lim + 5) over5 += dt;
+      if (X.fps[i] > 0 && !(fl & 32)) { fmin = Math.min(fmin, X.fps[i]); fsum += X.fps[i]; fn++; }
+      const still = kmh < 1 && !(fl & 4) && !(fl & 32); if (still && st0 < 0) st0 = i; if ((!still || i === n - 1) && st0 >= 0) { const len = X.t[i] - X.t[st0]; if (len >= 15) stalls.push({ from: X.t[st0], to: X.t[i], seconds: Math.round(len), d: Math.round(X.d[st0]) }); st0 = -1; } }
+    // signalling: for every left / right turn or roundabout passed, was the indicator on (any side) in the 120 m before it?
+    const turns = []; for (const q of meta.turns) { if (!/left|right/.test(q.mod || '') && !/roundabout|rotary/.test(q.type)) continue; let a = -1, b = -1; for (let i = 1; i < n; i++) { if (a < 0 && X.d[i] >= q.d - 120 && X.d[i] < q.d + 5) a = i; if (X.d[i - 1] < q.d && X.d[i] >= q.d && X.d[i] - X.d[i - 1] < 30) { b = i; break; } }
+      if (b < 0 || a < 0) continue; let on = 0, side = 0, autoP = false; for (let i = a; i <= b; i++) { if (X.sig[i]) { on++; side = X.sig[i]; } if (X.flags[i] & 1) autoP = true; }
+      const want = /roundabout|rotary/.test(q.type) ? 0 : /left/.test(q.mod) ? -1 : 1; turns.push({ t: X.t[b], d: q.d, text: q.txt, signalled: on > 0, side: side < 0 ? 'left' : side > 0 ? 'right' : 'none', expected: want < 0 ? 'left' : want > 0 ? 'right' : 'roundabout: right before the exit', autopilot: autoP }); }
+    const sig = EV.filter(e => e.type === 'signal' && e.v !== 'off' && !e.auto), voices = EV.filter(e => e.type === 'voice'); let burst = { count: 0, t: 0 }, gap = Infinity;
+    for (let i = 0; i < voices.length; i++) { let k = i; while (k + 1 < voices.length && voices[k + 1].t - voices[i].t <= 30) k++; if (k - i + 1 > burst.count) burst = { count: k - i + 1, t: voices[i].t }; if (i) gap = Math.min(gap, voices[i].t - voices[i - 1].t); }
+    const rep = {}; for (const e of EV) if (e.type === 'toast' || e.type === 'voice') { const k = e.type + ': ' + e.text; rep[k] = (rep[k] || 0) + 1; }
+    return SUM = { name: meta.name, route: meta.route, started: meta.started, ended: meta.ended, duration: R.duration, distanceKm: +((meta.km) || 0).toFixed(3), samples: n, video: !!R.video, settings: meta.settings, config: meta.config,
+      counts: { byType, byCat }, faults: pick('fault'), warnings: pick('warn'), ok: pick('ok'),
+      speed: { maxKmh: Math.round(vmax), avgMovingKmh: moving ? Math.round(vsum / moving) : 0, maxOverLimit: maxOver, secondsOver5: +over5.toFixed(1) },
+      signalling: { manualActivations: sig.length, left: sig.filter(e => e.v === 'left').length, right: sig.filter(e => e.v === 'right').length, turns, turnsPassed: turns.length, turnsSignalled: turns.filter(q => q.signalled).length, turnsNotSignalled: turns.filter(q => !q.signalled && !q.autopilot).map(q => ({ t: q.t, d: q.d, text: q.text })) },
+      voice: { lines: voices.length, directions: voices.filter(e => e.src === 'direction').length, examiner: voices.filter(e => e.src !== 'direction').length, busiest30s: burst, shortestGapS: voices.length > 1 ? +gap.toFixed(2) : null },
+      repeated: Object.entries(rep).filter(([, c]) => c >= 3).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([text, count]) => ({ text, count })),
+      time: { autopilotS: Math.round(auto), freeSteeringS: Math.round(free), pausedS: Math.round(paused), movingS: Math.round(moving) }, standstills: stalls, pauses: EV.filter(e => e.type === 'pause').map(e => ({ t: e.t, msg: e.msg })), jumps: EV.filter(e => e.type === 'jump').map(e => ({ t: e.t, from: e.from, to: e.to })),
+      fps: fn ? { min: fmin, avg: Math.round(fsum / fn) } : null }; }
+
+  // ---------------- views ----------------
+  const vid = $('#vid'); let vOk = false, v0 = 0, vDur = 0, map = null, carM = null, dots = [], follow = true, fbMap = null, filter = 'main', evRows = [], curRow = -1;
+  const spdCol = k => k < 1 ? '#6b7482' : k < 20 ? '#4f8cff' : k < 40 ? '#35c4c4' : k < 60 ? '#3df07a' : k < 90 ? '#ffd23f' : '#ff8a3d';
+  function buildMap() {
+    const pts = []; for (let i = 0; i < n; i++) pts.push([X.lat[i], X.lon[i]]);
+    if (window.L) try {
+      map = L.map('map', { preferCanvas: true, attributionControl: false }).setView(pts[0], 17);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+      if (meta.line && meta.line.length) L.polyline(meta.line.map(p => [p[1], p[0]]), { color: '#4f8cff', weight: 2, opacity: .35, interactive: false }).addTo(map);
+      let a = 0; for (let i = 1; i <= n; i++) { const over = k => X.lim[k] && X.v[k] * 3.6 > X.lim[k] + 5, c = i < n ? spdCol(X.v[i] * 3.6) + over(i) : null; if (i === n || c !== spdCol(X.v[a] * 3.6) + over(a) || X.t[i] - X.t[i - 1] > 2 || Math.abs(X.d[i] - X.d[i - 1]) > 60) {
+        const seg = pts.slice(a, Math.min(n, i + (i < n && X.t[i] - X.t[i - 1] <= 2 && Math.abs(X.d[i] - X.d[i - 1]) <= 60 ? 1 : 0))); if (seg.length > 1) { if (over(a)) L.polyline(seg, { color: '#ff4d4f', weight: 9, opacity: .55, interactive: false }).addTo(map); L.polyline(seg, { color: spdCol(X.v[a] * 3.6), weight: 4, opacity: .95, interactive: false }).addTo(map); } a = i; } }
+      for (const e of EV) if ((e.cat === 'fault' || e.cat === 'warn') && !NOISE.has(e.type)) { const i = idxAt(e.t); L.circleMarker(pts[i], { radius: 5, color: '#0f1115', weight: 1, fillColor: COL[e.cat], fillOpacity: 1 }).addTo(map).bindTooltip(mmss(e.t) + ' ' + (e.text || e.msg || e.title || '')).on('click', () => seek(e.t - 1)); }
+      for (let k = 0; k < 8; k++) dots.push(L.circleMarker(pts[0], { radius: 4, color: '#0f1115', weight: 1, fillColor: '#ffd23f', fillOpacity: 0, opacity: 0, interactive: false }).addTo(map));
+      carM = L.marker(pts[0], { interactive: false, icon: L.divIcon({ className: 'car', html: '<div></div>', iconSize: [14, 18] }), zIndexOffset: 1000 }).addTo(map);
+      map.on('dragstart', () => { follow = false; }); $('#map').addEventListener('dblclick', () => { follow = true; });
+      return; } catch (e) { console.warn('map', e); map = null; }
+    // no Leaflet (offline): the track on a plain canvas
+    const el = $('#map'), c = document.createElement('canvas'); c.width = el.clientWidth * 2; c.height = el.clientHeight * 2; c.style.cssText = 'width:100%;height:100%'; el.appendChild(c);
+    let a = 1e9, b = -1e9, cc = 1e9, d = -1e9; for (const p of pts) { a = Math.min(a, p[1]); b = Math.max(b, p[1]); cc = Math.min(cc, p[0]); d = Math.max(d, p[0]); } const kx = Math.cos(cc * rad), sc = Math.min((c.width - 40) / (((b - a) * kx) || 1e-6), (c.height - 40) / ((d - cc) || 1e-6));
+    fbMap = { c, xy: (lat, lon) => [20 + (lon - a) * kx * sc, c.height - 20 - (lat - cc) * sc], pts }; }
+  function drawMap(s) {
+    if (map) { carM.setLatLng([s.lat, s.lon]); const a = carM.getElement() && carM.getElement().firstChild; if (a) a.style.transform = `rotate(${s.heading.toFixed(0)}deg)`;
+      const kx = 111320 * Math.cos(s.lat * rad); dots.forEach((m, k) => { const q = s.traffic[k]; if (q) { m.setLatLng([s.lat + q.north / 110540, s.lon + q.east / kx]); m.setStyle({ fillOpacity: 1, opacity: 1, fillColor: /ped/.test(q.kind) ? '#ff9de1' : /bike/.test(q.kind) ? '#7dffb0' : '#ffd23f' }); } else m.setStyle({ fillOpacity: 0, opacity: 0 }); });
+      if (follow) map.setView([s.lat, s.lon], map.getZoom(), { animate: false }); }
+    else if (fbMap) { const g = fbMap.c.getContext('2d'); g.clearRect(0, 0, fbMap.c.width, fbMap.c.height); g.lineWidth = 4; for (let i = 1; i < n; i++) { g.strokeStyle = spdCol(X.v[i] * 3.6); g.beginPath(); g.moveTo(...fbMap.xy(...fbMap.pts[i - 1])); g.lineTo(...fbMap.xy(...fbMap.pts[i])); g.stroke(); }
+      const [x, y] = fbMap.xy(s.lat, s.lon); g.fillStyle = '#e3141b'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); } }
+  // top-down "radar": the car heading up, the route, traffic, the look cone
+  function drawRadar(cv, s, range) { const w = cv.clientWidth, h = cv.clientHeight; if (!w) return; if (cv.width !== w * 2) { cv.width = w * 2; cv.height = h * 2; } const g = cv.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.fillStyle = '#12151b'; g.fillRect(0, 0, w, h);
+    const cx = w / 2, cy = h * 0.68, sc = Math.min(w, h) / (2 * range), ch = Math.cos(s.heading * rad), sh = Math.sin(s.heading * rad), kx = 111320 * Math.cos(s.lat * rad);
+    const P = (e, nn) => [cx + (e * ch - nn * sh) * sc, cy - (e * sh + nn * ch) * sc];
+    g.strokeStyle = '#232833'; g.lineWidth = 1; for (const r of [25, 50, 100]) if (r <= range * 1.5) { g.beginPath(); g.arc(cx, cy, r * sc, 0, 7); g.stroke(); g.fillStyle = '#4b5361'; g.font = '9px system-ui'; g.fillText(r + ' m', cx + 3, cy - r * sc - 2); }
+    const line = meta.line || [], i0 = clamp(Math.floor(s.d / (meta.lineStep || 8)) - 30, 0, line.length), i1 = Math.min(line.length, i0 + 80);
+    g.strokeStyle = 'rgba(79,140,255,.55)'; g.lineWidth = Math.max(3, 6 * sc); g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); for (let i = i0; i < i1; i++) { const [x, y] = P((line[i][0] - s.lon) * kx, (line[i][1] - s.lat) * 110540); i === i0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke();
+    if (s.nextTurn && s.nextTurn.dist < range * 2) { const k = Math.round(s.nextTurn.d / (meta.lineStep || 8)), p = line[k]; if (p) { const [x, y] = P((p[0] - s.lon) * kx, (p[1] - s.lat) * 110540); g.fillStyle = '#ffb020'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } }
+    const ly = (s.lookYaw - 90) * rad; g.fillStyle = 'rgba(108,182,255,.18)'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, 45 * sc + 18, ly - 0.55, ly + 0.55); g.closePath(); g.fill();
+    for (const q of s.traffic) { const [x, y] = P(q.east, q.north), ped = /ped/.test(q.kind), bike = /bike/.test(q.kind), L2 = (ped ? 0.8 : bike ? 1.8 : /bus|lorry|truck/.test(q.kind) ? 9 : 4.4) * sc, W2 = (ped ? 0.8 : bike ? 0.7 : 1.9) * sc;
+      g.save(); g.translate(x, y); g.rotate((q.heading - s.heading) * rad); g.fillStyle = ped ? '#ff9de1' : bike ? '#7dffb0' : q.v < 0.3 ? '#b58b2a' : '#ffd23f'; g.fillRect(-Math.max(2, W2) / 2, -Math.max(2, L2) / 2, Math.max(2, W2), Math.max(2, L2)); g.restore();
+      if (range <= 80) { g.fillStyle = '#9aa3b2'; g.font = '9px system-ui'; g.fillText(`${q.kind} ${q.kmh}`, x + 6, y + 3); } }
+    g.fillStyle = '#e3141b'; g.fillRect(cx - 0.95 * sc - 1, cy - 2.2 * sc - 1, 1.9 * sc + 2, 4.4 * sc + 2);
+    const blink = Math.floor(s.t / 0.36) % 2 === 0; if (s.indicator !== 'off' && blink) { g.fillStyle = '#3df07a'; const x = s.indicator === 'left' ? cx - 0.95 * sc - 5 : cx + 0.95 * sc + 1; g.fillRect(x, cy - 2.2 * sc - 2, 4, 4); g.fillRect(x, cy + 2.2 * sc - 2, 4, 4); } }
+  // timeline: speed + limit, autopilot / paused bands, event markers
+  const tl = $('#tl'); let tlBase = null;
+  function drawTimeline() { const w = tl.clientWidth, h = tl.clientHeight; if (!w) return; if (!tlBase || tlBase.width !== w * 2) { tlBase = document.createElement('canvas'); tlBase.width = w * 2; tlBase.height = h * 2; const g = tlBase.getContext('2d'); g.scale(2, 2);
+      const D = R.duration || 1, xT = t => t / D * w; let vm = 30; for (let i = 0; i < n; i++) vm = Math.max(vm, X.v[i] * 3.6, X.lim[i] || 0); vm *= 1.1; const yV = k => h - 16 - k / vm * (h - 34);
+      for (let i = 1; i < n; i++) { const fl = X.flags[i]; if (fl & 5) { g.fillStyle = fl & 4 ? '#3a3f4a' : '#26324d'; g.fillRect(xT(X.t[i - 1]), 14, Math.max(1, xT(X.t[i]) - xT(X.t[i - 1])), h - 30); } }
+      g.strokeStyle = '#e3141b'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i < n; i++) { const y = yV(X.lim[i] || 0); i ? g.lineTo(xT(X.t[i]), y) : g.moveTo(0, y); } g.stroke();
+      g.strokeStyle = '#e8eaed'; g.lineWidth = 1.4; g.beginPath(); for (let i = 0; i < n; i++) { const y = yV(X.v[i] * 3.6); i ? g.lineTo(xT(X.t[i]), y) : g.moveTo(0, y); } g.stroke();
+      for (const e of EV) { if (NOISE.has(e.type) || e.cat === 'info') continue; g.fillStyle = COL[e.cat]; const x = xT(e.t); if (e.cat === 'voice') g.fillRect(x - 1, h - 14, 2, 10); else { g.fillRect(x - 1, 2, 2, e.cat === 'fault' ? 14 : 10); if (e.cat === 'fault') { g.globalAlpha = .25; g.fillRect(x - 0.5, 14, 1, h - 30); g.globalAlpha = 1; } } }
+      g.fillStyle = '#6b7482'; g.font = '10px system-ui'; const stp = D > 1200 ? 300 : D > 300 ? 60 : D > 60 ? 10 : 5; for (let t = 0; t < D; t += stp) g.fillText(mmss(t), xT(t) + 2, h - 3 > 0 ? 26 : 26); g.fillText('max ' + Math.round(vm / 1.1) + ' km/h', w - 78, h - 20); }
+    if (tl.width !== w * 2) { tl.width = w * 2; tl.height = h * 2; } const g = tl.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, tl.width, tl.height); g.drawImage(tlBase, 0, 0); g.fillStyle = '#4f8cff'; g.fillRect(R.t / (R.duration || 1) * w * 2 - 2, 0, 4, h * 2); }
+  let drag = false; const tlSeek = e => { const r = tl.getBoundingClientRect(); seek(clamp((e.clientX - r.left) / r.width, 0, 1) * R.duration); };
+  tl.addEventListener('pointerdown', e => { drag = true; try { tl.setPointerCapture(e.pointerId); } catch {} tlSeek(e); }); tl.addEventListener('pointermove', e => { if (drag) tlSeek(e); }); tl.addEventListener('pointerup', () => { drag = false; }); addEventListener('resize', () => { tlBase = null; render(true); });
+
+  function buildEvents() { const el = $('#ev'), show = e => filter === 'all' ? true : filter === 'main' ? !NOISE.has(e.type) : e.cat === filter && !NOISE.has(e.type);
+    evRows = EV.filter(show); el.innerHTML = evRows.map((e, k) => `<div class="e ${e.cat}" data-k="${k}"><span class="tt">${mmss(e.t)}</span><span class="tx">${e.type === 'toast' ? esc(label(e)) : label(e)}</span></div>`).join('') || '<div class="e"><span class="tx k">nothing of this kind in this drive</span></div>';
+    $('#evN').textContent = evRows.length + ' of ' + EV.length + ' events'; curRow = -2; }
+  $('#ev').addEventListener('click', e => { const r = e.target.closest('.e'); if (r && r.dataset.k) seek(evRows[+r.dataset.k].t - 0.5); });
+  $('#evHead').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; for (const x of $('#evHead').querySelectorAll('button')) x.classList.toggle('on', x === b); buildEvents(); render(true); });
+  function render(force) { const s = state(R.t);
+    $('#oSpd').firstChild.textContent = s.speedKmh; $('#oSpd').classList.toggle('over', !!s.limit && s.speedKmh > s.limit + 2); $('#oLim').style.display = s.limit ? '' : 'none'; $('#oLim').textContent = s.limit || '';
+    const blink = Math.floor(s.t / 0.36) % 2 === 0; $('#sigL').classList.toggle('on', s.indicator === 'left' && blink); $('#sigR').classList.toggle('on', s.indicator === 'right' && blink);
+    const nt = s.nextTurn; $('#oIc').textContent = nt ? nt.icon || '⬆' : '🏁'; $('#oDist').textContent = nt ? (nt.dist < 1000 ? Math.round(nt.dist / 10) * 10 + ' m' : (nt.dist / 1000).toFixed(1) + ' km') : ''; $('#oTxt').textContent = nt ? nt.text : 'Route done'; $('#oTop').className = 'ov' + (nt && nt.dist < 40 ? ' now' : nt && nt.dist < 150 ? ' soon' : '');
+    const dir = s.voice && s.voice.src === 'direction' ? s.voice : null; $('#oFr').textContent = dir ? '🗣 « ' + dir.text + ' »' : '';
+    const to = $('#oToast'); if (s.toast && !s.paused) { to.style.display = 'block'; to.className = 'ov ' + (s.toast.cls || (s.toast.cat === 'warn' ? 'warn' : '')); to.textContent = (s.toast.cls === 's3' && !/^\s*✗/.test(s.toast.text) ? '✗ ' : '') + s.toast.text; } else to.style.display = 'none';
+    const vo = $('#oVoice'); if (s.voice && !dir) { vo.style.display = 'block'; vo.textContent = '🗣 « ' + s.voice.text + ' »' + (s.voice.muted ? ' (voice was muted)' : ''); } else vo.style.display = 'none';
+    const pz = $('#oPause'); pz.style.display = s.paused ? 'grid' : 'none'; if (s.paused) pz.textContent = '⏸ ' + (s.pauseMsg || 'paused');
+    $('#oMode').innerHTML = `<span class="chip ${s.auto ? 'hot' : ''}">${esc(s.mode)}</span><span class="chip">${s.gear}</span>` + (s.keys.gas ? '<span class="chip key">W gas</span>' : '') + (s.keys.brake ? '<span class="chip key">S brake</span>' : '') + (s.keys.steerLeft ? '<span class="chip key">◀ steer</span>' : '') + (s.keys.steerRight ? '<span class="chip key">steer ▶</span>' : '') +
+      (s.lookDir !== 'ahead' ? `<span class="chip">👀 ${esc(s.lookDir)} ${Math.round(s.lookYaw)}°</span>` : '') + (s.offRoute ? '<span class="chip bad">off route</span>' : '') + (s.keepRightWarning ? '<span class="chip bad">keep right</span>' : '') + (s.loading ? '<span class="chip">loading</span>' : '');
+    $('#time').textContent = mmss(R.t, true) + ' / ' + mmss(R.duration);
+    const nx = EV.find(e => e.t > R.t && !NOISE.has(e.type) && e.type !== 'signal' && e.type !== 'mode'); $('#next').innerHTML = nx ? `next in ${(nx.t - R.t).toFixed(1)} s: ${nx.type === 'toast' ? esc(label(nx)) : label(nx)}` : '';
+    $('#state').innerHTML = [['speed', s.speedKmh + ' km/h'], ['limit', s.limit ? s.limit + ' km/h' : '—'], ['accel', s.accel.toFixed(1) + ' m/s²'], ['route d', Math.round(s.d) + ' m'], ['next turn', nt ? nt.dist + ' m' : '—'], ['indicator', s.indicator], ['mode', s.mode], ['gear', s.gear], ['look', s.lookDir + ' (' + Math.round(s.lookYaw) + '°)'],
+      ['steer', s.steer.toFixed(2)], ['lane pos', s.sideM.toFixed(1) + ' m'], ['off route', s.offRouteM.toFixed(1) + ' m'], ['traffic near', s.traffic.length], ['closest', s.traffic[0] ? s.traffic[0].kind + ' ' + s.traffic[0].dist + ' m' : '—'], ['fps (drive)', s.fps]].map(([k, v]) => `<div><b>${k}</b>${esc(v)}</div>`).join('');
+    drawTimeline(); drawMap(s); drawRadar($('#radar'), s, 45); if (!vOk) drawRadar($('#radarBig'), s, 70);
+    let k = -1; for (let i = 0; i < evRows.length && evRows[i].t <= R.t; i++) k = i; if (k !== curRow || force) { curRow = k; const rows = $('#ev').children; for (let i = 0; i < rows.length; i++) { rows[i].classList.toggle('cur', i === k); rows[i].classList.toggle('past', i < k); } if (k >= 0 && rows[k]) { const el = $('#ev'), r = rows[k]; if (r.offsetTop < el.scrollTop + 20 || r.offsetTop > el.scrollTop + el.clientHeight - 40) el.scrollTop = Math.max(0, r.offsetTop - el.clientHeight / 2); } }
+  }
+  // ---------------- transport ----------------
+  let lastNow = 0;
+  function syncVideo(hard) { if (!vOk) return; const vt = R.t - v0, inside = vt >= 0 && vt <= vDur; if (!inside) { if (!vid.paused) vid.pause(); return; }
+    if (hard || Math.abs(vid.currentTime - vt) > (R.playing ? 0.6 : 0.05)) { try { vid.currentTime = vt; } catch {} } if (vid.playbackRate !== R.speed) vid.playbackRate = R.speed;
+    if (R.playing && vid.paused) vid.play().catch(() => {}); else if (!R.playing && !vid.paused) vid.pause(); }
+  function loop(now) { if (R.playing) { R.t = Math.min(R.duration, R.t + Math.min(0.25, (now - lastNow) / 1000) * R.speed); if (R.t >= R.duration) { R.playing = false; btn(); } syncVideo(false); render(); } lastNow = now; requestAnimationFrame(loop); }
+  const btn = () => { $('#bPlay').textContent = R.playing ? '⏸ Pause' : '▶ Play'; };
+  function seek(t) { R.t = clamp(+t || 0, 0, R.duration); syncVideo(true); if (R.loaded) render(true); return R.loaded ? state(R.t) : null; }
+  function play() { if (R.t >= R.duration - 0.05) R.t = 0; R.playing = true; lastNow = performance.now(); btn(); syncVideo(true); }
+  function pause() { R.playing = false; btn(); syncVideo(true); render(true); }
+  function setSpeed(x) { R.speed = [1, 2, 4].includes(+x) ? +x : 1; for (const b of document.querySelectorAll('#bar [data-s]')) b.classList.toggle('on', +b.dataset.s === R.speed); syncVideo(false); }
+  function issue(dir) { const L = EV.filter(e => (e.cat === 'fault' || e.cat === 'warn') && !NOISE.has(e.type)); const e = dir > 0 ? L.find(x => x.t > R.t + 1.2) : L.slice().reverse().find(x => x.t < R.t - 0.2); if (e) seek(e.t - 1); return e || null; }
+  $('#bPlay').onclick = () => R.playing ? pause() : play(); $('#bPrevF').onclick = () => issue(-1); $('#bNextF').onclick = () => issue(1);
+  $('#bar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.j) seek(R.t + +b.dataset.j); else if (b.dataset.s) setSpeed(b.dataset.s); b.blur(); });
+  addEventListener('keydown', e => { if (!R.loaded || !X || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key;
+    if (k === ' ') { e.preventDefault(); R.playing ? pause() : play(); } else if (k === 'ArrowLeft') { e.preventDefault(); seek(R.t - 5); } else if (k === 'ArrowRight') { e.preventDefault(); seek(R.t + 5); }
+    else if (k === ',') seek(R.t - 0.1); else if (k === '.') seek(R.t + 0.1); else if (k === '1' || k === '2' || k === '4') setSpeed(+k); else if (k === '[') issue(-1); else if (k === ']') issue(1); else if (k === 'Home') seek(0); else if (k === 'End') seek(R.duration); });
+
+  // ---------------- load ----------------
+  async function loadVideo(file) {   // whole file as a Blob: seekable on any server; MediaRecorder files have no duration, so find it once
+    const v = meta.video; try { const r = await fetch(BASE + file, { cache: 'no-store' }); if (!r.ok) throw new Error('http ' + r.status); const b = await r.blob(); vid.src = URL.createObjectURL(b);
+      await new Promise((res, rej) => { vid.onloadedmetadata = res; vid.onerror = () => rej(new Error('cannot decode')); setTimeout(() => rej(new Error('timeout')), 20000); });
+      if (!isFinite(vid.duration)) { await new Promise(res => { const done = () => { vid.removeEventListener('durationchange', chk); res(); }, chk = () => { if (isFinite(vid.duration)) done(); }; vid.addEventListener('durationchange', chk); vid.currentTime = 1e7; setTimeout(done, 8000); }); }
+      vDur = isFinite(vid.duration) ? vid.duration : R.duration - (v.t0 || 0); v0 = v.t0 || 0; vid.currentTime = 0; vid.style.display = ''; vOk = true; R.video = true; R.videoInfo = { file, t0: v0, duration: vDur, w: v.w, h: v.h, fps: v.fps };
+    } catch (e) { console.warn('replay: video not usable', e); R.videoError = String(e.message || e); vOk = false; } }
+  async function showRec() {
+    let r; try { r = await fetch(BASE + recName + '.json', { cache: 'no-store' }); if (!r.ok) throw 0; rec = await r.json(); } catch { $('#msg').innerHTML = `Recording <b>${esc(recName)}</b> not found. <a href="replay.html">All recordings</a>`; R.error = 'not found'; readyRes(R); return; }
+    X = rec.samples; n = X.t.length; meta = rec.meta; FL = meta.flags; meta.turns = meta.turns || []; R.meta = meta; R.duration = n ? X.t[n - 1] : 0;
+    EV = (rec.events || []).slice().sort((a, b) => a.t - b.t); EV.forEach((e, i) => { if (e.type === 'voice') e.category = e.cat || ''; e.cat = classify(e); e.i = i; });   // cat = fault / warn / ok / voice / info; a voice line's own category (examiner-lines.json) moves to .category TR = rec.traffic || [];
+    if (!n) { $('#msg').textContent = 'This recording has no samples.'; R.error = 'empty'; readyRes(R); return; }
+    document.title = 'Replay · ' + meta.route.name; $('#hSub').textContent = `${meta.route.name} · ${new Date(meta.started).toLocaleString()} · ${mmss(R.duration)} · ${(meta.km || 0).toFixed(2)} km · ${meta.name}`;
+    $('#msg').style.display = 'none'; $('#app').style.display = 'grid';
+    if (meta.video && meta.video.file) await loadVideo(meta.video.file); if (!vOk) { $('#radarBig').style.display = ''; $('#noVideo').style.display = 'block'; if (R.videoError) $('#noVideo').textContent = 'video could not be loaded (' + R.videoError + '): top-down view drawn from the telemetry'; }
+    buildMap(); buildEvents(); const S = summary();
+    $('#sum').innerHTML = `<b>${S.faults.length}</b> faults · <b>${S.warnings.length}</b> warnings · <b>${S.ok.length}</b> ok · <b>${S.voice.lines}</b> voice lines (busiest 30 s: ${S.voice.busiest30s.count}) · top speed <b>${S.speed.maxKmh}</b> km/h` +
+      (S.speed.maxOverLimit.kmh > 0 ? ` · max over the limit <b>+${S.speed.maxOverLimit.kmh}</b> km/h at ${mmss(S.speed.maxOverLimit.t)}` : '') + ` · turns signalled <b>${S.signalling.turnsSignalled}/${S.signalling.turnsPassed}</b> · autopilot ${mmss(S.time.autopilotS)} · weather ${esc((meta.settings || {}).weather || '?')}, traffic ${esc((meta.settings || {}).traffic || '?')}` +
+      `<br><span style="color:var(--muted)">Keys: Space play/pause · ←/→ ±5 s · , / . one step · 1 / 2 / 4 speed · [ / ] previous / next issue · click the timeline, the map dots or an event. Console: REPLAY.summary(), REPLAY.state(t), REPLAY.events({ cat: 'fault' })</span>`;
+    Object.assign(R, { seek, play, pause, setSpeed, state, events, summary, nextIssue: () => issue(1), prevIssue: () => issue(-1), raw: rec }); R.loaded = true;
+    seek(+Q.get('t') || 0); requestAnimationFrame(loop); if (Q.get('autoplay') === '1') play(); readyRes(R); }
+  if (recName) showRec(); else showList();
+})();
+</script>
+</body>
+</html>

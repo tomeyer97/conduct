@@ -1,0 +1,18 @@
+[
+ {
+  "name": "20261213-121237-L-A1-N",
+  "json": "20261213-121237-L-A1-N.json",
+  "video": "20261213-121237-L-A1-N.webm",
+  "started": "2026-12-13T11:12:42.202Z",
+  "route": "L-A1-N",
+  "routeName": "A1 north → La Sarraz",
+  "duration": 129.8,
+  "km": 0.103,
+  "samples": 154,
+  "events": 49,
+  "faults": 3,
+  "maxKmh": 66,
+  "ended": "stop",
+  "bytes": 90180
+ }
+]

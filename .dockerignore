@@ -10,3 +10,5 @@
 !data/examiner-lines.json
 !3d/
 !3d/**
+!recordings/
+!recordings/**

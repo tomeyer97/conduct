@@ -68,7 +68,7 @@
     if (window.TRAFFIC) guard0 = window.TRAFFIC.guard;
     const b = $('#bend'); if (b) b.style.display = 'none';
     SIM.setPoseProvider(pose); expD = S.d;
-    document.body.classList.add('free'); SIM.toast('Free steering: A / D steer · W gas · S brake · Backspace = back to the lane · V = on rails', 'ok', 3500); render();
+    document.body.classList.add('free'); SIM.toast('Free steering: A / D steer · W gas · S brake · Backspace = back to the lane · V = on rails', '', 3500); render();
   }
   function leave() {
     if (!active) return; active = false; SIM.setPoseProvider(null); S.v = Math.abs(car.v); car.steer = 0; car.delta = 0;

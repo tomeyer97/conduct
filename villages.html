@@ -44,9 +44,10 @@ ul.combos a{text-decoration:none}
   <p>20 villages. For each one: its <b>gates</b> (the through-roads where the built-up area begins and ends, numbered clockwise from north) and every
   entry → exit combination as a short 3D drive with the examiner's French directions. In the 3D drive: <b>]</b> next combination, <b>[</b> repeat, <b>Shift+V</b> village picker.</p>
   <p>What to practise at every gate: <b>entering</b> — 50 from the name sign (often 30 in the centre), foot ready, priority to the right in the village;
-  <b>leaving</b> — accelerate only after the end-of-village sign, 80 outside. <a href="junctions.html">Who has priority? (junction study page)</a> · <a href="3d/">3D drive</a> · <a href="index.html">Street View trainer</a></p>
+  <b>leaving</b> — accelerate only after the end-of-village sign, 80 outside. <a href="junctions.html">Who has priority? (junction study page)</a> · <a href="3d/">3D drive</a> · <a href="streetview.html">Street View trainer</a> · <a href="./">Menu</a></p>
   <div class="toc" id="toc"></div>
   <div id="calm"></div>
+  <div id="narrow"></div>
   <div id="over"></div>
 </header>
 <main id="list"></main>
@@ -62,6 +63,15 @@ const gname = g => `${g.towards || g.compass} (${g.compass})`;
 const CALM_TXT = { R: 'your lane is blocked: pass left of it, <b>give way to oncoming traffic</b>', L: 'the oncoming lane is blocked: <b>you have priority</b>', C: 'central island: keep right of it' };
 function calmItems(CM, slug) { if (!CM) return []; const out = []; CM.sites.forEach(s => { if (slug && s.slug !== slug) return; for (const u of s.uses) out.push({ s, u }); }); return out; }
 const calmLi = ({ s, u }) => `<li><a href="3d/?calming=${u.route}:${u.d}">▶ Drive it</a> ${esc(s.name)} — route ${u.n} at ${(u.d / 1000).toFixed(2)} km: ${CALM_TXT[u.side]}${s.sign ? ' (sign ' + s.sign + ')' : s.kind === 'island' ? '' : ' (no sign: the blocked side gives way)'} <span class="sg">· ${s.conf >= 0.8 ? 'verified' : 'likely'}: ${esc(s.source)}</span></li>`;
+// narrow: roads too narrow for two cars (3d/narrow.json, tools/narrow-roads.mjs), one 3D drill link per road
+fetch('3d/narrow.json', { cache: 'no-cache' }).then(r => r.json()).then(N => {
+  const el = document.getElementById('narrow'), ids = Object.keys(N.routes), num = id => ids.indexOf(id) + 1, by = {};
+  for (const id of ids) for (const s of N.routes[id]) (by[s.u] = by[s.u] || []).push({ id, s });
+  const roads = Object.values(by).map(L => L.find(x => x.s.first) || L[0]).sort((a, b) => (a.s.cls === 'single' ? 0 : 1) - (b.s.cls === 'single' ? 0 : 1) || num(a.id) - num(b.id) || a.s.d0 - b.s.d0);
+  const li = ({ id, s }) => `<li><a href="3d/?narrow=${id}:${s.d0}">▶ Drive it</a> <b>${s.cls === 'single' ? 'single track' : 'narrow'}</b> ~${s.w} m · ${esc(s.name || 'unnamed road')} <span class="sg">(${esc(s.where)})</span> — route ${num(id)} at ${(s.d0 / 1000).toFixed(2)} km, ${((s.d1 - s.d0) / 1000).toFixed(2)} km long · advised ${s.vmin}–${s.vmax} km/h (limit ${s.lim})${by[s.u].length > 1 ? ` <span class="sg">· also on route${by[s.u].length > 2 ? 's' : ''} ${[...new Set(by[s.u].filter(x => x.id !== id).map(x => num(x.id)))].join(', ')}</span>` : ''}</li>`;
+  const ns = roads.filter(x => x.s.cls === 'single').length;
+  if (el && roads.length) el.innerHTML = `<details><summary><b>Roads too narrow for two cars (${roads.length} roads: ${ns} single track, ${roads.length - ns} narrow without centre line)</b> — <a href="3d/?narrow=single">▶ drill the single-track ones</a> · <a href="3d/?narrow=all">▶ all</a></summary><ul class="combos">${roads.map(li).join('')}</ul>
+    <p class="sg">Rule (OCR art. 4 al. 2): on a road too narrow for two vehicles you must be able to stop within <b>half</b> the distance you can see. When two cars meet: both slow right down and move to the right edge; on a single track one stops — usually the one nearer a passing place / field entrance, on a steep road the one going downhill (art. 9); heavy vehicles have precedence. Usually no sign: it is your judgement. Source: swisstopo swissTLM3D road classes + Street View notes.</p></details>`; }).catch(() => {});
 Promise.all([fetch('3d/villages.json', { cache: 'no-cache' }).then(r => r.json()), fetch('3d/calming.json', { cache: 'no-cache' }).then(r => r.json()).catch(() => null)]).then(([J, CM]) => {
   { const all = calmItems(CM), el = document.getElementById('calm');
     if (el && all.length) el.innerHTML = `<details open><summary><b>Narrowings and islands at village entries (${CM.sites.length} places, ${all.length} passes on the routes)</b> — <a href="3d/?calming=all">▶ drill them all in 3D</a></summary><ul class="combos">${all.map(calmLi).join('')}</ul>

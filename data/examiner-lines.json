@@ -382,5 +382,25 @@
  "narrow_go": [
   "Allez-y, c'est vous qui avez la priorité ici !",
   "Pourquoi vous attendez ? Le rétrécissement est de son côté."
+ ],
+ "nroad_ahead": [
+  "Route étroite. Adaptez votre vitesse à la visibilité.",
+  "Attention, route étroite : soyez prêt à vous arrêter."
+ ],
+ "nroad_fast": [
+  "Trop vite pour ce que vous voyez ! Vous devez pouvoir vous arrêter sur la moitié de la distance visible.",
+  "Sur une route étroite, on ralentit avant les virages sans visibilité !"
+ ],
+ "nroad_meet": [
+  "Ralentissez quand vous croisez ! La route est trop étroite pour passer à cette vitesse !",
+  "Il fallait vous arrêter au bord ! Il ne pouvait pas passer !",
+  "Serrez à droite quand vous croisez quelqu'un !"
+ ],
+ "nroad_good": [
+  "Bien. On croise au pas, bien à droite.",
+  "Voilà. Vous vous êtes arrêté au bord. Correct."
+ ],
+ "nroad_go": [
+  "Il vous attend. Avancez doucement, bien à droite."
  ]
 }

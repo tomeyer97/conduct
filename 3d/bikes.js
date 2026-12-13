@@ -303,7 +303,7 @@
     if (E && T._amb) T._amb.tLead = Math.max(T._amb.tLead, 8);       // no extra car between the learner and the cyclist
     // on the left for no reason (rails): keep right
     leftCool -= dt;
-    if (!fr && !S.auto && side < 0.4 && v > 3 && !E && !(window.CALMING && CALMING.excuse(d)) /* calming: */ && !sameDir().some(a => a.d > d - 8 && a.d < d + 40 && Math.abs(a.P.side - 1.6) < 1.6)) { leftT += dt; if (leftT > 3 && leftCool <= 0) { leftCool = 8; note('warn', 'Keep right: you are in the oncoming lane'); } } else leftT = 0;
+    if (!fr && !S.auto && side < 0.4 && v > 3 && !E && !(window.CALMING && CALMING.excuse(d)) /* calming: */ && !(window.NARROW && NARROW.excuse(d)) /* narrow: centre-right on a narrow road is right */ && !sameDir().some(a => a.d > d - 8 && a.d < d + 40 && Math.abs(a.P.side - 1.6) < 1.6)) { leftT += dt; if (leftT > 3 && leftCool <= 0) { leftCool = 8; note('warn', 'Keep right: you are in the oncoming lane'); } } else leftT = 0;
     BIKES._inOnc = inOnc;
   }
 

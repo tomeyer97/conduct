@@ -3,6 +3,7 @@
 // Lines: ../data/examiner-lines.json (loaded at start). U toggles the examiner (directions stay on K).
 (() => {
   const RULES = [   // fault text (English, from the modules) -> line category
+    [/narrow road.*(blind bend|half of)/i, 'nroad_fast'], [/narrow road|route étroite/i, 'nroad_meet'],   // narrow: roads too narrow for two cars (narrow.js) — first, their texts also contain 'oncoming', 'km/h', 'keep'
     [/narrowing|rétrécissement/i, 'narrow_fault'],   // calming: village-entry narrowing (calming.js) — first, its texts also contain 'oncoming car', 'priority'
     // lights: traffic lights (lights.js) — first, their texts also contain 'stop line', 'merge'…
     [/ran a red light/i, 'light_red'],
@@ -49,6 +50,7 @@
     if (faults.length >= 3 && Math.random() < 0.7) { faults = []; setTimeout(() => { const e = pick('escalate'); if (e && on) VOICE_FR.say(e, true); }, 2600); }
   }
   const WARN_RULES = [   // ⚠ warnings (no colour class) -> line category
+    [/narrow road:.*waits for you/i, 'nroad_go'], [/narrow road:.*you can see/i, 'nroad_fast'], [/route étroite/i, 'nroad_ahead'],   // narrow: (narrow.js)
     [/you have priority at the narrowing/i, 'narrow_go'], [/rétrécissement in \d|narrowing ahead/i, 'narrow_ahead'],   // calming:
     [/priorité de droite in \d|priorité de droite:|again, priorité/i, 'pr_ahead'], [/unsigned junction in|no sign seen|again, (unsigned|side road)/i, 'pr_unsigned'], [/must give way to you/i, 'pr_go'], [/priorité de droite junction entered/i, 'pr_fast'],   // pr: heads-up / tips of prtraffic.js
     [/brake earlier/i, 'brake_late'],
@@ -90,6 +92,7 @@
         else if (/\bok\b/.test(cls) && /road works|temporary red light|flagman/i.test(txt)) { if (!/autopilot/i.test(txt)) say('works_good', false); }   // roadworks: praise at the works
         else if (/\bok\b/.test(cls) && /waited for green/i.test(txt)) { if (!/autopilot/i.test(txt)) say('light_good', false); }   // lights: waited for the green light
         else if (/\bok\b/.test(cls) && /waited behind the cyclist/i.test(txt)) say('patience', false);
+        else if (/\bok\b/.test(cls) && /narrow road/i.test(txt)) { if (!/autopilot/i.test(txt)) say('nroad_good', false); }   // narrow: slowed / stopped at the edge for an oncoming car
         else if (/\bok\b/.test(cls) && /narrowing/i.test(txt)) { if (!/autopilot/i.test(txt)) say('narrow_good', false); }   // calming: waited for the oncoming car at a narrowing   // bikes: patience behind a cyclist gets its own praise
         else if (/\bok\b/.test(cls) && Math.random() < 0.35 && !/autopilot/i.test(txt)) say('good', false);
       }).observe(t, { attributes: true, childList: true, characterData: true, subtree: true });

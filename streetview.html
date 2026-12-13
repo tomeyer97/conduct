@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cossonay Route Trainer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🚗%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="routes.js"></script>
+<script src="advice.js"></script>
+<script src="voice/manifest.js"></script>
+<script src="voice-fr.js"></script>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161920; --panel2: #1f232c; --line: #2a2f3a;
+    --text: #e8eaed; --muted: #9aa3b2; --accent: #4f8cff;
+    --sev3: #ff4d4f; --sev2: #ffb020; --sev1: #9aa3b2; --ok: #2ecc71;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  button { font: inherit; color: inherit; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+  button:hover { border-color: #3a4150; }
+  #app { display: grid; grid-template-columns: 300px 1fr; height: 100dvh; }
+
+  /* ---------- sidebar ---------- */
+  #side { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  #pills { display: flex; gap: 6px; padding: 12px 12px 8px; }
+  #pills button { flex: 1; height: 34px; font-weight: 700; padding: 0; }
+  #pills button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #rname { padding: 2px 14px 10px; border-bottom: 1px solid var(--line); }
+  #rname b { display: block; font-size: 14px; }
+  #rname span { color: var(--muted); font-size: 12px; }
+  #turns { flex: 1; overflow: auto; padding: 6px 6px 12px; min-height: 0; }
+  .turn { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: start; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .turn:hover { background: var(--panel2); }
+  .turn.past { opacity: .4; }
+  .turn.next { background: #22324f; }
+  .num { width: 20px; height: 20px; border-radius: 50%; background: #2f6be0; color: #fff; font: 700 11px/20px system-ui; text-align: center; }
+  .turn .km { color: var(--muted); font-size: 11px; padding-top: 2px; }
+  .turn .hz { grid-column: 2 / 4; font-size: 12px; letter-spacing: 1px; margin-top: -2px; }
+
+  /* ---------- main ---------- */
+  #main { position: relative; min-width: 0; overflow: hidden; }
+  #sv { position: absolute; inset: 0; background: #000; z-index: 0; isolation: isolate; }   /* frames' z-index stays inside */
+  #sv iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; transition: opacity .22s ease; }
+  #sv iframe.show { opacity: 1; }
+  #spin { position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; z-index: 2;
+    border: 3px solid rgba(255,255,255,.25); border-top-color: #fff; animation: spin .8s linear infinite; display: none; pointer-events: none; }
+  #spin.on { display: block; }
+  #toast { position: absolute; top: 50%; left: 50%; transform: translate(-50%, 30px); background: rgba(0,0,0,.8); padding: 6px 12px; border-radius: 8px;
+    font-size: 13px; z-index: 3; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #toast.on { opacity: 1; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #shield { position: absolute; inset: 0 0 52px 0; cursor: pointer; }
+
+  #speed { position: absolute; bottom: 70px; left: 14px; width: 64px; height: 64px; border-radius: 50%; background: #fff; border: 7px solid #e3141b;
+    color: #111; font: 800 25px/50px system-ui; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.45); z-index: 4; transition: transform .2s; }
+  #speed.flash { animation: flash 1.2s ease 2; }
+  @keyframes flash { 50% { transform: scale(1.25); box-shadow: 0 0 0 8px rgba(227,20,27,.35); } }
+  #speedNext { position: absolute; bottom: 140px; left: 6px; width: 80px; text-align: center; font-size: 12px; font-weight: 600;
+    background: rgba(0,0,0,.65); border-radius: 6px; padding: 2px 4px; z-index: 4; display: none; }
+
+  #banner { position: absolute; top: 14px; left: 96px; right: 96px; margin: 0 auto; max-width: 640px; z-index: 4;
+    background: rgba(15,17,21,.93); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+  #banner.soon { border-color: var(--sev2); }
+  #banner.now { border-color: var(--sev3); }
+  #mrow { display: flex; gap: 12px; align-items: center; }
+  #mIc { font-size: 30px; width: 36px; text-align: center; }
+  #mDist { font-size: 22px; font-weight: 800; white-space: nowrap; }
+  #mTxt { font-size: 16px; font-weight: 600; flex: 1; min-width: 0; }
+  #mSub { margin: 2px 0 0 48px; font-size: 13px; color: #c9d1dc; }
+  #mSub:empty, #frLine:empty { display: none; }
+  #frLine { margin: 3px 0 0 48px; font-size: 14px; font-style: italic; color: #9fd0ff; }
+  #mSub.s3 { color: #ff8a8c; font-weight: 600; } #mSub.s2 { color: #ffc861; }
+  #chips { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+  #chips:empty { display: none; }
+  .chip { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 4px 8px; border-radius: 7px; background: var(--panel2); border-left: 4px solid var(--sev1); }
+  .chip.s2 { border-left-color: var(--sev2); }
+  .chip.s3 { border-left-color: var(--sev3); background: #3a1618; font-weight: 600; }
+  .chip .cd { color: #fff; font-weight: 700; font-size: 12px; white-space: nowrap; min-width: 42px; }
+
+  #coach { position: absolute; bottom: 66px; left: 96px; right: calc(min(300px, 22vw) + 28px); max-width: 620px; z-index: 4;
+    display: flex; gap: 12px; align-items: center; background: rgba(15,17,21,.9); border: 1px solid var(--line); border-left: 4px solid #4f8cff;
+    border-radius: 12px; padding: 8px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #coach.s2 { border-left-color: var(--sev2); } #coach.s3 { border-left-color: var(--sev3); }
+  #coach.quiet { opacity: .8; } #coach.quiet #cLook, #coach.quiet #cAoi { display: none; }
+  #coach .ck { text-align: center; min-width: 56px; } #coach .ck b { display: block; font-size: 16px; line-height: 1.1; white-space: nowrap; color: #c9d1dc; }
+  #coach .ck small { color: var(--muted); font-size: 10px; }
+  #cDo { font-size: 14px; font-weight: 600; } #cLook { font-size: 13px; color: #c9d1dc; } #cLook:empty, #cAoi:empty { display: none; }
+  #cAoi { font-size: 12px; color: #ffc861; margin-top: 2px; }
+  #look { position: absolute; top: 0; bottom: 52px; width: 160px; display: none; pointer-events: none; z-index: 3;
+    font: 700 13px system-ui; color: #fff; align-items: flex-end; padding: 0 0 140px; }
+  #look.l { left: 0; background: linear-gradient(90deg, rgba(79,140,255,.55), transparent); justify-content: flex-start; padding-left: 8px; }
+  #look.r { right: 0; background: linear-gradient(270deg, rgba(79,140,255,.55), transparent); justify-content: flex-end; padding-right: 8px; }
+  #hint { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.75); padding: 8px 14px;
+    border-radius: 999px; font-size: 13px; pointer-events: none; z-index: 3; transition: opacity .6s; white-space: nowrap; }
+
+  #map { position: absolute; right: 14px; bottom: 66px; width: min(300px, 22vw); height: min(220px, 26vh); border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--line); box-shadow: 0 8px 30px rgba(0,0,0,.4); z-index: 5; }
+  #map.big { width: calc(100% - 28px); height: calc(100% - 80px); bottom: 66px; z-index: 8; }
+  #mapClose { position: absolute; top: 10px; right: 10px; z-index: 1000; display: none; padding: 6px 12px; background: #fff; color: #111; font-weight: 700; }
+  #map.big #mapClose { display: block; }
+  .me div { width: 26px; height: 26px; transform-origin: 50% 50%; filter: drop-shadow(0 0 2px rgba(0,0,0,.6));
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Cpath d='M13 1 L23 24 L13 18 L3 24 Z' fill='%23ff3b30' stroke='white' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .mk { background: #2f6be0; color: #fff; border-radius: 50%; font: 700 10px/18px system-ui; text-align: center; border: 1px solid #fff; }
+  .leaflet-control-attribution { font-size: 9px !important; line-height: 1.2; }
+  #mapBar { position: absolute; top: 6px; left: 6px; z-index: 1000; display: flex; gap: 4px; }
+  #mapGrip { background: rgba(15,17,21,.85); color: #e8eaed; font: 600 11px/24px system-ui; padding: 0 8px; border-radius: 6px; cursor: grab; user-select: none; }
+  #mapPop { height: 24px; padding: 0 7px; font-size: 13px; background: rgba(15,17,21,.85); }
+  #map.big #mapBar { top: 10px; left: 10px; }
+  #map.dragging { outline: 2px dashed #4f8cff; opacity: .7; }
+  .hzm { font-size: 13px; line-height: 16px; text-align: center; filter: drop-shadow(0 0 1px #000); }
+
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; background: rgba(15,17,21,.96); border-top: 1px solid var(--line);
+    display: flex; align-items: center; gap: 8px; padding: 0 10px; z-index: 9; }
+  #bar button { height: 36px; min-width: 40px; padding: 0 10px; }
+  #bPlay.on { background: var(--ok); color: #000; border-color: var(--ok); }
+  #prog { flex: 1; height: 20px; position: relative; cursor: pointer; min-width: 60px; }
+  #prog .track { position: absolute; left: 0; right: 0; top: 7px; height: 6px; background: var(--line); border-radius: 3px; }
+  #prog .fill { position: absolute; left: 0; top: 7px; height: 6px; background: var(--accent); border-radius: 3px; }
+  #prog .tk { position: absolute; top: 4px; width: 2px; height: 12px; background: #6c7a96; }
+  #prog .dz { position: absolute; top: 6px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--sev3); }
+  #pos { color: var(--muted); font-size: 12px; white-space: nowrap; min-width: 82px; text-align: right; }
+  .kh { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px;
+    font: 600 11px/18px ui-monospace, monospace; color: var(--text); }
+
+  #help { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; place-items: center; z-index: 20; padding: 16px; }
+  #help.show { display: grid; }
+  #help .card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; max-width: 460px; width: 100%; }
+  #help h2 { margin: 0 0 12px; font-size: 18px; padding-right: 30px; }
+  #help table { border-collapse: collapse; width: 100%; }
+  #help td { padding: 4px 6px; vertical-align: top; }
+  #help td:first-child { white-space: nowrap; }
+  #help .small { color: var(--muted); font-size: 12px; margin-top: 12px; }
+  #help .go { margin-top: 14px; width: 100%; height: 42px; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  #help .x { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; padding: 0; }
+  .touch-only { display: none; }
+
+  /* ---------- phones / small windows ---------- */
+  @media (max-width: 820px), (max-height: 500px) {
+    #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    #side { border-right: 0; border-bottom: 1px solid var(--line); }
+    #pills { padding: 8px; }
+    #rname { display: none; }
+    #turns { display: none; position: fixed; inset: 52px 0 52px 0; background: var(--panel); z-index: 12; }
+    #app.list #turns { display: block; }
+    #banner { left: 8px; right: 8px; top: 8px; padding: 6px 10px; }
+    #mTxt { font-size: 14px; } #mDist { font-size: 18px; } #mIc { font-size: 24px; width: 28px; }
+    #bar { gap: 5px; padding: 0 6px; } #bar button { min-width: 34px; padding: 0 7px; } #pos { min-width: 0; font-size: 11px; }
+    #speed { bottom: 62px; left: 8px; width: 52px; height: 52px; border-width: 6px; font-size: 20px; line-height: 40px; }
+    #speedNext { bottom: 118px; left: 0; width: 68px; }
+    #map { width: 130px; height: 110px; right: 8px; bottom: 62px; }
+    #map.big { width: calc(100% - 16px); height: calc(100% - 70px); }
+    #hint { display: none; }
+    #mapBar { display: none; }
+    #coach { left: 66px; right: 146px; bottom: 60px; padding: 5px 8px; gap: 8px; } #coach .ck { min-width: 40px; } #coach .ck b { font-size: 15px; }
+    #cDo { font-size: 12px; } #cLook { font-size: 11px; } #cAoi { display: none; }
+    #pills { gap: 4px; padding: 6px; } #pills button { height: 30px; }
+    #map .leaflet-control-attribution { display: none; } #map.big .leaflet-control-attribution { display: block; }
+    .touch-only { display: inline-block; }
+  }
+  @media (max-height: 500px) {
+    #pills { padding: 6px 8px; } #pills button { height: 30px; }
+    #turns { inset: 44px 0 52px 0; }
+    #chips .chip:nth-child(2) { display: none; }
+    #banner { max-width: 560px; }
+    #map { height: 96px; width: 140px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div id="pills" role="tablist" aria-label="Routes"></div>
+    <div id="rname"></div>
+    <div id="turns"></div>
+  </aside>
+  <main id="main">
+    <div id="sv"></div>
+    <div id="spin"></div>
+    <div id="toast"></div>
+    <div id="shield" title="Click to drive forward"></div>
+    <div id="speed" title="Speed limit">–</div>
+    <div id="speedNext"></div>
+    <div id="banner"><div id="mrow"><div id="mIc"></div><div id="mDist"></div><div id="mTxt"></div></div><div id="mSub"></div><div id="frLine"></div><div id="chips"></div></div>
+    <div id="coach" style="display:none"><div class="ck"><small>aim</small><b id="cKeep"></b><small>km/h</small></div>
+      <div class="ct"><div id="cDo"></div><div id="cLook"></div><div id="cAoi"></div></div></div>
+    <div id="look"></div>
+    <div id="hint" style="display:none">Click or press <b>W</b> to drive · drag or <b>A</b>/<b>D</b> to look around</div>
+    <div id="map"><button id="mapClose">✕ Close map</button><div id="mapBar"><span id="mapGrip" draggable="true" title="Drag me off this window to open the map in its own window (e.g. on a second screen)">⠿ drag out</span><button id="mapPop" title="Open the map in its own window">⧉</button></div></div>
+    <div id="bar">
+      <button id="bBack" title="Back (S)">◀</button>
+      <button id="bFwd" title="Forward (W)">▶</button>
+      <button id="bPlay" title="Autoplay (Space)">⏩ Auto</button>
+      <div id="prog" title="Click to jump" role="slider" aria-label="Position on route"><div class="track"></div><div class="fill"></div></div>
+      <span id="pos"></span>
+      <button id="bList" class="touch-only" title="Turn list" aria-label="Turn list">☰</button>
+      <button id="bMap" title="Whole route on the map (M)" aria-label="Map">🗺</button>
+      <button id="bHelp" title="Keys (?)">?</button>
+    </div>
+  </main>
+</div>
+<div id="help" role="dialog" aria-modal="true" aria-label="How to use"><div class="card">
+  <button class="x" aria-label="Close">✕</button>
+  <h2>Practise the exam routes from the TCS</h2>
+  <table>
+    <tr><td><kbd>W</kbd> / click</td><td>Drive forward (hold <kbd>W</kbd> to keep going)</td></tr>
+    <tr><td><kbd>S</kbd></td><td>Back</td></tr>
+    <tr><td><kbd>A</kbd> <kbd>D</kbd> / drag</td><td>Look left / right (<kbd>Q</kbd> <kbd>E</kbd> = fully, for checks at stops) · <kbd>R</kbd> look ahead / reload a black view</td></tr>
+    <tr><td><kbd>N</kbd> <kbd>B</kbd></td><td>Next / previous turn · <kbd>Space</kbd> autoplay (<kbd>+</kbd> <kbd>−</kbd> speed) · <kbd>M</kbd> map · <kbd>C</kbd> coach on/off · <kbd>K</kbd> French voice · <kbd>1</kbd>–<kbd id="hN">7</kbd> route</td></tr>
+  </table>
+  <div class="small"><a href="junctions.html" target="_blank" rel="noopener" style="color:#8ab4f8;font-weight:600">Who has priority at every junction (checked on Street View) →</a></div>
+  <div class="small"><a href="villages.html" target="_blank" rel="noopener" style="color:#8ab4f8;font-weight:600">Every village on the instructor's list: all entries and exits →</a></div>
+  <div class="small">Red ring = speed limit. Red/amber notes under the instruction = stops, priority to the right, crossings, schools… coming up.
+    Likely routes, not official ones; Street View can be a few years old, so trust the real signs.</div>
+  <div class="small"><a href="./" style="color:#8ab4f8;font-weight:600">← Menu: switch to 3D driving or pick another route</a></div>
+  <button class="go">Start driving</button>
+</div></div>
+
+<script>
+(() => {
+  const R = window.ROUTES || [];
+  const $ = s => document.querySelector(s);
+  if (!R.length) { document.body.innerHTML = '<p style="padding:20px">routes.js missing: run <code>node build-routes.mjs && node annotate.mjs</code></p>'; return; }
+  const toRad = d => d * Math.PI / 180, toDeg = r => r * 180 / Math.PI;
+  const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+                  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+  function dist(a, b) { const R0 = 6371000, dLat = toRad(b[1] - a[1]), dLon = toRad(b[0] - a[0]);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a[1])) * Math.cos(toRad(b[1])) * Math.sin(dLon / 2) ** 2; return 2 * R0 * Math.asin(Math.sqrt(h)); }
+  function bearing(a, b) { const y = Math.sin(toRad(b[0] - a[0])) * Math.cos(toRad(b[1]));
+    const x = Math.cos(toRad(a[1])) * Math.sin(toRad(b[1])) - Math.sin(toRad(a[1])) * Math.cos(toRad(b[1])) * Math.cos(toRad(b[0] - a[0]));
+    return (toDeg(Math.atan2(y, x)) + 360) % 360; }
+  const fmtD = m => m < 1000 ? `${Math.max(0, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+  // ---------- route preparation ----------
+  function prep(r) {
+    if (r._cum) return;
+    const L = r.line, cum = [0];
+    for (let i = 1; i < L.length; i++) cum.push(cum[i - 1] + dist(L[i - 1], L[i]));
+    r._cum = cum; r._len = cum[cum.length - 1];
+    // one entry per real decision: drop the on-ramp before a merge, near-duplicates < 60 m apart, and the arrival right after the last turn
+    const raw = r.steps.filter(s => s.type !== 'depart'), turns = [];
+    raw.forEach((s, k) => {
+      const prev = turns[turns.length - 1], nx = raw[k + 1];
+      if (s.type === 'on ramp' && nx && nx.type === 'merge' && nx.d - s.d < 800) { nx._ramp = s.d; s._merge = nx; }
+      if (prev && s.d - prev.d < 40 && /turn|end of road/.test(prev.type) && /turn|end of road/.test(s.type) && !prev.exit && !s.exit) { turns[turns.length - 1] = s; return; }
+      if (prev && s.d - prev.d < 60 && (s.mod === 'straight' || s.type === 'fork' || s.type === 'continue' || s.type === 'arrive' || (road(s) && road(s) === road(prev)))) return;
+      turns.push(s);
+    });
+    r.turns = turns;
+    // motorway stretches (merge → off ramp): bigger steps there
+    r._mw = []; let m0 = null;
+    for (const s of r.turns) { if (s.type === 'merge' && /A\d/.test(s.ref)) m0 = s.d; if (s.type === 'off ramp' && m0 != null) { r._mw.push([m0, s.d]); m0 = null; } }
+    r.labels = (r.labels || []).slice().sort((a, b) => a.d - b.d);
+    r.speed = r.speed || [];
+  }
+  function pointAt(r, d) { const L = r.line, c = r._cum; d = Math.max(0, Math.min(d, r._len));
+    let lo = 0, hi = c.length - 1; while (lo < hi - 1) { const m = (lo + hi) >> 1; if (c[m] <= d) lo = m; else hi = m; }
+    const t = (d - c[lo]) / ((c[hi] - c[lo]) || 1); return [L[lo][0] + (L[hi][0] - L[lo][0]) * t, L[lo][1] + (L[hi][1] - L[lo][1]) * t]; }
+  const onMotorway = (r, d) => r._mw.some(([a, b]) => d > a + 50 && d < b - 700);
+  const nextTurn = (r, d) => r.turns.find(t => t.d > d + 2);
+  // Samples: small steps near turns, normal in between, big on the motorway; always one "at the line" just before a turn.
+  const BAD_PANOS = [[6.508262, 46.618733, 30]];   // [lon, lat, radius m]: indoor 360° shots (wine shop at the Route de Dizy roundabout)
+  function samples(r) {
+    const out = []; let d = 0;
+    while (d < r._len) {
+      out.push(d);
+      const nt = nextTurn(r, d), toTurn = nt ? nt.d - d : Infinity;
+      let step = onMotorway(r, d) ? 60 : toTurn < 70 ? 10 : 20;
+      if (nt && d < nt.d - 6 && d + step > nt.d - 4) step = Math.max(2, nt.d - 4 - d);   // stop at the line
+      d += step;
+    }
+    out.push(r._len);
+    return out.map(d => {
+      const p = pointAt(r, d), nt = nextTurn(r, d - 0.5);
+      // approaching a turn (≤ 25 m): keep facing the way you came in, so the look keys check left/right of the junction
+      const h = nt && nt.d - d <= 25 && d >= 15 ? bearing(pointAt(r, d - 15), p)
+        : d + 20 <= r._len ? bearing(p, pointAt(r, d + 20)) : bearing(pointAt(r, d - 20), p);
+      return { d, p, h };
+    }).map((x, k, all) => {   // inside a bad-pano zone: keep the image of the last good position (heading still updates)
+      if (!BAD_PANOS.some(([lo, la, rad]) => dist(x.p, [lo, la]) < rad)) return x;
+      for (let j = k - 1; j >= 0; j--) if (!BAD_PANOS.some(([lo, la, rad]) => dist(all[j].p, [lo, la]) < rad)) return { ...x, img: all[j].p };
+      return x;
+    });
+  }
+
+  // ---------- words ----------
+  const ORD = { 1: '1st', 2: '2nd', 3: '3rd', 4: '4th', 5: '5th' };
+  const ARROW = { left: '⬅', right: '➡', 'slight left': '↖', 'slight right': '↗', 'sharp left': '↰', 'sharp right': '↱', straight: '⬆', uturn: '⤺' };
+  const ICON = { stop: '🛑', give_way: '🔻', priority_right: '⚠️', junction: '⚠️', roundabout: '🔄', lane: '↱', sign: '🪧', crossing: '🚶',
+    school: '🏫', hazard: '⚠️', motorway: '🛣', note: 'ℹ️', bus: '🚌', signals: '🚦', level_crossing: '🚂', calming: '〰️', camera: '📷' };
+  function road(s) { if (s.name) return s.name; const ref = s.ref ? s.ref.split(';')[0].trim() : ''; return /^\d+$/.test(ref) ? 'route ' + ref : ref; }
+  function describe(s, r) {
+    const k = r.turns.indexOf(s), nxt = r.turns[k + 1];
+    const ahead = r.turns.slice(k + 1).find(t => road(t) && t.d - s.d < 3000);
+    const target = road(s) || (s.dest ? s.dest.split(',')[0] : '') || (ahead ? road(ahead) : '');
+    const onto = target ? ` → ${target}` : '';
+    let ic = ARROW[s.mod] || '⬆', txt;
+    switch (s.type) {
+      case 'end of road': {
+        ic = s.stop ? '🛑' : ic; txt = `${s.stop ? 'STOP, then turn' : 'End of road: turn'} ${s.mod}${onto}`; break; }
+      case 'roundabout': case 'rotary': case 'roundabout turn':
+        ic = '🔄';
+        txt = s.exit ? `Roundabout: ${ORD[s.exit] || s.exit + 'th'} exit${onto}`
+          : s.mod === 'straight' ? `Roundabout: straight across${onto}` : /left/.test(s.mod) ? `Roundabout: exit left (go round)${onto}` : `Roundabout: 1st exit (right)${onto}`; break;
+      case 'merge': {
+        ic = '🛣'; const h = bearing(pointAt(r, s.d), pointAt(r, s.d + 300));
+        txt = s._ramp != null ? 'Merge onto the A1' : `Join the A1 towards ${h > 270 || h < 90 ? 'Yverdon' : 'Lausanne'}`; break; }
+      case 'on ramp': { ic = '↗'; const mg = s._merge; const h = mg ? bearing(pointAt(r, mg.d), pointAt(r, mg.d + 300)) : null;
+        txt = `Take the A1 ramp${h != null ? ' → ' + (h > 270 || h < 90 ? 'Yverdon' : 'Lausanne') : ''}`; break; }
+      case 'off ramp': ic = '↗'; txt = `Exit${s.dest ? ' ' + s.dest.split(',')[0] : ''}`; break;
+      case 'fork': txt = `Keep ${/left/.test(s.mod) ? 'left' : 'right'}${onto}`; break;
+      case 'arrive': ic = '🏁'; txt = 'Back at the TCS: park'; break;
+      case 'continue': txt = s.mod === 'straight' ? `Continue${onto}` : `Keep ${s.mod.replace('slight ', '')}${onto}`; break;
+      default: txt = s.stop ? `STOP, then turn ${s.mod.replace('slight ', '')}${onto}` : s.mod === 'straight' ? `Straight on${onto}` : `Turn ${s.mod.replace('slight ', 'slightly ')}${onto}`; if (s.stop) ic = '🛑';
+    }
+    return { ic, txt };
+  }
+  function tipFor(s) {
+    if (s.stop) return '';
+    switch (s.type) {
+      case 'roundabout': case 'rotary': case 'roundabout turn':
+        return s.exit === 1 || (!s.exit && /right/.test(s.mod)) ? 'Signal right on approach · give way to traffic on the roundabout'
+          : `Give way on entry · signal right after passing exit ${s.exit ? s.exit - 1 : 'before yours'}`;
+      case 'on ramp': return 'Signal right · follow the green motorway sign';
+      case 'merge': return 'Speed up on the ramp · signal left · mirror + blind spot · merge';
+      case 'off ramp': return 'Signal right early · move to the exit lane · brake on the ramp, not before';
+      case 'arrive': return '';
+    }
+    if (/left/.test(s.mod)) return 'Signal · keep to the centre · give way to oncoming traffic';
+    if (/right/.test(s.mod)) return 'Signal · blind spot for bikes · keep right';
+    return '';
+  }
+  const approachOf = s => s.type === 'off ramp' ? 600 : s.type === 'merge' ? (s._ramp != null ? 150 : 300) : s.type === 'on ramp' ? 120 : 60;
+
+  // ---------- state ----------
+  let ri = Math.min(store.get('ri', 0), R.length - 1), r, S = [], i = 0, look = 0;
+  let playing = false, playMs = store.get('playMs', 800), playT = null, bigMap = false;
+
+  // ---------- Street View: current frame + 2 preloaded ahead (memory-bounded) ----------
+  const sv = $('#sv'), pool = new Map(); let made = 0;
+  const svUrl = (p, h) => `https://www.google.com/maps/embed?origin=mfe&pb=!6m7!1m6!2m2!1d${p[1].toFixed(6)}!2d${p[0].toFixed(6)}!3f${h.toFixed(1)}!4f-3!5f0.78`;
+  function frameFor(key, url) {
+    let f = pool.get(key);
+    if (!f) { if (++made > 220) { store.set('pos:' + r.id, S[i].d); store.set('resume', { look, playing }); location.reload(); } f = document.createElement('iframe'); f.onload = () => setTimeout(() => { f.dataset.ok = 1; if (f === want) swapTo(f); }, 450); f.src = url; f.tabIndex = -1; f.title = 'Street View'; sv.appendChild(f); pool.set(key, f); }
+    return f;
+  }
+  // Double-buffered: the picture on screen stays until the next one has loaded and painted, then crossfades (no black flash).
+  let shown = null, want = null, z = 1, giveUp = null;
+  function swapTo(f) {
+    if (f === shown) return;
+    clearTimeout(giveUp); $('#spin').classList.remove('on');
+    f.style.zIndex = ++z; f.classList.add('show');
+    const old = shown; shown = f;
+    if (old) setTimeout(() => { if (old !== shown) old.classList.remove('show'); prune(); }, 260); else prune();
+  }
+  function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3500); }
+  function reloadView() {   // Google sometimes answers 503 and leaves a black frame: rebuild the current one
+    if (shown) { for (const [k, f] of pool) if (f === shown) pool.delete(k); shown.remove(); shown = null; }
+    want = null; showView();
+  }
+  function prune() { for (const [k, f] of pool) if (!keepKeys.has(k) && f !== shown && f !== want) { f.remove(); pool.delete(k); } }
+  let keepKeys = new Set();
+  function showView() {
+    const s = S[i], h = (s.h + look + 360) % 360, key = `${ri}:${i}:${Math.round(h)}`;
+    const cur = frameFor(key, svUrl(s.img || s.p, h)); keepKeys = new Set([key]); want = cur;
+    for (const j of [i + 1, i + 2, i - 1]) { if (j < 0 || j >= S.length) continue; const k = `${ri}:${j}:${Math.round(S[j].h)}`; keepKeys.add(k); frameFor(k, svUrl(S[j].img || S[j].p, S[j].h)); }   // ahead AND behind, so S is instant too
+    if (cur.dataset.ok || !shown) { swapTo(cur); return; }
+    $('#spin').classList.add('on'); prune();
+    clearTimeout(giveUp); giveUp = setTimeout(() => { if (want === cur) { swapTo(cur); if (playing) setPlay(false); toast(playing ? 'Street View stopped loading (Google limit?) · autoplay paused · wait a bit, then R' : 'Street View is slow here · press R to reload the view'); } }, 4000);   // never wait forever
+  }
+
+  // ---------- map ----------
+  const map = L.map('map', { zoomControl: false }).setView([46.622, 6.508], 14);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  const me = L.marker([46.62, 6.5], { icon: L.divIcon({ className: 'me', html: '<div></div>', iconSize: [26, 26] }), zIndexOffset: 1000 }).addTo(map);
+  let routeLine, doneLine, marks = L.layerGroup().addTo(map), follow = true;
+  map.on('dragstart', () => follow = false);
+  $('#mapClose').onclick = e => { e.stopPropagation(); setBig(false); };
+
+  // ---------- UI ----------
+  $('#pills').innerHTML = R.map((rt, k) => `<button role="tab" data-k="${k}" title="${esc(rt.name)}">${k + 1}</button>`).join('');
+  $('#pills').querySelectorAll('button').forEach(b => b.onclick = () => { setPlay(false); selectRoute(+b.dataset.k); });
+  $('#hN').textContent = R.length;
+
+  function hazardsBetween(a, b) {
+    const seen = new Set();
+    return r.labels.filter(l => l.sev >= 2 && l.d > a && l.d <= b + 5)
+      .filter(l => { const k = ICON[l.kind] || '⚠️'; if (seen.has(k)) return false; seen.add(k); return true; })
+      .map(l => `<span title="${esc(l.text)}">${ICON[l.kind] || '⚠️'}</span>`).join('');
+  }
+  function renderTurns() {
+    let prev = 0;
+    $('#turns').innerHTML = r.turns.map((s, k) => { const d = describe(s, r), hz = hazardsBetween(prev, s.d); prev = s.d;
+      return `<div class="turn" role="button" tabindex="0" data-k="${k}"><div class="num">${k + 1}</div><div>${d.ic} ${esc(d.txt)}</div><div class="km">${(s.d / 1000).toFixed(1)}</div></div>`; }).join('');
+    $('#turns').querySelectorAll('.turn').forEach(el => { el.onclick = () => { jumpToTurn(+el.dataset.k); $('#app').classList.remove('list'); };
+      el.onkeydown = e => { if (e.key === 'Enter') { e.stopPropagation(); el.click(); } }; });
+  }
+  function renderProg() {
+    const p = $('#prog'); p.querySelectorAll('.tk,.dz').forEach(e => e.remove());
+    for (const s of r.turns) { const t = document.createElement('div'); t.className = 'tk'; t.style.left = (100 * s.d / r._len) + '%'; p.appendChild(t); }
+    for (const l of r.labels.filter(l => l.sev >= 3)) { const t = document.createElement('div'); t.className = 'dz'; t.title = l.text; t.style.left = (100 * l.d / r._len) + '%'; p.appendChild(t); }
+  }
+
+  function selectRoute(k, keepD) {
+    if (!R[k]) return;
+    ri = k; r = R[k]; prep(r); store.set('ri', ri);
+    for (const f of pool.values()) f.remove(); pool.clear(); shown = null; want = null;
+    S = samples(r); i = nearestIdx(keepD ?? store.get('pos:' + r.id, 0)); look = 0;
+    $('#pills').querySelectorAll('button').forEach((b, j) => { b.classList.toggle('on', j === k); b.setAttribute('aria-selected', j === k); });
+    $('#rname').innerHTML = `<b>${esc(r.name)}</b><span>${(r._len / 1000).toFixed(1)} km · ~${r.min} min · ${r.turns.length} turns</span>`;
+    renderTurns(); renderProg();
+    if (routeLine) map.removeLayer(routeLine); if (doneLine) map.removeLayer(doneLine);
+    routeLine = L.polyline(r.line.map(c => [c[1], c[0]]), { color: '#2f6be0', weight: 6, opacity: .9 }).addTo(map);
+    routeLine.on('click', e => { let b = 0, bd = Infinity; S.forEach((s, j) => { const dd = dist(s.p, [e.latlng.lng, e.latlng.lat]); if (dd < bd) { bd = dd; b = j; } }); moveTo(b); setBig(false); });
+    doneLine = L.polyline([], { color: '#8a94a6', weight: 6, opacity: .95 }).addTo(map);
+    marks.clearLayers();
+    r.labels.filter(l => l.sev >= 3).forEach(l => { const p = pointAt(r, l.d);
+      L.marker([p[1], p[0]], { icon: L.divIcon({ className: 'hzm', html: ICON[l.kind] || '⚠️', iconSize: [16, 16] }), title: l.text }).addTo(marks); });
+    r.turns.forEach((s, n) => L.marker([s.loc[1], s.loc[0]], { icon: L.divIcon({ className: 'mk', html: n + 1, iconSize: [18, 18] }), zIndexOffset: 500 })
+      .on('click', () => { jumpToTurn(n); setBig(false); }).addTo(marks));
+    if (bigMap) map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+    follow = true; lastSpeed = null; update(); sendRoute(); sendPos();
+  }
+  const nearestIdx = d => { let b = 0; for (let j = 0; j < S.length; j++) if (Math.abs(S[j].d - d) < Math.abs(S[b].d - d)) b = j; return b; };
+  const approachPoint = n => { const s = r.turns[n], prev = r.turns[n - 1];   // never before the previous turn
+    return Math.max(0, s.d - approachOf(s), prev ? Math.min(prev.d + 8, s.d - 6) : 0); };
+  function approachIdx(n) { const d = approachPoint(n); let j = nearestIdx(d); if (S[j].d < d - 1 && j < S.length - 1) j++; return j; }
+  function jumpToTurn(n) { if (!r.turns[n]) return; moveTo(approachIdx(n)); }
+  function moveTo(j) { const nj = Math.max(0, Math.min(S.length - 1, j)); if (window.VOICE_FR && S[i] && Math.abs(S[nj].d - S[i].d) > 150) VOICE_FR.reset(S[nj].d, r.turns); i = nj; look = 0; follow = true; update(); }
+
+  // ---------- per-frame coaching (advice.js, keyed by position + heading) ----------
+  const ADV = window.ADVICE && window.ADVICE.pts && window.ADVICE.pts.length ? window.ADVICE : null, advGrid = new Map();
+  const gk = (la, lo) => `${Math.round(la * 1500)}:${Math.round(lo * 1000)}`;
+  if (ADV) for (const q of ADV.pts) { const k = gk(q[0], q[1]); if (!advGrid.has(k)) advGrid.set(k, []); advGrid.get(k).push(q); }
+  let coachOn = store.get('coach', true);
+  const AOI_IC = { crossing: '🚶', school: '🏫', bus: '🚌', junction: '⚠️', priority_right: '⚠️', stop: '🛑', give_way: '🔻', roundabout: '🔄',
+    cyclists: '🚲', parked: '🅿️', driveway: '↪', narrow: '↔', bend: '↪', sign: '🪧', motorway: '🛣', other: '•' };
+  function adviceAt(p, h, h100) {   // h100: where THIS route goes next (heading to the point 100 m ahead)
+    if (!ADV) return null; const a = Math.round(p[1] * 1500), b = Math.round(p[0] * 1000); let best = null, bd = 35;
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (const q of advGrid.get(`${a + x}:${b + y}`) || []) {
+      const dh = Math.abs(((q[2] - h) % 360 + 540) % 360 - 180); if (dh > 45) continue;
+      if (h100 != null && q[4] >= 0 && Math.abs(((q[4] - h100) % 360 + 540) % 360 - 180) > 35) continue;   // advice written for a route that turns elsewhere
+      const dd = dist(p, [q[1], q[0]]) + dh / 6; if (dd < bd) { bd = dd; best = q; } }
+    return best ? ADV.ranges[best[3]] : null;
+  }
+  function renderCoach(s) {
+    const nt = r.turns.find(t => t.d > s.d + 2), pt = [...r.turns].reverse().find(t => t.d <= s.d + 2);
+    const atStop = (nt && nt.stop && nt.d - s.d <= 40) || (pt && pt.stop && s.d - pt.d < 20);   // the banner owns the STOP moment
+    const c = $('#coach'), a = coachOn && !atStop ? adviceAt(s.p, s.h, bearing(pointAt(r, s.d), pointAt(r, Math.min(s.d + 100, r._len)))) : null;
+    if (!a) { c.style.display = 'none'; return; }
+    c.style.display = ''; c.className = (a.quiet ? 'quiet ' : '') + 's' + a.sev;
+    $('#cKeep').textContent = /^0\b/.test(String(a.keep)) ? 'STOP' : a.keep; if (!hintGone) { hintGone = true; $('#hint').style.display = 'none'; } $('#cDo').textContent = a.do; $('#cLook').textContent = a.look ? '👀 ' + a.look : '';
+    $('#cAoi').textContent = (a.aoi || []).map(x => `${AOI_IC[x.kind] || '•'} ${x.text}`).join('   ');
+  }
+
+  let lastSpeed = null;
+  function update() {
+    const s = S[i]; showView(); store.set('pos:' + r.id, s.d);
+    // speed limit
+    let v = null, nextV = null; for (const x of r.speed) { if (x.d <= s.d + 5) v = x.v; else if (x.v !== v) { nextV = x; break; } }
+    const sp = $('#speed'); sp.textContent = v ?? ''; sp.style.display = v ? '' : 'none';
+    if (lastSpeed != null && v !== lastSpeed) { sp.classList.remove('flash'); void sp.offsetWidth; sp.classList.add('flash'); }
+    lastSpeed = v;
+    const sn = $('#speedNext');
+    if (nextV && v && nextV.v !== v && nextV.d - s.d < 250) { sn.style.display = 'block'; sn.textContent = `${nextV.v} in ${fmtD(nextV.d - s.d)}`; } else sn.style.display = 'none';
+    // next maneuver
+    const n = r.turns.findIndex(x => x.d > s.d + 2), ban = $('#banner');
+    let chips = [];
+    if (n === -1) { $('#mSub').textContent = ''; $('#mIc').textContent = '🏁'; $('#mDist').textContent = ''; $('#mTxt').textContent = 'Route done. Pick another, or Home to restart'; ban.className = ''; }
+    else {
+      const st = r.turns[n], d = describe(st, r), m = st.d - s.d;
+      $('#mIc').textContent = d.ic; $('#mDist').textContent = fmtD(m); $('#mTxt').textContent = d.txt;
+      ban.className = m < 40 ? 'now' : m < 150 ? 'soon' : '';
+      const AT = new Set(['stop', 'junction', 'note', 'roundabout', 'lane', 'priority_right', 'give_way', 'sign', 'motorway']);
+      const restates = l => l.kind === 'note' && /^(leave|turn|keep|signal|exit)\b/i.test(l.text);
+      // labels about THIS turn (stop/give-way up to 70 m before it, others ±25 m, or anything restating it within 80 m)
+      // become ONE detail line; a STOP turn already says STOP in the banner, so STOP labels add nothing there
+      const prevD = n > 0 ? r.turns[n - 1].d : -1;
+      const street = (road(st) || '').toLowerCase();
+      const turnTalk = l => /\bturn( sharp| slight(ly)?)? (left|right)\b|\bexit\b|roundabout/i.test(l.text);
+      const aboutTurn = l => (/stop|give_way|priority_right/.test(l.kind) && l.d <= st.d + 15 && st.d - l.d <= 70)
+        || (AT.has(l.kind) && !/stop|give_way/.test(l.kind) && Math.abs(l.d - st.d) <= 25)
+        || (turnTalk(l) && st.d - l.d <= 150 && l.d - st.d <= 20);
+      const isRb = /roundabout|rotary/.test(st.type), isMw = /merge|ramp/.test(st.type);
+      const rank = l => (isRb && /roundabout|lane/.test(l.kind) ? 3 : 0) + (/priority_right|give_way|junction/.test(l.kind) ? 2 : 0) + l.sev;
+      const cands = r.labels.filter(l => l.d > prevD && aboutTurn(l) && !restates(l) && !(st.stop && l.kind === 'stop') && (isMw || l.kind !== 'motorway'))
+        .sort((a, b) => rank(b) - rank(a) || Math.abs(a.d - st.d) - Math.abs(b.d - st.d));
+      const atTurn = st.stop ? { text: 'Full stop at the line · look left, right, left', sev: 3, kind: 'stop', d: st.d } : (m <= approachOf(st) + 40 ? cands[0] : null);
+      const prio = atTurn && /priority_right|give_way/.test(atTurn.kind) && Math.abs(atTurn.d - st.d) <= 20;
+      const atLine = m <= 6 && (st.stop || st.type === 'end of road' || prio);
+      if (atLine) chips.push({ ic: '👀', t: st.stop || st.type === 'end of road' ? 'At the line: Q look left · E look right · then go' : 'Q look left · E look right before you go', d: null, sev: 3 });
+      const sub = $('#mSub'); sub.textContent = atTurn ? atTurn.text : ''; sub.className = atTurn ? 's' + atTurn.sev : '';
+      // a reviewed label that says this plain "turn" is really a mini roundabout wins over the OSM maneuver type
+      if (atTurn && (atTurn.kind === 'roundabout' || /mini[ -]roundabout/i.test(atTurn.text)) && !isRb) { $('#mIc').textContent = '🔄'; if (!/roundabout/i.test($('#mTxt').textContent)) $('#mTxt').textContent = 'Mini roundabout: ' + $('#mTxt').textContent.replace(/^Turn /, 'turn '); }
+      // then what else is coming (never things before the turn we just passed), up to 2 chips in total
+      const rest = r.labels.filter(l => l.d > prevD && !aboutTurn(l) && !restates(l) && !turnTalk(l) && l.d >= s.d - 12 && l.d - s.d <= (l.sev >= 2 ? 150 : 40))
+        .sort((a, b) => b.sev - a.sev || a.d - b.d);
+      for (const l of rest) { if (chips.length >= 2) break; chips.push({ ic: ICON[l.kind] || '⚠️', t: l.text, d: l.d - s.d, sev: l.sev }); }
+      const tip = tipFor(st);
+      if (!chips.length && !cands.length && tip && m < (approachOf(st) + 60)) chips.push({ ic: '💡', t: tip, d: null, sev: 1 });
+    }
+    if (window.VOICE_FR) { const fr = VOICE_FR.tick(r.id, r.turns, s.d, playing ? 45 : 35); $('#frLine').textContent = fr ? '🗣 « ' + fr + ' »' : ''; }
+    $('#chips').innerHTML = chips.map(c => `<div class="chip s${c.sev}">${c.d != null ? `<span class="cd">${c.d < 5 ? 'now' : fmtD(c.d)}</span>` : ''}<span>${c.ic}</span><span>${esc(c.t)}</span></div>`).join('');
+    // list
+    $('#turns').querySelectorAll('.turn').forEach((el, k) => { el.classList.toggle('past', r.turns[k].d <= s.d + 2); el.classList.toggle('next', k === n); });
+    const nx = $('#turns .turn.next'); if (nx) nx.scrollIntoView({ block: 'nearest' });
+    // map
+    me.setLatLng([s.p[1], s.p[0]]);
+    const arrow = me.getElement()?.firstChild; if (arrow) arrow.style.transform = `rotate(${(s.h + look) % 360}deg)`;
+    const done = []; for (let j = 0; j < r.line.length && r._cum[j] <= s.d; j++) done.push([r.line[j][1], r.line[j][0]]);
+    done.push([s.p[1], s.p[0]]); doneLine.setLatLngs(done);
+    if (follow && !bigMap) map.setView([s.p[1], s.p[0]], Math.max(map.getZoom(), onMotorway(r, s.d) ? 14 : 15), { animate: false });
+    // bar
+    $('#prog .fill').style.width = (100 * s.d / r._len) + '%';
+    $('#pos').textContent = innerWidth < 500 ? `${(s.d / 1000).toFixed(1)}/${(r._len / 1000).toFixed(0)} km` : `${(s.d / 1000).toFixed(1)} / ${(r._len / 1000).toFixed(1)} km`;
+    $('#bPlay').textContent = innerWidth < 500 ? (playing ? '⏸' : '⏩') : (playing ? '⏸ Pause' : '⏩ Auto'); $('#bPlay').classList.toggle('on', playing);
+    sendPos(); renderCoach(s);
+    const lk = $('#look'); lk.style.display = look ? 'flex' : 'none'; lk.className = look < 0 ? 'l' : 'r';
+    lk.textContent = look ? (look < 0 ? '◀ left · R = ahead' : 'R = ahead · right ▶') : '';
+  }
+
+  let hintGone = false;
+  function go(delta) { if (!hintGone) { hintGone = true; $('#hint').style.opacity = 0; } moveTo(i + delta); }
+  function setPlay(on) { playing = on; clearTimeout(playT); if (on) tick(); update(); }
+  function tick() {   // autoplay: one step per playMs, but stop 2.5 s at the line before every turn and at STOPs
+    if (!playing) return; if (i >= S.length - 1) return setPlay(false);
+    const cur = want;   // never outrun Street View: wait (max 4 s) until the current view has loaded
+    if (cur && !cur.dataset.ok && (tick.waited = (tick.waited || 0) + 1) < 20) { playT = setTimeout(tick, 200); return; }
+    tick.waited = 0; go(1); const d = S[i].d, nt = nextTurn(r, d - 0.5);
+    const atLine = (nt && nt.d - d <= 6) || r.labels.some(l => l.sev >= 3 && l.d - d >= 0 && l.d - d < 8);
+    const stopLine = nt && nt.d - d <= 6 && (nt.stop || nt.type === 'end of road');
+    if (stopLine) {   // show the check you must do: left, right, left, then go
+      const seq = [-90, 90, -90, 0]; let q = 0;
+      const step = () => { if (!playing) return; if (q < seq.length) { lookBy(seq[q++]); playT = setTimeout(step, 1100); } else playT = setTimeout(tick, 300); };
+      playT = setTimeout(step, 600); return;
+    }
+    playT = setTimeout(tick, atLine ? 2500 : playMs);
+  }
+  function setBig(on) { if (on === bigMap) return; bigMap = on; $('#map').classList.toggle('big', on);
+    setTimeout(() => { map.invalidateSize(); if (on) map.fitBounds(routeLine.getBounds(), { padding: [30, 30] }); else { follow = true; update(); } }, 50); }
+  function lookBy(dg) { look = Math.max(-180, Math.min(180, dg)); update(); }
+  const help = $('#help');
+  const closeHelp = () => { help.classList.remove('show'); store.set('seenHelp', true); if (!hintGone) $('#hint').style.display = ''; };
+  help.onclick = e => { if (e.target === help || e.target.closest('.x,.go')) closeHelp(); };
+
+  let mx = null, dragged = false;
+  $('#shield').addEventListener('mousedown', e => { mx = e.clientX; dragged = false; });
+  window.addEventListener('mouseup', e => { if (mx == null) return; const dx = e.clientX - mx; mx = null;
+    if (Math.abs(dx) > 25) { dragged = true; lookBy(look + Math.round(-dx / 4 / 15) * 15); } });
+  $('#shield').onclick = () => { if (!dragged) go(1); dragged = false; };
+  $('#bFwd').onclick = () => go(1); $('#bBack').onclick = () => go(-1);
+  $('#bPlay').onclick = () => setPlay(!playing);
+  $('#bMap').onclick = () => setBig(!bigMap);
+  $('#bHelp').onclick = () => help.classList.add('show');
+  $('#bList').onclick = () => $('#app').classList.toggle('list');
+  $('#prog').onclick = e => { const rc = e.currentTarget.getBoundingClientRect(); moveTo(nearestIdx(r._len * (e.clientX - rc.left) / rc.width)); };
+  // touch: swipe left/right on the view looks around, tap drives
+  let tx = null;
+  $('#shield').addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+  $('#shield').addEventListener('touchend', e => { if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; tx = null;
+    if (Math.abs(dx) > 40) { e.preventDefault(); lookBy(look + (dx < 0 ? 60 : -60)); } }, { passive: false });
+
+  let lastMove = 0;
+  function onKey(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (help.classList.contains('show')) { if (e.key === 'Tab') return; closeHelp(); if (!/^[wWsSadADqQeEnNbB ]$|^Arrow/.test(e.key)) { e.preventDefault(); return; } }
+    const k = e.key, now = performance.now();
+    if (['w', 'W', 'ArrowUp', 's', 'S', 'ArrowDown'].includes(k)) {
+      e.preventDefault(); if (e.repeat && now - lastMove < 170) return; lastMove = now; go(/w|Up/i.test(k) ? 1 : -1); return;
+    }
+    switch (k) {
+      case 'a': case 'A': case 'ArrowLeft': lookBy(look - 45); break;
+      case 'd': case 'D': case 'ArrowRight': lookBy(look + 45); break;
+      case 'q': case 'Q': lookBy(-90); break;
+      case 'e': case 'E': lookBy(90); break;
+      case 'r': case 'R': if (look) lookBy(0); else reloadView(); break;
+      case 'k': case 'K': if (window.VOICE_FR) toast(VOICE_FR.toggle() ? 'Voix française: activée (K)' : 'Voix française: coupée (K)'); break;
+      case 'c': case 'C': coachOn = !coachOn; store.set('coach', coachOn); update(); break;
+      case 'n': case 'N': { let n = r.turns.findIndex((t, k2) => approachIdx(k2) > i);
+        if (n >= 0 && n < r.turns.length) jumpToTurn(n); break; }
+      case 'b': case 'B': { let n = -1; r.turns.forEach((t, k2) => { if (approachIdx(k2) < i) n = k2; });
+        if (n >= 0) jumpToTurn(n); else moveTo(0); break; }
+      case ' ': e.preventDefault(); setPlay(!playing); break;
+      case '+': case '=': playMs = Math.max(600, playMs - 150); store.set('playMs', playMs); setPlay(playing); break;
+      case '-': case '_': playMs = Math.min(3000, playMs + 150); store.set('playMs', playMs); setPlay(playing); break;
+      case 'm': case 'M': setBig(!bigMap); break;
+      case 'Escape': setBig(false); $('#app').classList.remove('list'); break;
+      case 'Home': moveTo(0); break;
+      case 'End': moveTo(S.length - 1); break;
+      case '?': case 'h': case 'H': help.classList.add('show'); break;
+      default: if (/^[1-9]$/.test(k) && +k <= R.length) { setPlay(false); selectRoute(+k - 1); }
+    }
+  }
+  window.addEventListener('keydown', onKey);
+  // keep keyboard focus on the page (Google's iframe must never swallow keys) — but never steal it from the map window
+  window.addEventListener('blur', () => setTimeout(() => { if (document.activeElement?.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } }, 0));
+
+  // ---------- detachable map: drag the grip off the page (or ⧉) → own window, e.g. on a second screen ----------
+  const ch = 'BroadcastChannel' in window ? new BroadcastChannel('cossonay-trainer') : null;
+  let detached = false;
+  function setDetached(on) { detached = on; $('#map').style.display = on ? 'none' : ''; $('#bMap').style.display = on ? 'none' : '';
+    if (on) { setBig(false); sendRoute(); sendPos(); } else setTimeout(() => { map.invalidateSize(); follow = true; update(); }, 50); }
+  function popOut(x, y) {
+    const w = Math.min(1100, screen.availWidth), h = Math.min(800, screen.availHeight);
+    const pos = x != null ? `,left=${Math.max(0, x - 120)},top=${Math.max(0, y - 30)}` : '';
+    const win = window.open('map.html', 'cossonay-map', `popup,width=${w},height=${h}${pos}`);
+    if (!win) { alert('The browser blocked the map window: allow pop-ups for this page.'); return; }
+    setDetached(true);
+  }
+  function sendRoute() { if (!ch || !detached) return;
+    ch.postMessage({ type: 'route', id: r.id, name: r.name, line: r.line.map(c => [c[1], c[0]]),
+      turns: r.turns.map((t, k) => ({ n: k + 1, lat: t.loc[1], lng: t.loc[0], text: describe(t, r).txt })),
+      hazards: r.labels.filter(l => l.sev >= 3).map(l => { const p = pointAt(r, l.d); return { lat: p[1], lng: p[0], ic: ICON[l.kind] || '⚠️', text: l.text }; }) }); }
+  function sendPos() { if (!ch || !detached) return;
+    const s = S[i]; let doneIdx = 0; while (doneIdx < r.line.length - 1 && r._cum[doneIdx + 1] <= s.d) doneIdx++;
+    ch.postMessage({ type: 'pos', route: r.id, lat: s.p[1], lng: s.p[0], h: (s.h + look) % 360, doneIdx,
+      next: r.turns.findIndex(x => x.d > s.d + 2), ic: $('#mIc').textContent, dist: $('#mDist').textContent, txt: $('#mTxt').textContent, speed: $('#speed').textContent }); }
+  if (ch) ch.onmessage = ({ data: m }) => {
+    if (m.type === 'hello') { if (!detached) setDetached(true); else { sendRoute(); sendPos(); } }
+    else if (m.type === 'dock') setDetached(false);
+    else if (m.type === 'jumpTurn') jumpToTurn(m.n);
+    else if (m.type === 'jumpTo') { let b = 0, bd = Infinity; S.forEach((s, j) => { const dd = dist(s.p, [m.lng, m.lat]); if (dd < bd) { bd = dd; b = j; } }); moveTo(b); }
+    else if (m.type === 'key') onKey({ key: m.key, repeat: false, preventDefault() {} });
+  };
+  L.DomEvent.disableClickPropagation($('#mapBar')); L.DomEvent.disableScrollPropagation($('#mapBar'));
+  ['mousedown', 'touchstart', 'pointerdown'].forEach(ev => $('#mapBar').addEventListener(ev, e => e.stopPropagation()));
+  const grip = $('#mapGrip');
+  grip.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', 'map'); e.dataTransfer.effectAllowed = 'move'; $('#map').classList.add('dragging'); });
+  grip.addEventListener('dragend', e => { $('#map').classList.remove('dragging');
+    const out = e.clientX <= 0 || e.clientY <= 0 || e.clientX >= innerWidth || e.clientY >= innerHeight;
+    if (out) popOut(e.screenX, e.screenY); });
+  $('#mapPop').onclick = e => { e.stopPropagation(); popOut(); };
+  ch && ch.postMessage({ type: 'main-hello' });   // after a reload, a map window that is still open re-attaches
+
+  selectRoute(ri);
+  { const rs = store.get('resume', null); if (rs) { store.set('resume', null); hintGone = true; $('#hint').style.display = 'none'; if (rs.look) lookBy(rs.look); if (rs.playing) setPlay(true); } }
+  if (!store.get('seenHelp', false)) help.classList.add('show'); else $('#hint').style.display = '';
+})();
+</script>
+</body>
+</html>

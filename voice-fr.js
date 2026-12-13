@@ -21,7 +21,7 @@
     const dir = towards(t, turns, k), rd = roadName(t);
     const dirTxt = dir ? `, direction ${dir}` : '';
     switch (true) {
-      case t.type === 'arrive': return 'Nous rentrons au centre TCS. Garez-vous où je vous indique.';
+      case t.type === 'arrive': return t.say /* draw: a drawn scenario ends where the line ends */ || 'Nous rentrons au centre TCS. Garez-vous où je vous indique.';
       case /roundabout|rotary/.test(t.type): {
         const mw = turns.slice(k + 1, k + 3).find(x => (x.type === 'merge' || x.type === 'on ramp') && x.d - t.d < 900);
         if (mw && !dir) { const w = towards(mw, turns, turns.indexOf(mw)); return `Au giratoire, prenez la ${ORD[t.exit] || 'prochaine'} sortie, direction autoroute${w ? ' ' + w : ''}.`; }
@@ -39,7 +39,7 @@
       case t.mod === 'straight' || t.type === 'continue' && !/left|right/.test(t.mod): return `Continuez tout droit${dirTxt}.`;
       case /slight/.test(t.mod): return `Prenez légèrement ${side(t.mod)}${rd ? ', ' + rd : ''}${chain}.`;
       case /sharp/.test(t.mod): return `Tournez franchement ${side(t.mod)}${chain}.`;
-      default: return (k === 0 ? `En sortant du centre, tournez ${side(t.mod)}` : `À la prochaine intersection, tournez ${side(t.mod)}${rd ? ', ' + rd : ''}`) + `${chain}.`;
+      default: return (k === 0 && !t.scn /* draw: a drawn scenario does not start at the TCS */ ? `En sortant du centre, tournez ${side(t.mod)}` : `À la prochaine intersection, tournez ${side(t.mod)}${rd ? ', ' + rd : ''}`) + `${chain}.`;
     }
   }
   // when to speak: examiners announce close in town, earlier at speed and before motorway exits

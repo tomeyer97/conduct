@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map · Cossonay 3D Drive</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🗺%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root { --bg: #0f1115; --panel: #161920; --line: #2a2f3a; --text: #e8eaed; --muted: #9aa3b2; --accent: #4f8cff; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #map { position: absolute; inset: 0; }
+  #top { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 1000; display: flex; gap: 10px; align-items: center; pointer-events: none; }
+  #next { pointer-events: auto; background: rgba(15,17,21,.92); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px;
+    display: flex; gap: 12px; align-items: center; box-shadow: 0 6px 24px rgba(0,0,0,.35); min-width: 0; }
+  #nIc { font-size: 24px; } #nDist { font-size: 20px; font-weight: 800; white-space: nowrap; } #nTxt { font-weight: 600; }
+  #speed { width: 46px; height: 46px; border-radius: 50%; background: #fff; border: 6px solid #e3141b; color: #111; font: 800 18px/34px system-ui;
+    text-align: center; box-sizing: border-box; pointer-events: auto; flex: none; }
+  .sp { flex: 1; }
+  button { pointer-events: auto; font: inherit; font-weight: 600; color: var(--text); background: rgba(15,17,21,.92); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+  button:hover { border-color: #3a4150; }
+  button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); z-index: 1001; background: var(--bg); }
+  .me div { width: 30px; height: 30px; transform-origin: 50% 50%; filter: drop-shadow(0 0 2px rgba(0,0,0,.6));
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Cpath d='M13 1 L23 24 L13 18 L3 24 Z' fill='%23ff3b30' stroke='white' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .mk { background: #2f6be0; color: #fff; border-radius: 50%; font: 700 11px/20px system-ui; text-align: center; border: 2px solid #fff; cursor: pointer; }
+  .mk.next { background: #ffb020; color: #111; }
+  .mk.past { opacity: .45; }
+  .hzm { font-size: 15px; line-height: 18px; text-align: center; filter: drop-shadow(0 0 1px #000); }
+</style>
+</head>
+<body>
+<!-- draw: the 3D app's pop-out map (copy of ../map.html + Scenario mode: draw your own route). Opened by 3d/scenario-draw.js. -->
+<div id="map"></div>
+<div id="top">
+  <div id="speed" style="display:none"></div>
+  <div id="next"><span id="nIc"></span><span id="nDist"></span><span id="nTxt">Waiting for the 3D drive…</span></div>
+  <div class="sp"></div>
+  <button id="drawB" title="Scenario mode: draw your own route; it snaps to the roads (X)">✏ Draw scenario</button>
+  <button id="follow" class="on" title="Keep the car in view">◎ Follow</button>
+  <button id="whole" title="Show the whole route">Whole route</button>
+  <button id="dock" title="Put the map back into the 3D drive window">⇤ Dock</button>
+</div>
+<div id="wait">Waiting for the 3D drive window… (keep it open)</div>
+<script>window.SCN_MAPWIN = true;</script>
+<script src="scenario-draw.js"></script>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const ch = new BroadcastChannel('cossonay-trainer');
+  const map = L.map('map', { zoomControl: false }).setView([46.62, 6.51], 14);
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
+  const me = L.marker([46.62, 6.5], { icon: L.divIcon({ className: 'me', html: '<div></div>', iconSize: [30, 30] }), zIndexOffset: 2000 }).addTo(map);
+  let line = null, done = null, marks = L.layerGroup().addTo(map), turnMarks = [], cur = null, follow = true, route = null;
+
+  ch.onmessage = ({ data: m }) => {
+    if (m.type === 'route') drawRoute(m);
+    else if (m.type === 'pos') onPos(m);
+    else if (m.type === 'main-hello') hello();
+    else if (m.type === 'dock-now') { docked = true; window.close(); }
+    else if (m.type === 'scn-draw') startDraw();
+  };
+  const hello = () => ch.postMessage({ type: 'hello', app: '3d' }); let docked = false;
+  // ---- Scenario mode: draw a line, it snaps to the roads; Enter = the 3D window drives it ----
+  const draw = SCN.Draw(map, {
+    onDrive: r => { ch.postMessage({ type: 'scn-drive', id: r.id }); route = null; setFollow(true); },   // the 3D window loads it from the shared storage and sends the route back
+    onDelete: id => ch.postMessage({ type: 'scn-delete', id }),
+    onExit: () => { $('#drawB').classList.remove('on'); ch.postMessage({ type: 'scn-pause', on: false }); if (line) line.setStyle({ opacity: .9 }); } });
+  function startDraw() { if (draw.on) return; setFollow(false); $('#wait').style.display = 'none'; $('#drawB').classList.add('on'); if (line) line.setStyle({ opacity: .3 }); ch.postMessage({ type: 'scn-pause', on: true }); draw.start(); }
+  $('#drawB').onclick = () => draw.on ? draw.stop(true) : startDraw();
+  window.MAPWIN = { map, draw };
+  function drawRoute(m) {
+    route = m; $('#wait').style.display = 'none';
+    if (line) map.removeLayer(line); if (done) map.removeLayer(done); marks.clearLayers(); turnMarks = [];
+    line = L.polyline(m.line, { color: '#2f6be0', weight: 7, opacity: .9 }).addTo(map);
+    line.on('click', e => !draw.on && ch.postMessage({ type: 'jumpTo', lat: e.latlng.lat, lng: e.latlng.lng }));
+    done = L.polyline([], { color: '#8a94a6', weight: 7, opacity: .95 }).addTo(map);
+    m.hazards.forEach(h => L.marker([h.lat, h.lng], { icon: L.divIcon({ className: 'hzm', html: h.ic, iconSize: [18, 18] }), title: h.text }).addTo(marks));
+    m.turns.forEach(t => { const mk = L.marker([t.lat, t.lng], { icon: L.divIcon({ className: 'mk', html: t.n, iconSize: [22, 22] }), title: t.text, zIndexOffset: 1000 })
+      .on('click', () => !draw.on && ch.postMessage({ type: 'jumpTurn', n: t.n - 1 })).addTo(marks); turnMarks.push(mk); });
+    document.title = `Map · ${m.name}`;
+    if (!draw.on) map.fitBounds(line.getBounds(), { padding: [70, 40] });
+  }
+  function onPos(m) {
+    if (!route || m.route !== route.id) { hello(); return; }
+    cur = m;
+    me.setLatLng([m.lat, m.lng]);
+    const a = me.getElement()?.firstChild; if (a) a.style.transform = `rotate(${m.h}deg)`;
+    done.setLatLngs(route.line.slice(0, m.doneIdx + 1).concat([[m.lat, m.lng]]));
+    turnMarks.forEach((mk, k) => { const el = mk.getElement(); if (el) { el.classList.toggle('next', k === m.next); el.classList.toggle('past', m.next >= 0 && k < m.next); } });
+    $('#nIc').textContent = m.ic; $('#nDist').textContent = m.dist; $('#nTxt').textContent = m.txt;
+    $('#speed').style.display = m.speed ? '' : 'none'; $('#speed').textContent = m.speed || '';
+    if (follow && !draw.on) map.setView([m.lat, m.lng], Math.max(map.getZoom(), 15), { animate: true, duration: .3 });
+  }
+  map.on('dragstart', () => setFollow(false));
+  function setFollow(on) { follow = on; $('#follow').classList.toggle('on', on); if (on && cur) map.setView([cur.lat, cur.lng], Math.max(map.getZoom(), 16)); }
+  $('#follow').onclick = () => setFollow(!follow);
+  $('#whole').onclick = () => { if (line) { setFollow(false); map.fitBounds(line.getBounds(), { padding: [70, 40] }); } };
+  $('#dock').onclick = () => { ch.postMessage({ type: 'dock' }); window.close(); };
+  addEventListener('pagehide', () => { if (draw.on) ch.postMessage({ type: 'scn-pause', on: false }); ch.postMessage({ type: 'dock' }); });
+  // drive from here too: keys go to the trainer
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || draw.on) return;
+    if (e.key.toLowerCase() === 'x') { e.preventDefault(); startDraw(); return; }
+    if (/^[wsadqenbrmhc1-9 +\-=?]$/i.test(e.key) || /^Arrow|^Home$|^End$/.test(e.key)) { e.preventDefault(); ch.postMessage({ type: 'key', key: e.key }); }
+  });
+  hello();
+  setInterval(() => { if (!route && !docked) hello(); }, 1500);
+  if (location.hash === '#draw') startDraw();
+})();
+</script>
+</body>
+</html>

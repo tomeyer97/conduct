@@ -233,7 +233,7 @@
     else if (s.type === 'merge') txt = 'Merge onto the A1';
     else if (s.type === 'on ramp') { ic = '↗'; txt = 'Take the A1 ramp'; }
     else if (s.type === 'off ramp') { ic = '↗'; txt = `Exit${s.dest ? ' ' + s.dest.split(',')[0] : ''}`; }
-    else if (s.type === 'arrive') { ic = '🏁'; txt = 'Back at the TCS: park'; }
+    else if (s.type === 'arrive') { ic = '🏁'; txt = s.endTxt /* draw: a drawn scenario ends where the line ends */ || 'Back at the TCS: park'; }
     else if (s.type === 'end of road') txt = `End of road: turn ${s.mod}${onto}`;
     else txt = s.mod === 'straight' ? `Straight on${onto}` : `Turn ${s.mod.replace('slight ', 'slightly ')}${onto}`;
     return { ic, txt };
@@ -259,7 +259,7 @@
     $('#spd').firstChild.textContent = kmh; $('#spd').classList.toggle('over', lim && kmh > lim + 2);
     $('#lim').style.display = lim ? '' : 'none'; $('#lim').textContent = lim || '';
     const n = r.turns.findIndex(t => t.d > d + 2);
-    if (n < 0) { $('#mIc').textContent = '🏁'; $('#mDist').textContent = ''; $('#mTxt').textContent = 'Route done · press 1–7 for another'; $('#top').className = 'hud'; }
+    if (n < 0) { $('#mIc').textContent = '🏁'; $('#mDist').textContent = ''; $('#mTxt').textContent = r.scn ? 'Scenario done · Home = again · X = draw another' /* draw: */ : 'Route done · press 1–7 for another'; $('#top').className = 'hud'; }
     else { const st = r.turns[n], de = describe(st, r), m = st.d - d; $('#mIc').textContent = de.ic; $('#mDist').textContent = fmtD(m); $('#mTxt').textContent = de.txt;
       $('#top').className = 'hud' + (m < 40 ? ' now' : m < 150 ? ' soon' : ''); }
     const a = adviceAt(pointAt(r, d), headingAt(r, d)), c = $('#coach');
@@ -399,7 +399,8 @@
       mini = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, zoomSnap: 0.25 }).setView([46.62, 6.506], 16);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(mini);
       miniMe = L.marker([46.62, 6.506], { interactive: false, icon: L.divIcon({ className: 'miniMe', html: '<div></div>', iconSize: [22, 22] }), zIndexOffset: 1000 }).addTo(mini);
-      el.addEventListener('click', () => { miniWide = !miniWide; if (miniWide && miniLine) mini.fitBounds(miniLine.getBounds(), { padding: [8, 8], animate: false }); else mini.setZoom(16, { animate: false }); updateMini(true); });
+      el.addEventListener('click', () => { if (window.SCNDRAW && SCNDRAW.busy) return;   // draw: the big map is the drawing board
+        miniWide = !miniWide; if (miniWide && miniLine) mini.fitBounds(miniLine.getBounds(), { padding: [8, 8], animate: false }); else mini.setZoom(16, { animate: false }); updateMini(true); });
       el.title = 'Click: whole route / follow the car';
     } catch (e) { console.warn('minimap failed', e); mini = null; el.style.display = 'none'; }
   }
@@ -407,7 +408,7 @@
     miniLine = L.polyline(S.r.line.map(c => [c[1], c[0]]), { color: '#2f6be0', weight: 4, opacity: .85, interactive: false }).addTo(mini); miniWide = false; mini.setZoom(16, { animate: false }); }
   function updateMini() { if (!mini || !S.r) return; const p = pointAt(S.r, S.d); miniMe.setLatLng([p[1], p[0]]);
     const a = miniMe.getElement() && miniMe.getElement().firstChild; if (a) a.style.transform = `rotate(${(cam.h + S.look).toFixed(0)}deg)`;
-    if (!miniWide) mini.setView([p[1], p[0]], mini.getZoom(), { animate: false }); }
+    if (!miniWide && !(window.SCNDRAW && SCNDRAW.busy) /* draw: */) mini.setView([p[1], p[0]], mini.getZoom(), { animate: false }); }
   function sendRoute() { if (!ch || !detached || !S.r) return; const r = S.r;
     ch.postMessage({ type: 'route', id: r.id, name: r.name, line: r.line.map(c => [c[1], c[0]]),
       turns: r.turns.map((t, k) => ({ n: k + 1, lat: t.loc[1], lng: t.loc[0], text: describe(t, r).txt })),
@@ -579,7 +580,7 @@
       });
       viewer.scene.postRender.addEventListener(() => { for (const fn of afterFns) try { fn(SIM) } catch (e) { console.error(e); } });
       say(2, 'Setting up signs, traffic, scenarios, cockpit…', 0.15);
-      const mods = Object.entries({ SETTINGS: window.SETTINGS, WEATHER: window.WEATHER, SIGNS: window.SIGNS, TRAFFIC: window.TRAFFIC, LIGHTS: window.LIGHTS /* lights: before life.js (it asks LIGHTS.exclFor) */, SCENARIOS: window.SCENARIOS, RBT: window.RBT /* rbt: roundabout traffic, after scenarios.js */, PRT: window.PRT /* pr: priorité de droite awareness + side traffic, after scenarios.js */, LIFE: window.LIFE, AUDIO: window.AUDIO, VOICE_FR: window.VOICE_FR, EXAMINER: window.EXAMINER, CALMUI: window.CALMUI, COCKPIT: window.COCKPIT, FREEDRIVE: window.FREEDRIVE, SIGNALS: window.SIGNALS /* signals: */, BIKES: window.BIKES /* bikes: */, ROADWORKS: window.ROADWORKS /* roadworks: last, its panel block wraps the others */, PARKING: window.PARKING /* parking: */ });
+      const mods = Object.entries({ SETTINGS: window.SETTINGS, WEATHER: window.WEATHER, SIGNS: window.SIGNS, TRAFFIC: window.TRAFFIC, LIGHTS: window.LIGHTS /* lights: before life.js (it asks LIGHTS.exclFor) */, SCENARIOS: window.SCENARIOS, RBT: window.RBT /* rbt: roundabout traffic, after scenarios.js */, PRT: window.PRT /* pr: priorité de droite awareness + side traffic, after scenarios.js */, LIFE: window.LIFE, AUDIO: window.AUDIO, VOICE_FR: window.VOICE_FR, EXAMINER: window.EXAMINER, CALMUI: window.CALMUI, COCKPIT: window.COCKPIT, FREEDRIVE: window.FREEDRIVE, SIGNALS: window.SIGNALS /* signals: */, BIKES: window.BIKES /* bikes: */, ROADWORKS: window.ROADWORKS /* roadworks: last, its panel block wraps the others */, PARKING: window.PARKING /* parking: */, SCNDRAW: window.SCNDRAW /* draw: scenario mode (draw your own route), map pop-out */ });
       for (let i = 0; i < mods.length; i++) { const [name, m] = mods[i]; if (!m || !m.init) continue;
         await timed('init:' + name, () => m.init(SIM)); say(2, 'Setting up signs, traffic, scenarios, cockpit…', 0.15 + 0.3 * (i + 1) / mods.length); await breathe(); }
       await timed('route', () => applyRoute(S.ri, 0)); booted = true;

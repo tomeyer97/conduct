@@ -50,6 +50,9 @@ details{margin-top:6px;font-size:.9rem}summary{cursor:pointer;color:var(--mute)}
 #zoom{position:fixed;inset:0;background:#000d;display:none;z-index:2000;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:10px}
 #zoom img{max-width:100%;max-height:82vh;border-radius:8px}#zoom a{color:#fff}
 .dir{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:18px solid #111;filter:drop-shadow(0 0 2px #fff)}
+  #drillBar { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+  #drillBar a, a.drive { display: inline-block; padding: 7px 12px; border-radius: 8px; background: #2563eb; color: #fff; text-decoration: none; font-weight: 600; font-size: 14px; }
+  #drillBar a.alt { background: #ea580c; } a.drive { padding: 4px 10px; font-size: 13px; margin-left: 8px; }
 </style>
 </head>
 <body>
@@ -65,6 +68,7 @@ details{margin-top:6px;font-size:.9rem}summary{cursor:pointer;color:var(--mute)}
   </div>
   <div id="over"></div>
   <div id="count"></div>
+  <div id="drillBar"></div>
   <div id="list"></div>
 </main>
 <div id="zoom"><img alt=""><a target="_blank" rel="noopener">Open this spot in Google Street View ↗</a></div>
@@ -99,7 +103,7 @@ details{margin-top:6px;font-size:.9rem}summary{cursor:pointer;color:var(--mute)}
       <div class="grid"><div class="map" data-lat="${j.lat}" data-lon="${j.lon}" data-h="${j.hIn}" data-d="${u.d}"></div>
       <div><div class="thumbs">${(j.tiles || []).map(t => `<figure><img loading="lazy" src="junctions/${t.f}" alt="${esc(t.lab)}" data-sv="${t.lat},${t.lon},${t.h}"><figcaption>${esc(t.lab)}</figcaption></figure>`).join('')}</div>
       <details><summary>Evidence and confidence</summary><p>${esc(j.evidence || '—')}</p>${j.note ? `<p>${esc(j.note)}</p>` : ''}</details></div></div>
-      <div class="meta">Confidence: <b>${conf(j.conf)}</b>${j.changed ? ` · <span class="chg">corrected: ${esc(j.changed)}</span>` : ''}${others.length ? ' · also on ' + esc(others.join(', ')) : ''} · junction #${j.n}</div>
+      <div class="meta"><a class="drive" target="drive3d" href="3d/?drill=${route}:${u.d}:${j.n}">▶ Drive it in 3D</a> Confidence: <b>${conf(j.conf)}</b>${j.changed ? ` · <span class="chg">corrected: ${esc(j.changed)}</span>` : ''}${others.length ? ' · also on ' + esc(others.join(', ')) : ''} · junction #${j.n}</div>
     </article>`;
   }
   const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); mini(e.target); } }, { rootMargin: '300px' });
@@ -117,6 +121,12 @@ details{margin-top:6px;font-size:.9rem}summary{cursor:pointer;color:var(--mute)}
     $('#list').innerHTML = rows.map(([j, u]) => card(j, u)).join('') || '<p>No junction matches this filter.</p>';
     const c = {}; for (const u of ord) { const j = J.get(u.n); if (j) c[j.verdict] = (c[j.verdict] || 0) + 1; }
     $('#count').textContent = `${r.name}: ${ord.length} junctions — ` + Object.entries(c).map(([k, v]) => v + ' ' + (LAB[k] || k).toLowerCase()).join(' · ') + (fil !== 'all' ? ` — showing ${rows.length}` : '');
+    // junction drill in the 3D app: these junctions one after the other, starting ~250 m before each
+    const spec = rs => rs.map(([j, u]) => `${u.id || route}:${u.d}:${j.n}`).join(',');
+    const allPR = [], seen = new Set();
+    for (const rr of D.routes) for (const u of D.order[rr.id] || []) { const j = J.get(u.n); if (j && j.verdict === 'PR' && !seen.has(j.n)) { seen.add(j.n); allPR.push([j, { ...u, id: rr.id }]); } }
+    $('#drillBar').innerHTML = (rows.length ? `<a target="drive3d" href="3d/?drill=${spec(rows)}">▶ Drive these ${rows.length} in 3D</a>` : '') +
+      (allPR.length ? `<a class="alt" target="drive3d" href="3d/?drill=${spec(allPR)}">▶ All ${allPR.length} priorité de droite junctions (all routes)</a>` : '');
     document.querySelectorAll('.map').forEach(el => io.observe(el));
     layer.clearLayers(); const line = L.polyline(r.line.map(p => [p[1], p[0]]), { color: '#2563eb', weight: 3, opacity: 0.6 }).addTo(layer);
     for (const [j, u] of rows) L.circleMarker([j.lat, j.lon], { radius: /^(PR|STOP|YIELD)$/.test(j.verdict) ? 7 : 4, color: '#111', weight: 1, fillColor: COL[j.verdict] || '#777', fillOpacity: 0.95 }).bindTooltip(`${km(u.d)} · ${LAB[j.verdict] || j.verdict} · ${j.title}`).on('click', () => document.getElementById(`j${j.n}-${u.d}`)?.scrollIntoView({ behavior: 'smooth' })).addTo(layer);

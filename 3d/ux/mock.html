@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Driving HUD mock</title>
+<!--
+  Static mock of the proposed minimalist driving HUD (no app code is loaded).
+  Background: the learner's own screenshot with the old HUD painted out (road.jpg); "Before" shows the screenshot as it was (before.jpg).
+  Mirror glass = crops of the same screenshot. Geometry of mirrors / wheel follows cockpit.js (u, sc, kx) so the mock is honest at any size.
+  URL: ?view=before|after  ?state=turn|cruise|tab|help  ?msg=0|1  ?zones=1  ?clean=1 (hide the mock's own control bar)
+  Keys: B before/after · Tab details · H controls · M message · Z zones · 1 turn / 2 cruise
+-->
+<style>
+  :root { --panel: rgba(15,17,21,.86); --line: #2a2f3a; --text: #f1f3f5; --muted: #a3acba; --accent: #4f8cff; --warn: #ffb020; --bad: #ff4d4f; --ok: #2ecc71; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  /* one scale for the whole HUD: 14px at ~1600x830 CSS px, never below 12 or above 16 */
+  body { font: 600 clamp(12px, min(0.875vw, 1.69vh), 16px)/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); }
+  #road, #before { position: fixed; inset: 0; background: #59636e center bottom / cover no-repeat; }
+  #road { background-image: url(road.jpg); } #before { background-image: url(before.jpg); display: none; }
+  body.before #before { display: block; } body.before #hud { display: none; }
+  #hud { position: fixed; inset: 0; }
+  #hud > * { position: absolute; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: .75em; box-shadow: 0 .3em 1.2em rgba(0,0,0,.28); }
+  kbd { background: #1f232c; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: .3em; padding: 0 .35em; font: 600 .8em ui-monospace, monospace; color: var(--text); }
+
+  /* ---- zone NAV (top-centre): the next instruction, nothing else ---- */
+  #nav { top: 10px; left: 50%; transform: translateX(-50%); padding: .45em 1.1em; max-width: min(36em, calc(100vw - 2 * (13.2em + 36px))); text-align: left; white-space: nowrap; }
+  #navRow { display: flex; align-items: center; gap: .8em; height: 2.3em; }
+  #navRow svg { width: 1.9em; height: 1.9em; flex: none; }
+  #navDist { font-size: 1.5em; font-weight: 800; }
+  #navTxt { font-size: 1.1em; overflow: hidden; text-overflow: ellipsis; }
+  #navFr { font-size: .93em; font-style: italic; font-weight: 500; color: #a9c8ff; line-height: 1.5em; overflow: hidden; text-overflow: ellipsis; }
+  body.now #navDist { background: var(--warn); color: #14161a; border-radius: .35em; padding: 0 .35em; }
+  body.cruise #nav { opacity: .78; padding: .2em .9em; } body.cruise #navFr { display: none; }
+  body.cruise #navRow { height: 1.9em; } body.cruise #navDist { font-size: 1.15em; } body.cruise #navTxt { font-size: 1em; color: var(--muted); } body.cruise #navRow svg { width: 1.4em; height: 1.4em; }
+
+  /* ---- zone MAP (top-left) ---- */
+  #map { top: 10px; left: 12px; width: 12.6em; height: 9.2em; overflow: hidden; background: #ddd url(map.jpg) center / cover no-repeat; opacity: .9; transform-origin: 0 0; transition: transform .25s; }
+  body.now #map, body.soon #map { transform: scale(1.3); opacity: 1; }           /* bigger while a turn is near, back to small afterwards */
+  #vil { position: absolute; left: .4em; bottom: .4em; font-size: .82em; font-weight: 700; background: rgba(15,17,21,.78); padding: .1em .55em; border-radius: .5em; }
+  #mapMe { position: absolute; left: 50%; top: 52%; width: 0; height: 0; margin: -.7em 0 0 -.4em; border-left: .4em solid transparent; border-right: .4em solid transparent; border-bottom: 1em solid #e3141b; filter: drop-shadow(0 0 2px #fff); transform: rotate(-50deg); }
+
+  /* ---- zone STATUS (top-right): tiny, quiet ---- */
+  #status { top: 10px; right: 12px; display: flex; gap: .8em; align-items: center; padding: .25em .75em; font-size: .86em; color: var(--muted); background: rgba(15,17,21,.6); border-radius: .6em; }
+  #status b { color: var(--text); } #rec { width: .6em; height: .6em; border-radius: 50%; background: var(--bad); display: inline-block; margin-right: .35em; }
+  body.tab #status { display: none; }
+
+  /* ---- mirrors (cockpit.js look) ---- */
+  .mir { background: #0d0f13; border: 5px solid #15181d; box-shadow: 0 0 0 1px #343a45, 0 8px 22px rgba(0,0,0,.5); }
+  .mir img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+  #mRear { border-radius: 16px/22px; } #mRear::before { content: ""; position: absolute; left: 50%; top: -17px; width: 26px; height: 13px; margin-left: -13px; background: linear-gradient(90deg,#0c0e12,#252a32,#0c0e12); border-radius: 0 0 6px 6px; }
+  #mLeft { border-radius: 18px 12px 14px 34px/18px 12px 14px 44px; } #mRight { border-radius: 12px 18px 34px 14px/12px 18px 44px 14px; }
+  #mLeft::before, #mRight::before { content: ""; position: absolute; top: 58%; width: 46px; height: 30px; background: linear-gradient(180deg,#22262e,#0c0e12); z-index: -1; }
+  #mLeft::before { right: -40px; border-radius: 0 10px 14px 0; } #mRight::before { left: -40px; border-radius: 10px 0 0 14px; }
+
+  /* ---- zone MESSAGE (one slot, one line, just above the wheel rim: below the road you look at) ---- */
+  #msg { left: 50%; transform: translateX(-50%); padding: .35em 1em .35em .8em; max-width: min(40em, 46vw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: rgba(15,17,21,.82); border-radius: 2em; border: 1px solid rgba(255,255,255,.08); display: none; }
+  #msg i { font-style: normal; font-weight: 800; margin-right: .5em; }
+  #msg.ok i { color: var(--ok); } #msg.bad i { color: var(--bad); } #msg.warn i { color: var(--warn); } #msg.bad { border-color: rgba(255,77,79,.7); }
+  body.msg #msg { display: block; }
+
+  /* ---- zone CLUSTER (bottom-centre, in the binnacle seen through the wheel): speed, limit, indicators, lane bar ---- */
+  #cluster { left: 50%; transform: translateX(-50%); bottom: 8px; display: grid; justify-items: center; gap: .3em; }
+  #cRow { display: flex; align-items: center; gap: .9em; }
+  .sig { font-size: 1.5em; line-height: 1; color: #39443d; } .sig.on { color: #3df07a; text-shadow: 0 0 12px #3df07a; }
+  #spd { font-size: 2.6em; font-weight: 800; line-height: .95; text-align: center; min-width: 1.7em; text-shadow: 0 1px 3px #000; } #spd small { display: block; font-size: .28em; color: var(--muted); font-weight: 600; letter-spacing: .04em; }
+  #lim { width: 2.9em; height: 2.9em; border-radius: 50%; background: #fff; border: .36em solid #e3141b; color: #111; font-weight: 800; font-size: 1em; display: grid; place-items: center; } #lim span { font-size: 1.25em; }
+  #lane { position: relative; width: 9em; height: .42em; border-radius: .3em; background: #2b3038; overflow: hidden; }
+  #lane i { position: absolute; top: 0; bottom: 0; } #lane .z { left: 52%; width: 24%; background: rgba(46,204,113,.45); } #lane .m { left: 50%; border-left: 2px dashed #e8eaed; opacity: .8; } #lane .d { left: 60%; width: 1.3em; border-radius: .3em; background: var(--accent); }
+
+  /* ---- on demand: hint, Tab panel, H sheet ---- */
+  #hint { right: 12px; bottom: 10px; font-size: .8em; color: var(--muted); background: rgba(15,17,21,.5); padding: .2em .6em; border-radius: .5em; opacity: .75; }
+  body.tab #hint, body.help #hint, body.cruise #hint { display: none; }                 /* fades once you are driving; back when the mouse is freed */
+  #tab { top: 10px; right: 12px; width: 21.5em; max-height: calc(100vh - 20px); overflow: hidden; padding: .7em .9em; font-size: .88em; font-weight: 500; display: none; }
+  body.tab #tab { display: block; }
+  #tab h4 { margin: .9em 0 .3em; font-size: .78em; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); font-weight: 700; display: flex; justify-content: space-between; gap: 1em; white-space: nowrap; } #tab h4:first-child { margin-top: 0; }
+  #tab .r { display: flex; justify-content: space-between; gap: 1em; padding: .12em 0; } #tab .r span { color: var(--muted); white-space: nowrap; } #tab .r.done b { color: var(--ok); }
+  #tab .pills { display: flex; gap: .3em; flex-wrap: wrap; } #tab .pills u { text-decoration: none; display: grid; place-items: center; min-width: 2.1em; height: 2.1em; border-radius: .5em; background: #1f232c; border: 1px solid var(--line); font-weight: 700; } #tab .pills u.on { background: var(--accent); border-color: var(--accent); }
+  #tab .coach { border-left: 3px solid var(--accent); padding: .2em .6em; background: rgba(255,255,255,.05); border-radius: .4em; }
+  #tab .log { color: var(--muted); } #tab .log b { color: var(--ok); }
+  #shade { inset: 0; background: rgba(8,10,14,.5); display: none; } body.help #shade { display: block; }
+  #help { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(62em, calc(100vw - 48px)); max-height: calc(100vh - 48px); padding: 1.2em 1.5em; display: none; font-weight: 500; color: #c9d1dc; background: rgba(15,17,21,.95); }
+  body.help #help { display: block; }
+  #help .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 2em; } #help h4 { margin: 0 0 .5em; color: var(--text); font-size: 1em; } #help h4:not(:first-child) { margin-top: 1em; }
+  #help .k { display: grid; grid-template-columns: 6.6em 1fr; gap: .1em .6em; font-size: .9em; line-height: 1.75; } #help .k span:nth-child(odd) { white-space: nowrap; }
+  #help .foot { margin-top: 1em; padding-top: .7em; border-top: 1px solid var(--line); display: flex; justify-content: space-between; font-size: .85em; color: var(--muted); }
+
+  /* ---- mock-only chrome ---- */
+  #bar { position: fixed; left: 12px; bottom: 10px; z-index: 50; display: flex; gap: 4px; align-items: center; font: 600 11px system-ui; color: #cfd6e0; background: rgba(10,12,16,.82); padding: 4px 6px; border-radius: 8px; border: 1px dashed #5b6472; }
+  #bar button { font: inherit; color: inherit; background: #1f232c; border: 1px solid #2a2f3a; border-radius: 5px; padding: 2px 7px; cursor: pointer; } #bar button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #bar span { opacity: .6; margin: 0 4px; }
+  body.clean #bar { display: none; }
+  #zones { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 40; } body.zones #zones { display: block; }
+  #zones div { position: absolute; border: 2px solid #ffd43b; border-radius: 6px; font: 700 11px system-ui; color: #14161a; }
+  #zones div b { position: absolute; left: -2px; top: -18px; background: #ffd43b; padding: 1px 6px; border-radius: 4px 4px 0 0; white-space: nowrap; }
+  #zones div.road { border: 2px dashed #51cf66; background: rgba(81,207,102,.07); } #zones div.road b { background: #51cf66; top: auto; bottom: 6px; left: 8px; border-radius: 4px; }
+  #zones div.low b { top: auto; bottom: -18px; border-radius: 0 0 4px 4px; }
+</style>
+</head>
+<body class="now msg">
+<div id="road"></div>
+<div id="before"></div>
+
+<div id="hud">
+  <div id="map" class="panel"><span id="vil">Cossonay</span></div>
+
+  <div id="nav" class="panel">
+    <div id="navRow">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path id="navArrow" d="M6 21V11a3 3 0 0 1 3-3h10M15 4l4 4-4 4"/></svg>
+      <span id="navDist">10 m</span><span id="navTxt">Chemin de Grand-Verney</span>
+    </div>
+    <div id="navFr">« En sortant du centre, tournez à droite. »</div>
+  </div>
+
+  <div id="status"><span><i id="rec"></i>REC</span><span>Exam <b>0/8</b></span></div>
+
+  <div id="mRear" class="mir"><img src="mir-rear.jpg" alt=""></div>
+  <div id="mLeft" class="mir"><img src="mir-left.jpg" alt=""></div>
+  <div id="mRight" class="mir"><img src="mir-right.jpg" alt=""></div>
+
+  <div id="msg" class="ok"><i>✓</i><span>Free steering · Backspace = back to the lane</span></div>
+
+  <div id="cluster">
+    <div id="cRow"><span class="sig">⬅</span><div id="spd">0<small>km/h</small></div><div id="lim"><span>50</span></div><span class="sig on">➡</span></div>
+    <div id="lane" title="lane position (free steering only)"><i class="z"></i><i class="m"></i><i class="d"></i></div>
+  </div>
+
+  <div id="hint"><kbd>H</kbd> controls · <kbd>Tab</kbd> details</div>
+
+  <div id="tab" class="panel">
+    <h4>Exam scenarios <span>0/8 passed</span></h4>
+    <div class="r"><b>Pedestrian at the crossing</b><span>350 m</span></div>
+    <div class="r"><b>Bus leaving its stop</b><span>1.1 km</span></div>
+    <div class="r"><b>Priorité de droite, Dizy</b><span>1.8 km</span></div>
+    <div class="r"><b>Cyclist to overtake</b><span>2.6 km</span></div>
+    <div class="r"><span>+ 4 more · J = jump to the next</span></div>
+    <h4>Coach</h4>
+    <div class="coach"><b>Keep 30</b> · leaving the TCS centre: STOP line, look left, right, left</div>
+    <h4>Conditions</h4>
+    <div class="r"><b>Rain</b><span>visibility ~400 m</span></div>
+    <div class="r"><span style="white-space:normal">braking distance +30% · keep 3 s behind</span></div>
+    <h4>Mode</h4>
+    <div class="r"><b>Free steering</b><span>gear D · V = on rails</span></div>
+    <h4>Route <span>keys 1–7</span></h4>
+    <div class="pills"><u>1</u><u>2</u><u class="on">3</u><u>4</u><u>5</u><u>6</u><u>7</u><u title="draw a route">✏</u><u title="settings">⚙</u><u title="map in its own window">⧉</u></div>
+    <h4>Last messages</h4>
+    <div class="log"><b>✓</b> Free steering: A / D steer · W gas · S brake · Backspace = back to the lane · V = on rails</div>
+    <div class="log">· Rain · visibility ~400 m</div>
+    <div class="r" style="margin-top:.7em"><span><kbd>Tab</kbd> close · <kbd>H</kbd> controls</span></div>
+  </div>
+
+  <div id="shade"></div>
+  <div id="help" class="panel">
+    <div class="cols">
+      <div><h4>Drive</h4><div class="k">
+        <span><kbd>W</kbd> / <kbd>S</kbd></span><span>gas / brake (S again when stopped = reverse)</span>
+        <span><kbd>A</kbd> / <kbd>D</kbd></span><span>steer, or move in the lane on rails</span>
+        <span><kbd>Q</kbd> / <kbd>E</kbd></span><span>indicator left / right</span>
+        <span><kbd>V</kbd></span><span>free steering ↔ on rails</span>
+        <span><kbd>Backspace</kbd></span><span>back to the lane</span>
+        <span><kbd>Space</kbd></span><span>autopilot</span>
+        <span><kbd>X</kbd></span><span>wipers</span></div></div>
+      <div><h4>Look and mirrors</h4><div class="k">
+        <span>click</span><span>the mouse turns your head</span>
+        <span><kbd>Esc</kbd></span><span>free the mouse</span>
+        <span><kbd>R</kbd></span><span>look straight ahead</span>
+        <span><kbd>Y</kbd></span><span>rear mirror, large</span>
+        <span><kbd>C</kbd></span><span>cockpit / mirrors only / off</span></div>
+        <h4>Route</h4><div class="k">
+        <span><kbd>1</kbd>–<kbd>7</kbd></span><span>choose the route</span>
+        <span><kbd>N</kbd> / <kbd>B</kbd></span><span>next / previous turn</span>
+        <span><kbd>8</kbd>…</span><span>your own scenarios</span></div></div>
+      <div><h4>Exam practice</h4><div class="k">
+        <span><kbd>P</kbd> · <kbd>J</kbd></span><span>scenarios on/off · jump to next</span>
+        <span><kbd>Shift</kbd>+<kbd>P</kbd></span><span>créneau</span>
+        <span><kbd>Shift</kbd>+<kbd>B</kbd></span><span>parking bay</span>
+        <span><kbd>Shift</kbd>+<kbd>T</kbd></span><span>top-down parking aid</span>
+        <span><kbd>U</kbd> · <kbd>K</kbd></span><span>examiner reactions · French voice</span></div>
+        <h4>World</h4><div class="k">
+        <span><kbd>O</kbd></span><span>settings: traffic, pedestrians, weather</span>
+        <span><kbd>T</kbd> · <kbd>L</kbd></span><span>traffic · pedestrians</span>
+        <span><kbd>M</kbd> · <kbd>G</kbd> · <kbd>F</kbd></span><span>sound · graphics · fly</span></div></div>
+    </div>
+    <div class="foot"><span><kbd>H</kbd> or <kbd>Esc</kbd> closes · closes by itself when you drive off</span><span><kbd>Tab</kbd> exam details, coach, conditions</span></div>
+  </div>
+</div>
+
+<div id="zones"></div>
+<div id="bar"><span>MOCK</span><button data-k="after">After</button><button data-k="before">Before</button><span>|</span><button data-k="now">At the turn</button><button data-k="cruise">Cruising</button><span>|</span><button data-k="msg">Message</button><button data-k="tab">Tab</button><button data-k="help">H</button><button data-k="zones">Zones</button></div>
+
+<script>
+const $ = s => document.querySelector(s), B = document.body, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const MSGS = [['ok', '✓', 'Free steering · Backspace = back to the lane'], ['bad', '✗', 'Speeding: 58 km/h in a 50 zone'], ['warn', '⚠', 'Priorité de droite ahead: side road from the right']];
+let mi = 0;
+// same geometry as cockpit.js layout(): u, sc, kx (fov 73.4 deg measured from the screenshot), mirrors world-anchored by yaw
+function layout() {
+  const W = innerWidth, H = innerHeight, u = Math.min(W, H * 1.78), sc = clamp(u / 1280, 0.62, 1.3), kx = W / 2 / Math.tan(73.4 / 2 * Math.PI / 180);
+  const put = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px'; };
+  // PROPOSED: the rear mirror hangs below the tallest the banner can ever be (two lines), so they never touch and the mirror never jumps
+  const nav = $('#nav'), fr = $('#navFr'), was = B.className; B.classList.remove('cruise'); B.classList.add('now');
+  const navMax = nav.offsetTop + nav.offsetHeight; B.className = was;
+  const rw = 330 * sc, rh = 100 * sc; put($('#mRear'), W / 2 + kx * Math.tan(9 * Math.PI / 180) - rw / 2, Math.max(80, navMax + 8 + 17), rw, rh);
+  const sideY = h => H - h - Math.round(150 * Math.min(1, H / 720));
+  const tabW = B.classList.contains('tab') ? $('#tab').offsetWidth + 12 : 0;
+  put($('#mLeft'), 12, sideY(128 * sc), 214 * sc, 128 * sc); put($('#mRight'), W - 184 * sc - 12 - tabW, sideY(112 * sc), 184 * sc, 112 * sc);
+  // message slot: just above the wheel rim (rim top = 0.075 u above the bottom edge)
+  $('#msg').style.bottom = Math.round(0.075 * u + 12) + 'px';
+  zones();
+}
+function zones() {
+  const z = $('#zones'); z.innerHTML = ''; if (!B.classList.contains('zones')) return;
+  const add = (name, r, cls = '') => { const d = document.createElement('div'); d.className = cls; d.style.cssText = `left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px`; d.innerHTML = `<b>${name}</b>`; z.appendChild(d); };
+  const W = innerWidth, H = innerHeight;
+  add('ROAD WINDOW: nothing is ever drawn here', { left: W * .2, top: H * .28, width: W * .6, height: H * .48 }, 'road');
+  for (const [n, s, c] of [['MAP', '#map'], ['NEXT INSTRUCTION', '#nav'], ['STATUS', '#status'], ['REAR MIRROR', '#mRear', 'low'], ['LEFT MIRROR', '#mLeft'], ['RIGHT MIRROR', '#mRight'], ['ONE MESSAGE', '#msg'], ['SPEED · LIMIT · INDICATORS', '#cluster', 'low'], ['DETAILS (Tab)', '#tab'], ['HINT', '#hint']]) {
+    const e = $(s); if (e && e.offsetParent !== null && getComputedStyle(e).display !== 'none') add(n, e.getBoundingClientRect(), c || ''); }
+}
+function set(k, v) {
+  if (k === 'after' || k === 'before') B.classList.toggle('before', k === 'before');
+  else if (k === 'now' || k === 'cruise') { B.classList.toggle('now', k === 'now'); B.classList.toggle('cruise', k === 'cruise');
+    $('#navDist').textContent = k === 'now' ? '10 m' : '1.2 km'; $('#navTxt').textContent = k === 'now' ? 'Chemin de Grand-Verney' : 'Route de Dizy';
+    $('#navArrow').setAttribute('d', k === 'now' ? 'M6 21V11a3 3 0 0 1 3-3h10M15 4l4 4-4 4' : 'M12 21V4M6 10l6-6 6 6');
+    document.querySelector('.sig.on, .sig:last-child').classList.toggle('on', k === 'now'); $('#spd').firstChild.textContent = k === 'now' ? '0' : '48'; if (k === 'cruise') B.classList.remove('msg'); }
+  else if (k === 'msg') { if (v === undefined && B.classList.contains('msg')) { mi = (mi + 1) % MSGS.length; if (!mi) B.classList.remove('msg'); } else B.classList.toggle('msg', v ?? true);
+    const m = MSGS[mi]; $('#msg').className = m[0]; $('#msg').innerHTML = `<i>${m[1]}</i><span>${m[2]}</span>`; }
+  else B.classList.toggle(k, v);
+  if (k === 'tab' && B.classList.contains('tab')) B.classList.remove('help'); if (k === 'help' && B.classList.contains('help')) B.classList.remove('tab');
+  for (const b of document.querySelectorAll('#bar button')) { const d = b.dataset.k; b.classList.toggle('on', d === 'after' ? !B.classList.contains('before') : B.classList.contains(d)); }
+  layout();
+}
+document.querySelectorAll('#bar button').forEach(b => b.onclick = () => set(b.dataset.k));
+addEventListener('keydown', e => { const k = e.key.toLowerCase();
+  if (k === 'tab') { e.preventDefault(); set('tab'); } else if (k === 'h') set('help'); else if (k === 'escape') { B.classList.remove('help'); set('after'); }
+  else if (k === 'b') set(B.classList.contains('before') ? 'after' : 'before'); else if (k === 'm') set('msg'); else if (k === 'z') set('zones'); else if (k === '1') set('now'); else if (k === '2') set('cruise'); });
+addEventListener('resize', layout);
+const q = new URLSearchParams(location.search);
+if (q.get('state') === 'cruise') set('cruise'); if (q.get('state') === 'tab') set('tab', true); if (q.get('state') === 'help') set('help', true);
+if (q.get('msg') === '0') set('msg', false); if (q.get('msg') === '2') { mi = 1; set('msg', true); }
+if (q.has('zones')) B.classList.add('zones'); if (q.has('clean')) B.classList.add('clean');
+set(q.get('view') === 'before' ? 'before' : 'after');
+</script>
+</body>
+</html>

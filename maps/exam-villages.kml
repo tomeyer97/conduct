@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Exam villages (Cossonay TCS)</name>
+<Placemark><name>TCS Cossonay (exam start)</name><Point><coordinates>6.506638,46.620785,0</coordinates></Point></Placemark>
+<Placemark><name>1. Crissier</name><description>Practice routes: 10</description><Point><coordinates>6.57725,46.553866,0</coordinates></Point></Placemark>
+<Placemark><name>2. Bussigny</name><description>Practice routes: 10</description><Point><coordinates>6.553745,46.55125,0</coordinates></Point></Placemark>
+<Placemark><name>3. Villars-Sainte-Croix</name><description>Practice routes: 4, 10</description><Point><coordinates>6.561607,46.567588,0</coordinates></Point></Placemark>
+<Placemark><name>4. Vufflens-la-Ville</name><description>Practice routes: 4</description><Point><coordinates>6.538673,46.578373,0</coordinates></Point></Placemark>
+<Placemark><name>5. Mex</name><description>Practice routes: 4, 10</description><Point><coordinates>6.553826,46.578436,0</coordinates></Point></Placemark>
+<Placemark><name>6. Penthalaz</name><description>Practice routes: 9</description><Point><coordinates>6.525245,46.611326,0</coordinates></Point></Placemark>
+<Placemark><name>7. Cossonay</name><description>Practice routes: 1, 2, 3, 4, 5, 6, 7, 9, 10, 11</description><Point><coordinates>6.508938,46.61382,0</coordinates></Point></Placemark>
+<Placemark><name>8. Penthaz</name><description>Practice routes: 10, 11</description><Point><coordinates>6.540398,46.597822,0</coordinates></Point></Placemark>
+<Placemark><name>9. Gollion</name><description>Practice routes: 5, 7</description><Point><coordinates>6.508836,46.585234,0</coordinates></Point></Placemark>
+<Placemark><name>10. Daillens</name><description>Practice routes: 6, 9, 11</description><Point><coordinates>6.548711,46.62029,0</coordinates></Point></Placemark>
+<Placemark><name>11. Eclépens</name><description>Practice routes: 8</description><Point><coordinates>6.528506,46.651501,0</coordinates></Point></Placemark>
+<Placemark><name>12. La Sarraz</name><description>Practice routes: 8</description><Point><coordinates>6.512445,46.659058,0</coordinates></Point></Placemark>
+<Placemark><name>13. Dizy</name><description>Practice routes: 2, 5</description><Point><coordinates>6.49499,46.634887,0</coordinates></Point></Placemark>
+<Placemark><name>14. Lussery-Villars</name><description>Practice routes: 1, 2, 3, 8, 9</description><Point><coordinates>6.52715,46.633195,0</coordinates></Point></Placemark>
+<Placemark><name>15. Bournens</name><description>Practice routes: 11</description><Point><coordinates>6.563301,46.604167,0</coordinates></Point></Placemark>
+<Placemark><name>16. Bettens</name><description>Practice routes: 9, 11</description><Point><coordinates>6.577088,46.62759,0</coordinates></Point></Placemark>
+<Placemark><name>17. Chavornay</name><description>Practice routes: 8</description><Point><coordinates>6.569387,46.706261,0</coordinates></Point></Placemark>
+<Placemark><name>18. Orny</name><description>Practice routes: 8</description><Point><coordinates>6.525631,46.667626,0</coordinates></Point></Placemark>
+<Placemark><name>19. Penthéréaz</name><description>Practice routes: 9</description><Point><coordinates>6.603569,46.681885,0</coordinates></Point></Placemark>
+<Placemark><name>20. Goumoens-la-Ville</name><description>Practice routes: 9</description><Point><coordinates>6.604823,46.658187,0</coordinates></Point></Placemark>
+</Document></kml>

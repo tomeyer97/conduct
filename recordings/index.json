@@ -128,6 +128,22 @@
   "bytes": 190796
  },
  {
+  "name": "20261213-151815-L-N-CHAVORNAY",
+  "json": "20261213-151815-L-N-CHAVORNAY.json",
+  "video": "20261213-151815-L-N-CHAVORNAY.webm",
+  "started": "2026-12-13T14:18:17.526Z",
+  "route": "L-N-CHAVORNAY",
+  "routeName": "Eclépens, Orny, Chavornay + A1 south, La Sarraz",
+  "duration": 2968.4,
+  "km": 28.951,
+  "samples": 29600,
+  "events": 13909,
+  "faults": 25,
+  "maxKmh": 118,
+  "ended": "closed",
+  "bytes": 5028676
+ },
+ {
   "name": "20261213-162030-vil-daillens-0-1",
   "json": "20261213-162030-vil-daillens-0-1.json",
   "video": "20261213-162030-vil-daillens-0-1.webm",
@@ -206,5 +222,21 @@
   "maxKmh": 87,
   "ended": "interrupted",
   "bytes": 3014354
+ },
+ {
+  "name": "20261213-170945-L-E-GOUMOENS",
+  "json": "20261213-170945-L-E-GOUMOENS.json",
+  "video": "20261213-170945-L-E-GOUMOENS.webm",
+  "started": "2026-12-13T16:09:47.929Z",
+  "route": "L-E-GOUMOENS",
+  "routeName": "A1 north + Penthéréaz, Goumoens, Bettens, Daillens",
+  "duration": 575.4,
+  "km": 3.924,
+  "samples": 5755,
+  "events": 3121,
+  "faults": 36,
+  "maxKmh": 74,
+  "ended": "interrupted",
+  "bytes": 1060281
  }
 ]

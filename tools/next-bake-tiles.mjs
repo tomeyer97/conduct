@@ -58,9 +58,10 @@ log('heights ready');
 // ---- OpenStreetMap -------------------------------------------------------------------------------------------------------
 const c0 = lonlat(OX + AX0 - 80, ON - AZ1 - 80), c1 = lonlat(OX + AX1 + 80, ON - AZ0 + 80), OSM = await loadOsm(c0[0], c0[1], c1[0], c1[1], 4);
 log('osm elements', OSM.length);
+if (process.env.FETCH_ONLY) process.exit(0);   // only fill tools/.cache/
 const TAGS = /^(maxspeed|zone:maxspeed|zone:traffic|source:maxspeed|oneway|lanes|turn:lanes|turn:lanes:forward|turn:lanes:backward|access|motor_vehicle|vehicle|noexit|incline|lit|priority_road|bicycle|foot|junction|ref|service|living_street|traffic_calming|overtaking|width|maxheight|maxweight|sidewalk|bus|psv|crossing|crossing:island|crossing:markings|crossing:signals|direction|traffic_sign|traffic_signals|traffic_signals:direction|stop|highway|railway|barrier|amenity|name|bench|shelter|kerb|tactile_paving|supervised|button_operated|parking|capacity|fee|construction|smoothness|lane_markings|shoulder|bridge|tunnel|layer|destination|motorroad)$|^cycleway/;
 const pick = t => Object.fromEntries(Object.entries(t).filter(([k]) => TAGS.test(k)));
-const ring = g => g.map(p => loc(p.lon, p.lat));
+const ring = g => g.filter(Boolean).map(p => loc(p.lon, p.lat));   // (a relation member can have gaps outside the query box)
 // tiles a point / polyline / polygon touches (with a margin in metres)
 const tilesNear = (P, m, poly) => { const S = new Set(); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
   for (let a = Math.floor((x0 - m) / TILE); a <= Math.floor((x1 + m) / TILE); a++) for (let b = Math.floor((z0 - m) / TILE); b <= Math.floor((z1 + m) / TILE); b++) { if (!has(a, b)) continue; const rx0 = a * TILE - m, rx1 = a * TILE + TILE + m, rz0 = b * TILE - m, rz1 = b * TILE + TILE + m; let hit = false;
@@ -74,36 +75,69 @@ function clip(P, x0, z0, x1, z1) {   // Sutherland–Hodgman against a rectangle
     for (let i = 0; i < I.length; i++) { const p = I[i], q = I[(i + 1) % I.length], pi = inn(p), qi = inn(q); if (pi) O.push(p); if (pi !== qi) { const t = (v - p[ax]) / (q[ax] - p[ax]); O.push(ax ? [r2(p[0] + (q[0] - p[0]) * t), v] : [v, r2(p[1] + (q[1] - p[1]) * t)]); } }
     if (O.length < 3) return []; }
   return O; }
-const TD = new Map(tiles.map(([a, b]) => [a + ',' + b, { a, b, r: [], bl: [], ar: [], tr: [], hg: [], wl: [], cr: [], mr: [] }]));
-const G = { roads: [], nodes: [], pois: [], areas: [], restrictions: [], rails: [], blds: [] }, AREAK = /^(residential|farmland|meadow|grassland|orchard|allotments|industrial|farmyard|quarry|railway|grass|park|garden|cemetery|scrub|forest|wood|pitch|playground|water|parking)$/;
+const TD = new Map(tiles.map(([a, b]) => [a + ',' + b, { a, b, r: [], bl: [], ar: [], tr: [], hg: [], wl: [], fc: [], cr: [], mr: [], sh: [] }]));
+const G = { roads: [], nodes: [], pois: [], areas: [], restrictions: [], rails: [], blds: [] }, AREAK = /^(residential|farmland|meadow|grassland|orchard|allotments|industrial|farmyard|quarry|railway|grass|park|garden|cemetery|scrub|forest|wood|pitch|playground|water|parking|retail|commercial|vineyard)$/;
+// land-use values that are drawn like one of the kinds above
+const AREAMAP = { recreation_ground: 'park', village_green: 'grass', construction: 'quarry', brownfield: 'quarry', landfill: 'quarry', basin: 'water', greenhouse_horticulture: 'allotments', plant_nursery: 'allotments', education: 'residential', garages: 'industrial', flowerbed: 'garden', greenfield: 'meadow' };
+const areaKind = t => { let k = t.amenity === 'parking' ? 'parking' : t.natural || t.landuse || t.leisure; k = AREAMAP[k] || k; return k && AREAK.test(k) ? k : null; };
+const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+// the member ways of a multipolygon, joined end to end into closed rings
+const joinRings = L => { const out = [], K = p => p[0] + ':' + p[1]; L = L.filter(a => a.length >= 2).map(a => a.slice());
+  while (L.length) { let R = L.shift(), grew = true; while (K(R[0]) !== K(R[R.length - 1]) && grew) { grew = false; for (let i = 0; i < L.length; i++) { const a = L[i], e = K(R[R.length - 1]); if (K(a[0]) === e) { R = R.concat(a.slice(1)); } else if (K(a[a.length - 1]) === e) { R = R.concat(a.slice(0, -1).reverse()); } else continue; L.splice(i, 1); grew = true; break; } }
+    if (R.length >= 4 && K(R[0]) === K(R[R.length - 1])) out.push(R); } return out; };
 const tileOf = p => TD.get(Math.floor(p[0] / TILE) + ',' + Math.floor(p[1] / TILE)), allAreas = [];
+// one land-use polygon (H: its holes) -> the tiles it touches (clipped to the tile + 12 m), the far raster, the car-park list
+const addArea = (k, P, H = []) => { if (P.length < 4) return; allAreas.push({ k, p: P, h: H }); const fi = Math.abs(Math.round(P[0][0] * 7 + P[0][1] * 3)) % 6; let anyT = false;
+  for (const tk of tilesNear(P, 12, true)) { const td = TD.get(tk), R = [td.a * TILE - 12, td.b * TILE - 12, td.a * TILE + TILE + 12, td.b * TILE + TILE + 12], C = clip(P, ...R); if (C.length < 3) continue; const hs = H.map(h => clip(h, ...R)).filter(h => h.length >= 3); td.ar.push(hs.length ? [k, fi, C, hs] : [k, fi, C]); anyT = true; }
+  if (k === 'parking' && anyT) G.areas.push({ k, p: [[r2(P.reduce((a, q) => a + q[0], 0) / P.length), r2(P.reduce((a, q) => a + q[1], 0) / P.length)]] }); };
+const SHOPA = /^(restaurant|cafe|bar|pub|bank|pharmacy|post_office|fast_food|townhall|fuel|library)$/;
 OSM.sort((a, b) => a.id - b.id);
 for (const e of OSM) { const t = e.tags || {};
   if (e.type === 'relation' && t.type === 'restriction') { const m = e.members || [], f = m.find(x => x.role === 'from'), v = m.find(x => x.role === 'via'), to = m.find(x => x.role === 'to'); if (f && v && to) G.restrictions.push({ from: f.ref, via: v.ref, viaType: v.type, to: to.ref, r: t.restriction || t['restriction:conditional'] || '' }); continue; }
   if (e.type === 'node') { const p = loc(e.lon, e.lat), td = tileOf(p); if (t.natural === 'tree') { if (td) td.tr.push(p); continue; } if (t.highway === 'street_lamp') continue;
-    if (!tilesNear([p], 60).size) continue; if (t.highway === 'crossing' && td) td.cr.push(p); if (t.highway === 'mini_roundabout' && td) td.mr.push(p);
+    if (!t.highway && (t.shop || SHOPA.test(t.amenity || ''))) { for (const k of tilesNear([p], 25)) TD.get(k).sh.push([p, t.shop && t.shop !== 'yes' ? t.shop : t.amenity || 'shop']); continue; }   // shopfronts
+    if (!tilesNear([p], 60).size) continue; if (t.highway === 'crossing') for (const k of tilesNear([p], 8)) TD.get(k).cr.push(p); if (t.highway === 'mini_roundabout' && td) td.mr.push(p);
     if (t.amenity && /school|kindergarten|hospital|fire_station/.test(t.amenity)) { G.pois.push({ p, k: t.amenity, name: t.name || '' }); continue; }
     G.nodes.push({ id: e.id, p, t: pick(t) }); continue; }
   if (e.type === 'way' && t.amenity && /school|kindergarten|hospital|fire_station/.test(t.amenity) && e.geometry) { const P = ring(e.geometry); if (tilesNear(P, 60).size) G.pois.push({ p: [+(P.reduce((a, q) => a + q[0], 0) / P.length).toFixed(1), +(P.reduce((a, q) => a + q[1], 0) / P.length).toFixed(1)], k: t.amenity, name: t.name || '' }); if (!t.building) continue; }
   if (e.type === 'way' && t.railway && e.geometry) { const P = ring(e.geometry); if (tilesNear(P, 0).size) G.rails.push(P); continue; }
   if (t.building) { const rings = e.type === 'relation' ? (e.members || []).filter(m => m.role === 'outer' && m.geometry).map(m => ring(m.geometry)) : [ring(e.geometry || [])];
     for (const P of rings) { if (P.length < 4) continue; const n = P[0][0] === P[P.length - 1][0] && P[0][1] === P[P.length - 1][1] ? P.length - 1 : P.length, c = [0, 0]; for (let i = 0; i < n; i++) { c[0] += P[i][0] / n; c[1] += P[i][1] / n; }
-      const home = tileOf(c), B = [0, +t['building:levels'] || 0, parseFloat(t.height) || 0, t.building, t['roof:shape'] || '', P]; if (home) { home.bl.push([1, ...B.slice(1)]); G.blds.push(Math.round(c[0] * 10), Math.round(c[1] * 10)); }
-      for (const k of tilesNear(P, 34)) if (TD.get(k) !== home) TD.get(k).bl.push(B); } continue; }
+      const home = tileOf(c), X = {}, B = [0, +t['building:levels'] || 0, parseFloat(t.height) || 0, t.building, t['roof:shape'] || '', P]; if (t.shop || SHOPA.test(t.amenity || '')) X.s = t.shop && t.shop !== 'yes' ? t.shop : t.amenity || 'shop'; if (/^#[0-9a-fA-F]{6}$/.test(t['building:colour'] || '')) X.c = t['building:colour']; if (/^#[0-9a-fA-F]{6}$/.test(t['roof:colour'] || '')) X.rc = t['roof:colour']; if (t.man_made || t.power) X.t = 1; if (Object.keys(X).length) B.push(X); if (home) { home.bl.push([1, ...B.slice(1)]); G.blds.push(Math.round(c[0] * 10), Math.round(c[1] * 10)); }
+      for (const k of tilesNear(P, 56)) if (TD.get(k) !== home) TD.get(k).bl.push(B); } continue; }
+  if (e.type === 'relation') { const k = t.type === 'multipolygon' && areaKind(t); if (!k) continue; const mem = role => (e.members || []).filter(m => m.type === 'way' && m.geometry && (m.role === role || role === 'outer' && !m.role)).map(m => ring(m.geometry));
+    const outers = joinRings(mem('outer')), inners = joinRings(mem('inner')); for (const O of outers) addArea(k, O, inners.filter(I => inPoly(O, I[0][0], I[0][1]) || inPoly(O, I[1][0], I[1][1]))); continue; }
   if (e.type !== 'way' || !e.geometry) continue; const P = ring(e.geometry);
   if (t.highway) { if (/^(proposed|construction|corridor|elevator|platform|bus_stop|rest_area|services|razed|abandoned)$/.test(t.highway) || t.tunnel === 'yes' && /foot|path|steps/.test(t.highway)) continue; const near = tilesNear(P, 42); if (!near.size) continue;
     const r = { id: e.id, n: e.nodes || [], t: pick(t), p: P, k: t.highway, name: t.name || '', lanes: +t.lanes || 0, oneway: t.oneway === 'yes' || t.junction === 'roundabout' || t.highway === 'motorway' && t.oneway !== 'no' ? 1 : 0, rb: t.junction === 'roundabout' ? 1 : 0, surface: t.surface || '', w: parseFloat(t.width) || 0, sw: t.sidewalk || '',
       bridge: t.bridge && t.bridge !== 'no' ? 1 : 0, tn: t.tunnel === 'yes' || t.covered === 'yes' && !t.bridge ? 1 : 0, area: t.area === 'yes' ? 1 : 0, ms: +t.maxspeed || 0 };
     for (const k of near) TD.get(k).r.push(G.roads.length); G.roads.push(r); continue; }
-  if (t.barrier) { for (const k of tilesNear(P, 3)) (t.barrier === 'hedge' ? TD.get(k).hg : TD.get(k).wl).push(P); continue; }
+  if (t.barrier) { for (const k of tilesNear(P, 3)) (t.barrier === 'hedge' ? TD.get(k).hg : t.barrier === 'fence' ? TD.get(k).fc : TD.get(k).wl).push(P); continue; }
   if (t.natural === 'tree_row') { for (const k of tilesNear(P, 12)) TD.get(k).ar.push(['tree_row', 0, P]); continue; }
-  const k = t.amenity === 'parking' ? 'parking' : t.natural || t.landuse || t.leisure; if (!k || !AREAK.test(k) || P.length < 4) continue;
-  allAreas.push({ k, p: P }); const fi = Math.abs(Math.round(P[0][0] * 7 + P[0][1] * 3)) % 6; let anyT = false;
-  for (const tk of tilesNear(P, 12, true)) { const td = TD.get(tk), C = clip(P, td.a * TILE - 12, td.b * TILE - 12, td.a * TILE + TILE + 12, td.b * TILE + TILE + 12); if (C.length >= 3) { td.ar.push([k, fi, C]); anyT = true; } }
-  if (k === 'parking' && anyT) G.areas.push({ k, p: [[r2(P.reduce((a, q) => a + q[0], 0) / P.length), r2(P.reduce((a, q) => a + q[1], 0) / P.length)]] });
+  const k = areaKind(t); if (k) addArea(k, P);
 }
 { const ids = new Set(G.roads.map(r => r.id)); G.restrictions = G.restrictions.filter(x => ids.has(x.from) || ids.has(x.to)); }
 log('roads', G.roads.length, 'nodes', G.nodes.length, 'buildings', G.blds.length / 2, 'areas', allAreas.length);
+
+// ---- real road widths: the swisstopo swissTLM3D width class along every way (data/tlm-roads.json, the same cache tools/narrow-roads.mjs reads) ----
+// objektart: 8 = 10 m road, 20 = 8 m, 9 = 6 m, 10 = 4 m (4.2-6.2 m), 11 = 3 m (2.8-4.2 m), 15 = 2 m track. A way gets the class that most of its
+// length runs on (axis within 6 m, parallel); build.js (prepRoad) turns it into the drawn width and decides about the centre line.
+try { const TLM = JSON.parse(readFileSync(ROOT + 'data/tlm-roads.json', 'utf8')), SG = new Map(), CS = 40, seenF = new Set(); let nseg = 0;
+  for (const tk of Object.keys(TLM).sort()) for (const f of TLM[tk]) { if (![8, 9, 10, 11, 15, 16, 20].includes(f.o)) continue; for (const L of f.l) { const fk = f.o + ':' + L[0] + ':' + L[L.length - 1] + ':' + L.length; if (seenF.has(fk)) continue; seenF.add(fk); const P = L.map(c => loc(c[0], c[1]));
+    for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], sg = [a[0], a[1], b[0], b[1], f.o]; nseg++; for (let cx = Math.floor((Math.min(a[0], b[0]) - 6) / CS); cx <= Math.floor((Math.max(a[0], b[0]) + 6) / CS); cx++) for (let cz = Math.floor((Math.min(a[1], b[1]) - 6) / CS); cz <= Math.floor((Math.max(a[1], b[1]) + 6) / CS); cz++) { const k = cx + ':' + cz; if (!SG.has(k)) SG.set(k, []); SG.get(k).push(sg); } } } }
+  let nm = 0, kmW = 0, kmC = 0, kmAll = 0, kmM = 0; const OLDW = { trunk: 7.6, primary: 7.4, secondary: 7, tertiary: 6.4, unclassified: 5.4, residential: 5.6, living_street: 5, service: 3.4 };
+  for (const r of G.roads) { if (!(r.k in OLDW) || r.rb || r.area) continue; const P = r.p, tally = new Map(); let n = 0, len = 0;
+    for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .01) continue; len += l; const ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, m = Math.max(1, Math.round(l / 8));
+      for (let k = 0; k < m; k++) { const x = a[0] + (b[0] - a[0]) * (k + .5) / m, z = a[1] + (b[1] - a[1]) * (k + .5) / m; let bd = 6, bo = 0; n++;
+        for (const g of SG.get(Math.floor(x / CS) + ':' + Math.floor(z / CS)) || []) { const sx = g[2] - g[0], sz = g[3] - g[1], sl = Math.hypot(sx, sz) || 1; if (Math.abs(sx / sl * ux + sz / sl * uz) < .9) continue; const t = clamp(((x - g[0]) * sx + (z - g[1]) * sz) / (sl * sl), 0, 1), dd = Math.hypot(g[0] + sx * t - x, g[1] + sz * t - z); if (dd < bd) { bd = dd; bo = g[4]; } }
+        if (bo) tally.set(bo, (tally.get(bo) || 0) + 1); } }
+    let best = 0, bn = 0, tot = 0; for (const [o, c] of [...tally].sort((p, q) => p[0] - q[0])) { tot += c; if (c > bn) { bn = c; best = o; } }
+    kmAll += len / 1000; if (n && tot >= n * .5 && bn >= tot * .5) { r.tc = best; nm++; kmM += len / 1000; }
+    // what changes against the old one-width-per-class drawing (for the log)
+    const w0 = r.w && r.w < 14 ? r.w : r.lanes >= 2 && r.k !== 'service' ? Math.max(OLDW[r.k], r.lanes * 3.3) : OLDW[r.k], c0 = !r.oneway && /trunk|primary|secondary|tertiary/.test(r.k), q = prepRoad({ ...r, p: r.p, s: null, t: r.t });
+    if (Math.abs(q.w - w0) > .3) kmW += len / 1000; if (c0 && !q.cl) kmC += len / 1000; }
+  log(`TLM widths: ${nseg} axis segments; ${nm} ways (${kmM.toFixed(1)} of ${kmAll.toFixed(1)} km) matched; drawn width changed on ${kmW.toFixed(1)} km; centre line removed on ${kmC.toFixed(1)} km`);
+} catch (e) { console.warn('no TLM road widths (data/tlm-roads.json):', e.message); }
 
 // ---- bridges and tunnels: deck heights, and the ramps that lead up to them ------------------------------------------------------
 // swissALTI3D is bare earth (bridges removed), so a bridge would dive into the valley. Each connected group of bridge ways gets a
@@ -173,7 +207,7 @@ log('roads', G.roads.length, 'nodes', G.nodes.length, 'buildings', G.blds.length
         const dA = tS != null ? termDA.get(tS) : 0;
         if (tS != null && tD <= dA + 12) { const hT = termH.get(tS), hA = termTop.get(tS), h = tD <= dA ? (dA ? hT + (hA - hT) * tD / dA : hT) : lerp(dA ? hA : hT, hSm(p[0], p[1]) + v, (tD - dA) / 12); if (!run) runs.push(run = []); run.push(Math.round((i + f) * 1000), Math.round(h * 100)); } else run = null; } }
     if (any) { r.yo = yo; ny++; } const ab = runs.filter(a => a.length >= 4); if (ab.length) { r.ab = ab; na++; } }
-  const strip = r => { delete r.s; delete r.len; delete r.kind; delete r.drive; delete r.main; delete r.struct; delete r.skip; r.w = parseFloat(r.t.width) || 0; };
+  const strip = r => { delete r.s; delete r.len; delete r.kind; delete r.drive; delete r.main; delete r.struct; delete r.skip; delete r.cl; delete r.nd; r.w = parseFloat(r.t.width) || 0; };
   for (const r of G.roads) strip(r);
   log(`structures: ${nb} bridge groups, ${nt} tunnel groups, ${ny} ways follow the lidar profile near them, ${na} join a deck`);
 }
@@ -184,7 +218,7 @@ let raw = 0, gz = 0; const bufs = new Map();
 for (const [key, td] of TD) { const { a, b } = td, x0 = a * TILE, z0 = b * TILE, ox = Math.round(x0 * 100), oz = Math.round(z0 * 100), flat = P => { const o = []; for (const p of P) o.push(Math.round(p[0] * 100) - ox, Math.round(p[1] * 100) - oz); return o; };
   let nb = 0, k = 0; for (let db = -1; db <= 1; db++) for (let da = -1; da <= 1; da++) { if (!da && !db) continue; if (has(a + da, b + db)) nb |= 1 << k; k++; }
   const m = []; for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) m.push(Math.round(tri(mid, x0 - 100 + i * 100, z0 - 100 + j * 100) * 100));
-  const J = { a, b, x0, z0, nb, mid: m, r: td.r, bl: td.bl.map(B => [B[0], B[1], B[2], B[3], B[4], flat(B[5])]), ar: td.ar.map(A => [A[0], A[1], flat(A[2])]), tr: flat(td.tr), cr: flat(td.cr), mr: flat(td.mr), hg: td.hg.map(flat), wl: td.wl.map(flat) };
+  const J = { a, b, x0, z0, nb, mid: m, r: td.r, bl: td.bl.map(B => B[6] ? [B[0], B[1], B[2], B[3], B[4], flat(B[5]), B[6]] : [B[0], B[1], B[2], B[3], B[4], flat(B[5])]), ar: td.ar.map(A => A[3] ? [A[0], A[1], flat(A[2]), A[3].map(flat)] : [A[0], A[1], flat(A[2])]), tr: flat(td.tr), cr: flat(td.cr), mr: flat(td.mr), hg: td.hg.map(flat), wl: td.wl.map(flat), fc: td.fc.map(flat), sh: td.sh.map(q => [...flat([q[0]]), q[1]]) };
   const js = Buffer.from(JSON.stringify(J), 'utf8'), pad = js.length & 1, buf = Buffer.alloc(4 + js.length + pad + HN * HN * 2); buf.writeUInt32LE(js.length, 0); js.copy(buf, 4);
   let prev = 0, off = 4 + js.length + pad; const i0 = (x0 - HMARGIN - GX0) / HSTEP, j0 = (z0 - HMARGIN - GZ0) / HSTEP;
   for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) { const gi = clamp(i0 + i, 0, GNX - 1), gj = clamp(j0 + j, 0, GNZ - 1), qv = Math.round((H5[gj * GNX + gi] - 300) * 50) & 65535; let d = (qv - prev) & 65535; if (d > 32767) d -= 65536; buf.writeInt16LE(d, off); off += 2; prev = qv; }
@@ -203,11 +237,11 @@ const graph = { v: 1, origin: { E: OX, N: ON }, tile: TILE, tiles: tiles.map(([a
 { const s = JSON.stringify(graph); writeFileSync(OUT + 'graph.json', s); log(`graph.json: ${(s.length / 1048576).toFixed(2)} MB raw, ${(gzipSync(s).length / 1048576).toFixed(2)} MB gzipped`); }
 
 // ---- land-use raster of the whole coarse area (8 m): the ground colour where no tile is loaded --------------------------------
-{ const PX = 8, nx = (MX1 - MX0) / PX, nz = (MZ1 - MZ0) / PX, R = new Uint8Array(nx * nz), CLS = { residential: 1, farmland: 2, meadow: 3, grassland: 3, grass: 3, park: 3, garden: 3, cemetery: 3, pitch: 3, orchard: 4, allotments: 4, industrial: 5, farmyard: 5, quarry: 6, railway: 6, scrub: 7, forest: 8, wood: 8, water: 9, parking: 5, playground: 3 };
-  const order = ['residential', 'farmland', 'meadow', 'grassland', 'orchard', 'allotments', 'industrial', 'farmyard', 'quarry', 'railway', 'grass', 'park', 'garden', 'cemetery', 'scrub', 'forest', 'wood', 'pitch', 'playground', 'water', 'parking'];
+{ const PX = 8, nx = (MX1 - MX0) / PX, nz = (MZ1 - MZ0) / PX, R = new Uint8Array(nx * nz), CLS = { residential: 1, farmland: 2, meadow: 3, grassland: 3, grass: 3, park: 3, garden: 3, cemetery: 3, pitch: 3, orchard: 4, allotments: 4, industrial: 5, farmyard: 5, quarry: 6, railway: 6, scrub: 7, forest: 8, wood: 8, water: 9, parking: 5, playground: 3, retail: 5, commercial: 5, vineyard: 4 };
+  const order = ['residential', 'farmland', 'meadow', 'grassland', 'orchard', 'allotments', 'industrial', 'farmyard', 'quarry', 'railway', 'grass', 'park', 'garden', 'cemetery', 'scrub', 'forest', 'wood', 'pitch', 'playground', 'water', 'parking', 'retail', 'commercial', 'vineyard'];
   // areas were only kept for the query bbox; scanline fill, in the same paint order as the detailed land picture
   for (const k of order) for (const a of allAreas) { if (a.k !== k) continue; const P = a.p, v = k === 'farmland' ? 10 + Math.abs(Math.round(P[0][0] * 7 + P[0][1] * 3)) % 6 : CLS[k]; let z0 = 1e9, z1 = -1e9; for (const p of P) { z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-    for (let j = Math.max(0, Math.ceil((z0 - MZ0) / PX - .5)); j <= Math.min(nz - 1, Math.floor((z1 - MZ0) / PX - .5)); j++) { const z = MZ0 + (j + .5) * PX, xs = []; for (let i = 0, n = P.length, jj = n - 1; i < n; jj = i++) { const p = P[i], q = P[jj]; if ((p[1] > z) !== (q[1] > z)) xs.push(p[0] + (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1])); } xs.sort((p, q) => p - q);
+    for (let j = Math.max(0, Math.ceil((z0 - MZ0) / PX - .5)); j <= Math.min(nz - 1, Math.floor((z1 - MZ0) / PX - .5)); j++) { const z = MZ0 + (j + .5) * PX, xs = []; for (const P of [a.p, ...a.h]) for (let i = 0, n = P.length, jj = n - 1; i < n; jj = i++) { const p = P[i], q = P[jj]; if ((p[1] > z) !== (q[1] > z)) xs.push(p[0] + (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1])); } xs.sort((p, q) => p - q);   // even-odd: holes are left out
       for (let m = 0; m + 1 < xs.length; m += 2) for (let i = Math.max(0, Math.ceil((xs[m] - MX0) / PX - .5)); i <= Math.min(nx - 1, Math.floor((xs[m + 1] - MX0) / PX - .5)); i++) R[j * nx + i] = v; } }
   const head = Buffer.from(JSON.stringify({ x0: MX0, z0: MZ0, px: PX, nx, nz }) + '\n'); writeFileSync(OUT + 'land-far.bin', Buffer.concat([head, Buffer.from(R.buffer)])); log(`land-far.bin: ${nx} x ${nz}, ${(R.length / 1024) | 0} kB raw, ${(gzipSync(R).length / 1024) | 0} kB gzipped`); }
 

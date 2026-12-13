@@ -79,6 +79,20 @@ export async function loadOsm(lon0, lat0, lon1, lat1, bands = 4) {
         const res = await fetch(host + '/api/interpreter', { method: 'POST', headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) });
         if (res.ok) { const t = await res.text(); if (t.trimStart()[0] === '{' && /"elements"/.test(t.slice(0, 2000)) && !/"remark": "runtime error/.test(t.slice(-600))) { txt = t; break; } console.warn(host, 'bad answer', t.slice(-300)); } else console.warn(host, res.status); } catch (e) { console.warn(host, e.message); } await sleep(5000); }
       if (!txt) throw new Error('overpass failed'); writeFileSync(f, txt); await sleep(3000); }
-    for (const e of JSON.parse(txt).elements) { const k = e.type[0] + e.id; if (!seen.has(k)) { seen.add(k); E.push(e); } } }
+    for (const e of JSON.parse(txt).elements) { const k = e.type[0] + e.id; if (!seen.has(k)) { seen.add(k); E.push(e); } }
+    // second query (added later, so the first one's cache stays valid): land-use multipolygon RELATIONS (woods, farmland, residential areas and
+    // water are often mapped that way) and the shops / restaurants that become shopfronts. Without network and without cache it is skipped with a warning.
+    const q2 = `[out:json][timeout:240][maxsize:1073741824];(
+ relation["type"="multipolygon"]["landuse"](${BB}); relation["type"="multipolygon"]["natural"~"^(wood|scrub|water|grassland)$"](${BB}); relation["type"="multipolygon"]["leisure"~"^(park|pitch|garden|playground)$"](${BB}); relation["type"="multipolygon"]["amenity"="parking"](${BB});
+ node["shop"](${BB}); node["amenity"~"^(restaurant|cafe|bar|pub|bank|pharmacy|post_office|fast_food|townhall|fuel|library)$"](${BB});
+);out geom;`;
+    const f2 = CACHE + 'osm/x' + createHash('sha1').update(q2).digest('hex').slice(0, 15) + '.json'; let t2;
+    if (existsSync(f2)) t2 = readFileSync(f2, 'utf8');
+    else { console.log(`overpass (relations, shops): band ${b + 1}/${bands} ${BB}…`);
+      for (const host of ['https://overpass.osm.ch', 'https://overpass.private.coffee', 'https://overpass-api.de']) { try {
+        const res = await fetch(host + '/api/interpreter', { method: 'POST', headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q2) });
+        if (res.ok) { const t = await res.text(); if (t.trimStart()[0] === '{' && /"elements"/.test(t.slice(0, 2000)) && !/"remark": "runtime error/.test(t.slice(-600))) { t2 = t; break; } console.warn(host, 'bad answer', t.slice(-300)); } else console.warn(host, res.status); } catch (e) { console.warn(host, e.message); } await sleep(5000); }
+      if (t2) { writeFileSync(f2, t2); await sleep(3000); } else console.warn('  no answer: land-use relations and shops are missing for this band'); }
+    if (t2) for (const e of JSON.parse(t2).elements) { const k = e.type[0] + e.id; if (!seen.has(k)) { seen.add(k); E.push(e); } } }
   return E;
 }

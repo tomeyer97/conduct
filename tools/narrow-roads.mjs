@@ -62,7 +62,7 @@ function sightAt(r, d, cls) {
     if (blocked) { S = D - 5; break; } }
   return Math.max(15, S);
 }
-const vFor = S => { const b = CFG.brake, t = CFG.react, half = S / 2; return -b * t + Math.sqrt(b * b * t * t + 2 * b * half); };   // m/s: v·t + v²/(2b) = S/2
+const vFor = (S, cls) => { const b = CFG.brake, t = CFG.react, half = cls === 'single' ? S / 2 : S; return -b * t + Math.sqrt(b * b * t * t + 2 * b * half); };   // m/s: v·t + v²/(2b) = S/2 on single track (art. 4 al. 2 OCR: two cars cannot pass), = S on 'tight' (normal rule: stop within the sight distance)
 const limAt = (r, d) => { let v = null; for (const x of r.speed || []) if (x.d <= d + 5) v = x.v; return v; };
 
 // ---------- road names: OSM way names along every route (data/osm-route-names.json, runs [[d, name], ...]; rebuilt with --osm <overpass ways.json>) ----------
@@ -140,7 +140,7 @@ for (const r0 of ROUTES) {
     // sight + speed profile every CFG.step m (sight looks ahead up to the class cap, also past the end of the stretch)
     const S = [], V = [], st = CFG.step;
     const lc = {}; for (let d = d0; d <= d1; d += st) { const L = limAt(r, d) || 50; lc[L] = (lc[L] || 0) + 1; } const lim = +Object.entries(lc).sort((a, b) => b[1] - a[1])[0][0];
-    for (let d = d0; d <= d1 + 1e-6; d += st) { const s = sightAt(r, d, x.cls); S.push(Math.round(s)); V.push(Math.min(limAt(r, d) || 50, vFor(s) * 3.6)); }
+    for (let d = d0; d <= d1 + 1e-6; d += st) { const s = sightAt(r, d, x.cls); S.push(Math.round(s)); V.push(Math.min(limAt(r, d) || 50, vFor(s, x.cls) * 3.6)); }
     // brake in time for a blind spot ahead (CFG.decel m/s²), then round down to 5 km/h
     for (let i = V.length - 2; i >= 0; i--) { const a = V[i + 1] / 3.6; V[i] = Math.min(V[i], Math.sqrt(a * a + 2 * CFG.decel * st) * 3.6); }
     const VR = V.map(v => Math.max(CFG.vMin, Math.floor(v / 5) * 5));

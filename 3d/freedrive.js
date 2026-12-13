@@ -188,7 +188,7 @@
     if (T) { T.guard = guard0 && Math.abs(car.side - (lane + P.eyeLeft)) < 2; T.coachOnly = true; }   // user: no auto-slowing behind cars/cyclists in free steering
     const twoWay = lane > 1.3 && (SIM.limitAt(d) || 50) < 100, junction = r.turns.some(t => t.d > d - 20 && t.d < d + 30);
     warnCool -= dt;
-    if (twoWay && !junction && car.gear === 'D' && v > 15 / 3.6 && car.side - (SIM.centreFix ? SIM.centreFix(d) : 0) < 0.5 && car.off < 12 && !(window.BIKES && BIKES.overtaking) /* bikes: overtaking a cyclist is a reason to be on the left */ && !(window.CALMING && CALMING.excuse(d)) /* calming: swerving round a narrowing */) leftT += dt; else leftT = Math.max(0, leftT - dt * 2);
+    if (twoWay && !junction && car.gear === 'D' && v > 15 / 3.6 && car.side - (SIM.centreFix ? SIM.centreFix(d) : 0) < 0.5 && car.off < 12 && !(window.BIKES && BIKES.overtaking) /* bikes: overtaking a cyclist is a reason to be on the left */ && !(window.CALMING && CALMING.excuse(d)) /* calming: swerving round a narrowing */ && !(window.NARROW && NARROW.excuse(d)) /* narrow: no centre line, centre-right is right (narrow.js judges the clearly-left case) */) leftT += dt; else leftT = Math.max(0, leftT - dt * 2);
     F.keepRight = leftT > 2;
     if (F.keepRight && warnCool <= 0 && !S.auto) { warnCool = 6; F.keepRightCount = (F.keepRightCount || 0) + 1; SIM.toast('Keep right: you are left of the centre line', 's3', 2200); }
     F.offRoute = car.off > 12 ? car.off : 0; }

@@ -364,12 +364,13 @@
       const n = actors.length + (LRN.ok ? 1 : 0);
       for (let k = 0; k < n; k++) { const o = k < actors.length ? actors[k] : LRN; if (o === this || o.removed || o.blocked || (o === LRN && this.noLrn) /* rbt: a ring vehicle that drives around the learner standing at the give-way line (rbtraffic.js) */) continue;
         const dx = o.x - this.x, dy = o.y - this.y; if (dx * dx + dy * dy > look2) continue;
-        const cosd = o.hx * this.hx + o.hy * this.hy; if (cosd < -0.5 && !(o.kind === 'ped')) continue;   // oncoming: ignore
+        const cosd = o.hx * this.hx + o.hy * this.hy; if (cosd < -0.5 && !(o.kind === 'ped') && o !== LRN) continue;   // oncoming: ignore (never the learner: a learner car standing nose-on in my lane is an obstacle, not traffic that will pass)
         if (dx * this.hx + dy * this.hy < -2) continue;
-        const lat = 0.75 + o.hw + (this.kind === 'ped' ? 0 : 0.25), cum = P.cum, end = this._s + look;
+        const ow = o === LRN ? Math.abs(o.hx * this.hy - o.hy * this.hx) * o.hl + Math.abs(cosd) * o.hw : o.hw;   /* the learner can stand at an angle (kerb, junction mouth): its footprint across my path */
+        const lat = 0.75 + ow + (this.kind === 'ped' ? 0 : 0.25), cum = P.cum, end = this._s + look;
         for (let j = this.i; j < P.n - 1 && cum[j] < end; j++) { const ax = P.x[j], ay = P.y[j], ex = P.x[j + 1] - ax, ey = P.y[j + 1] - ay, L2 = ex * ex + ey * ey || 1;
           const t = clamp(((o.x - ax) * ex + (o.y - ay) * ey) / L2, 0, 1), qx = ax + ex * t - o.x, qy = ay + ey * t - o.y;
-          if (qx * qx + qy * qy < lat * lat) { const along = cum[j] + t * Math.sqrt(L2) - this._s; if (along > 0.3) { const g = along - this.hl - (cosd > 0.5 ? o.hl : o.hw);
+          if (qx * qx + qy * qy < lat * lat) { const along = cum[j] + t * Math.sqrt(L2) - this._s; if (along > 0.3) { const g = along - this.hl - (cosd > 0.5 || (o === LRN && cosd < -0.5) ? o.hl : o.hw);
             if (g < best) { best = g; bv = Math.max(0, (o.v ?? o._v) * cosd); } } break; } } }
       this.gap = best; return bv;
     }

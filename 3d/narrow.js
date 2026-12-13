@@ -10,7 +10,7 @@
 //    every route-path actor (TRAFFIC.sideAdj) drives at the real width (oncoming cars close to the centre, not 3.5 m away).
 // 2. Coach: the "keep" range shows the recommended speed (stop within half the sight distance, sight from the bends + crests, capped by the
 //    limit); the autopilot follows it. ⚠ tip when clearly faster, ✗ when much faster into a blind bend.
-// 3. Traffic: ambient oncoming cars on a narrow stretch slow down (~25 km/h on 'tight'); on 'single' one of the two gives way: the AI stops at
+// 3. Traffic: ambient oncoming cars on a narrow stretch slow down (~40 km/h on 'tight', 30 in villages); on 'single' one of the two gives way: the AI stops at
 //    the edge when it should (downhill / nearer a passing place / random), otherwise it slows, expects the learner to stop and creeps past.
 //    On some stretches (cfg.p[traffic level], always in the drill) a dedicated oncoming car is sent so that a meeting really happens.
 // 4. Judging (not on autopilot): ✗ meeting faster than ~30 km/h on 'tight' / not stopping (> 12 km/h) on 'single' when it was your turn /
@@ -26,7 +26,7 @@
   const Q = new URLSearchParams(location.search);
   const cfg = { p: { light: 0.25, normal: 0.4, heavy: 0.6, rush: 0.6 }, blend: 25,
     lane: { single: { alone: 0.2, meet: 1.0, ai: 1.3 }, tight: { alone: 0.6, meet: 1.1, ai: 1.4 } },   /* eye lane (car centre = +0.3) alone / meeting; AI car centre */
-    tightKmh: 25, tightFault: 31, vilKmh: 30, vilFault: 36,   /* 'tight' in a village (limit <= 50): streets are a little wider, meet at 30 */
+    tightKmh: 40, tightFault: 50, vilKmh: 30, vilFault: 40,   /* 'tight' = swisstopo 4-6 m class: the wide end is ordinary, so only clearly too fast is a fault */   /* 'tight' in a village (limit <= 50): streets are a little wider, meet at 30 */
     singleStop: 12, passKmh: 22, warnOver: 8, faultOver: 15, tipCool: 25, look: 170, vAi: { single: 12.5, tight: 15 } };
   const log = [], stats = { warned: 0, spawned: 0, meetings: 0, faults: 0, ok: 0, tips: 0 };
   const say = (...a) => { log.push(a.join(' ')); if (log.length > 200) log.shift(); };
@@ -91,7 +91,8 @@
   function judge(m, a) {
     stats.meetings++; if (m.auto || S.auto) { m.res = 'auto'; return; }
     const sp = kmh(m.vMax), nm = nameOf(a), q = m.q, needSide = q.L.meet + 0.3 - 0.45;
-    const sideBad = m.free && m.sideMin < needSide;
+    const atJct = S.r && S.r.turns && S.r.turns.some(t => t.d > S.d - 30 && t.d < S.d + 30);   /* at a junction / STOP line the position is set by the junction, not by the meeting */
+    const sideBad = m.free && m.sideMin < needSide && !atJct;
     let fault = null, ok = null;
     if (m.role === 'both') { const vil = q.lim <= 50; if (sp > (vil ? cfg.vilFault : cfg.tightFault)) fault = `✗ Narrow road: you met the oncoming ${nm} at ${sp} km/h. Two cars only just fit here — slow right down (about ${vil ? cfg.vilKmh : cfg.tightKmh} km/h or less) and keep your right wheels at the edge.`;
       else if (sideBad) fault = `✗ Narrow road: the ${nm} came and you stayed in the middle (${m.sideMin.toFixed(1)} m right of the centre). Move to the right edge when you meet someone.`;
@@ -102,7 +103,10 @@
     else { if (sp > cfg.passKmh) fault = `✗ Narrow road: the ${nm} stopped at the edge for you (${m.why}), but you squeezed past at ${sp} km/h — walking pace past a waiting car.`;
       else if (sideBad) fault = `✗ Narrow road: the ${nm} waited at the edge, but you passed it in the middle of the track — keep to the right edge.`;
       else ok = `✓ Narrow road, single track: the ${nm} waited at the edge (${m.why}); you passed slowly on the right. Correct.`; }
-    if (fault) { stats.faults++; m.res = 'fault'; say('fault', m.role, sp); toast(fault, 's3', 7500); } else { stats.ok++; m.res = 'ok'; say('ok', m.role, sp); toast(ok, 'ok', 4200); } }
+    const now = performance.now();   /* one verdict per incident: a row of oncoming cars is one meeting, not one fault per car */
+    if (fault) { stats.faults++; m.res = 'fault'; if (now - lastVerdict.fault < 30000) return; lastVerdict.fault = now; say('fault', m.role, sp); toast(fault, 's3', 7500); }
+    else { stats.ok++; m.res = 'ok'; if (now - lastVerdict.ok < 30000 || now - lastVerdict.fault < 30000) return; lastVerdict.ok = now; say('ok', m.role, sp); toast(ok, 'ok', 4200); } }
+  const lastVerdict = { fault: -1e9, ok: -1e9 };
   let waitT = 0, waitHint = false;
   function manage(dt, r, d, v) {
     let want = 0; const free = freeOn(), F = window.FREEDRIVE;

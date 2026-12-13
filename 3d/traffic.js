@@ -250,7 +250,8 @@
     const r = p.route || SIM.route, len = routeCum(r)[r.line.length - 1];
     const from = clamp(p.from ?? 0, 0, len), to = clamp(p.to ?? len, 0, len), dir = to >= from ? 1 : -1, side = p.side ?? (dir > 0 ? 1.6 : -1.6);
     const L = Math.max(0.5, Math.abs(to - from)), k = Math.max(1, Math.ceil(L / 4)), ds = [];
-    for (let j = 0; j <= k; j++) { const d = from + dir * L * j / k; routeXY(r, d, side, tmp4); xs.push(tmp4[0]); ys.push(tmp4[1]); ds.push(d); }
+    const adj = T.sideAdj;   // calming: route paths swerve round village-entry narrowings / islands (calming.js), computed once per path
+    for (let j = 0; j <= k; j++) { const d = from + dir * L * j / k; routeXY(r, d, adj ? adj(r, d, side, dir) : side, tmp4); xs.push(tmp4[0]); ys.push(tmp4[1]); ds.push(d); }
     const P = finishPath(xs, ys, { route: r, from, dir, side });
     if (followLimits) { P.lim = new Float32Array(P.n); for (let i = 0; i < P.n; i++) P.lim[i] = (SIM.limitAt(ds[i], r) || 50) / 3.6;
       for (let i = P.n - 2; i >= 0; i--) P.lim[i] = Math.min(P.lim[i], Math.sqrt(P.lim[i + 1] ** 2 + 2 * 1.2 * (P.cum[i + 1] - P.cum[i]))); }
@@ -511,6 +512,7 @@
         mw.push([s.d + 150, st[j].d - 60]); noOnc.push([a0 - 20, b0 + 20]); } }
     for (const l of r.labels || []) if (l.kind === 'roundabout') noOnc.push([l.d - 28, l.d + 32]);
     noOnc.push([-50, 25], [len - 25, len + 50]);
+    if (window.CALMING && CALMING.noOnc) try { for (const z of CALMING.noOnc(r)) noOnc.push(z); } catch (e) { console.error(e); }   // calming: no ambient oncoming car through a one-lane narrowing (calming.js sends its own)
     // parked cars: deterministic spots in built-up (<= 50) stretches, away from junctions and bends
     let seed = 7 + (r.line.length * 131) % 1000; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const parked = []; let d = 120 + rand() * 80; const a = [0, 0, 0, 0], b = [0, 0, 0, 0];

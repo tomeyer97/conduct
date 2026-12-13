@@ -3,6 +3,7 @@
 // Lines: ../data/examiner-lines.json (loaded at start). U toggles the examiner (directions stay on K).
 (() => {
   const RULES = [   // fault text (English, from the modules) -> line category
+    [/narrowing|rétrécissement/i, 'narrow_fault'],   // calming: village-entry narrowing (calming.js) — first, its texts also contain 'oncoming car', 'priority'
     // lights: traffic lights (lights.js) — first, their texts also contain 'stop line', 'merge'…
     [/ran a red light/i, 'light_red'],
     [/one vehicle per green/i, 'light_meter'],
@@ -48,6 +49,7 @@
     if (faults.length >= 3 && Math.random() < 0.7) { faults = []; setTimeout(() => { const e = pick('escalate'); if (e && on) VOICE_FR.say(e, true); }, 2600); }
   }
   const WARN_RULES = [   // ⚠ warnings (no colour class) -> line category
+    [/you have priority at the narrowing/i, 'narrow_go'], [/rétrécissement in \d|narrowing ahead/i, 'narrow_ahead'],   // calming:
     [/priorité de droite in \d|priorité de droite:|again, priorité/i, 'pr_ahead'], [/unsigned junction in|no sign seen|again, (unsigned|side road)/i, 'pr_unsigned'], [/must give way to you/i, 'pr_go'], [/priorité de droite junction entered/i, 'pr_fast'],   // pr: heads-up / tips of prtraffic.js
     [/brake earlier/i, 'brake_late'],
     [/amber light at/i, 'light_amber'], [/over the stop line/i, 'light_line'], [/before green/i, 'light_early'],   // lights: (lights.js)
@@ -87,7 +89,8 @@
         else if (!/\bok\b/.test(cls) && (/^\s*⚠/.test(txt) || /too close|keep right|signal earlier|indicator still|visibility|too fast past/i.test(txt))) warnVoice(txt);
         else if (/\bok\b/.test(cls) && /road works|temporary red light|flagman/i.test(txt)) { if (!/autopilot/i.test(txt)) say('works_good', false); }   // roadworks: praise at the works
         else if (/\bok\b/.test(cls) && /waited for green/i.test(txt)) { if (!/autopilot/i.test(txt)) say('light_good', false); }   // lights: waited for the green light
-        else if (/\bok\b/.test(cls) && /waited behind the cyclist/i.test(txt)) say('patience', false);   // bikes: patience behind a cyclist gets its own praise
+        else if (/\bok\b/.test(cls) && /waited behind the cyclist/i.test(txt)) say('patience', false);
+        else if (/\bok\b/.test(cls) && /narrowing/i.test(txt)) { if (!/autopilot/i.test(txt)) say('narrow_good', false); }   // calming: waited for the oncoming car at a narrowing   // bikes: patience behind a cyclist gets its own praise
         else if (/\bok\b/.test(cls) && Math.random() < 0.35 && !/autopilot/i.test(txt)) say('good', false);
       }).observe(t, { attributes: true, childList: true, characterData: true, subtree: true });
       // speeding: over the limit by > 5 km/h for 1.5 s (not on autopilot); much over: the harsher line

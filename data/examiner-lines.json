@@ -348,8 +348,39 @@
   "Freinez plus tôt ! Il est arrêté devant vous !",
   "Anticipez ! La voiture devant est à l'arrêt."
  ],
-  "pr_ahead": ["Priorité de droite devant. Ralentissez et regardez à droite.", "Attention, carrefour sans signalisation : priorité de droite.", "Ici, c'est la priorité de droite. Soyez prêt à vous arrêter."],
-  "pr_unsigned": ["Carrefour sans signalisation. Prudence.", "Pas de panneau ici : regardez bien des deux côtés."],
-  "pr_go": ["Il vous cède le passage. Avancez prudemment.", "C'est vous qui avez la priorité ici. Allez-y, sans traîner.", "Ne vous arrêtez pas sans raison : il vient de gauche, il attend."],
-  "pr_fast": ["Trop vite pour une priorité de droite. Vous n'auriez pas pu vous arrêter.", "À cette vitesse, vous ne voyez rien venir de droite."]
+ "pr_ahead": [
+  "Priorité de droite devant. Ralentissez et regardez à droite.",
+  "Attention, carrefour sans signalisation : priorité de droite.",
+  "Ici, c'est la priorité de droite. Soyez prêt à vous arrêter."
+ ],
+ "pr_unsigned": [
+  "Carrefour sans signalisation. Prudence.",
+  "Pas de panneau ici : regardez bien des deux côtés."
+ ],
+ "pr_go": [
+  "Il vous cède le passage. Avancez prudemment.",
+  "C'est vous qui avez la priorité ici. Allez-y, sans traîner.",
+  "Ne vous arrêtez pas sans raison : il vient de gauche, il attend."
+ ],
+ "pr_fast": [
+  "Trop vite pour une priorité de droite. Vous n'auriez pas pu vous arrêter.",
+  "À cette vitesse, vous ne voyez rien venir de droite."
+ ],
+ "narrow_ahead": [
+  "Attention, rétrécissement. Qui passe en premier, ici ?",
+  "Rétrécissement devant. Regardez en face avant de vous engager."
+ ],
+ "narrow_fault": [
+  "Mais il arrivait en face ! Au rétrécissement, c'est lui qui passe !",
+  "L'obstacle est de votre côté : c'est vous qui attendez !",
+  "Vous devez attendre avant l'îlot ! Le trafic en face avait la priorité !"
+ ],
+ "narrow_good": [
+  "Bien. Vous l'avez laissé passer.",
+  "Voilà. On attend avant le rétrécissement. Correct."
+ ],
+ "narrow_go": [
+  "Allez-y, c'est vous qui avez la priorité ici !",
+  "Pourquoi vous attendez ? Le rétrécissement est de son côté."
+ ]
 }

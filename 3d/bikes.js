@@ -212,6 +212,7 @@
         b.position = C.Cartesian3.fromDegrees(q[0] + fx / k, q[1] + fy / 110540, a.h + 0.68); } } }
   function oncoming(dt, d, v, side) {
     const front = d + CAR.front, rear = d - CAR.rear, left = side - CAR.hw, auto = !!S.auto; let out = false;
+    if (window.CALMING && CALMING.excuse(d)) return false;   /* calming: swerving round a village-entry narrowing; calming.js judges the oncoming car there */
     for (const a of oncomingList()) {
       const g = a.d - a.hl - front, conflict = left < a.P.side + a.hw - 0.05;   // the learner's car reaches into this car's path
       if (g < -(2 * a.hl + CAR.front + CAR.rear) - 1) { if (a._bkBrake) { a._bkBrake = false; a.setSpeed(a._bkCruise); } continue; }
@@ -302,7 +303,7 @@
     if (E && T._amb) T._amb.tLead = Math.max(T._amb.tLead, 8);       // no extra car between the learner and the cyclist
     // on the left for no reason (rails): keep right
     leftCool -= dt;
-    if (!fr && !S.auto && side < 0.4 && v > 3 && !E && !sameDir().some(a => a.d > d - 8 && a.d < d + 40 && Math.abs(a.P.side - 1.6) < 1.6)) { leftT += dt; if (leftT > 3 && leftCool <= 0) { leftCool = 8; note('warn', 'Keep right: you are in the oncoming lane'); } } else leftT = 0;
+    if (!fr && !S.auto && side < 0.4 && v > 3 && !E && !(window.CALMING && CALMING.excuse(d)) /* calming: */ && !sameDir().some(a => a.d > d - 8 && a.d < d + 40 && Math.abs(a.P.side - 1.6) < 1.6)) { leftT += dt; if (leftT > 3 && leftCool <= 0) { leftCool = 8; note('warn', 'Keep right: you are in the oncoming lane'); } } else leftT = 0;
     BIKES._inOnc = inOnc;
   }
 

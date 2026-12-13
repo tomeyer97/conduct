@@ -40,7 +40,8 @@
     for (let s = 0; s <= 150; s += 5) { let vb = bendSpeedAt(r, d + s); if (vb < 59) { vb *= gk; const c = Math.sqrt(vb * vb + 2 * 2.8 * bk * s); if (c < cap) { cap = c; capBend = vb; } } } return cap; }
   // metres right of the centreline where the car drives at d (right lane; ~0 on one-lane slip roads)
   let CFX = null; fetch('centre-fix.json').then(x => x.json()).then(j => { CFX = j; }).catch(() => {});   // tools/centre-fix.mjs
-  function laneAt(r, d) { let o = S.laneOffset; for (const [a, b] of r._ramps || []) { if (d > a - 40 && d < b + 40) { const t = Math.min(1, (d - (a - 40)) / 40, ((b + 40) - d) / 40); o = Math.min(o, S.laneOffset * (1 - t) + 1.0 * t); } } return o; }
+  let laneHook = null;   // calming: fn(r, d, lane) -> lane (the swerve around a village-entry narrowing, calming.js)
+  function laneAt(r, d) { let o = S.laneOffset; for (const [a, b] of r._ramps || []) { if (d > a - 40 && d < b + 40) { const t = Math.min(1, (d - (a - 40)) / 40, ((b + 40) - d) / 40); o = Math.min(o, S.laneOffset * (1 - t) + 1.0 * t); } } return laneHook ? laneHook(r, d, o) : o; }
   // heading for the driver's eyes: average of several chords, biased ahead (a driver looks into the bend); no steps at polyline vertices
   function camHeadingAt(r, d) { let sx = 0, sy = 0; for (const o of [-6, -2, 2, 6, 10, 14]) { const a = pointAt(r, Math.max(0, d + o - 7)), b = pointAt(r, Math.min(r._len, d + o + 7)); if (a[0] === b[0] && a[1] === b[1]) continue;
       const h = toRad(bearing(a, b)); sx += Math.sin(h); sy += Math.cos(h); } return sx || sy ? (toDeg(Math.atan2(sx, sy)) + 360) % 360 : headingAt(r, d); }
@@ -365,7 +366,7 @@
     easeLook(dt, snap);
     cam.d = d; cam.ri = S.ri;
     const away = Math.min(1, Math.abs(cam.look) / 60);   // looking sideways: level the view
-    setCam(lon, lat, cam.g + S.eye, cam.h + cam.look + (S.latYaw || 0) /* bikes: the nose points a little into the sideways move */, cam.pitch * (1 - away * 0.5) + cam.lookP, cam.roll * (1 - away), cam.h + (S.latYaw || 0));
+    setCam(lon, lat, cam.g + S.eye, cam.h + cam.look + (S.latYaw || 0) + (S.calmYaw || 0) /* bikes: the nose points a little into the sideways move; calming: and into the swerve round a narrowing */, cam.pitch * (1 - away * 0.5) + cam.lookP, cam.roll * (1 - away), cam.h + (S.latYaw || 0) + (S.calmYaw || 0));
   }
   // mouse look: click the view = pointer lock, the mouse then turns the driver's head (Esc releases); dragging works too (touch / no lock)
   let drag = null, mouseLook = false, mouseT = 0, hinted = false;
@@ -528,6 +529,7 @@
     centreFix: (d, r = S.r) => { const F = CFX && r && CFX.fix[r.id]; if (!F) return 0; const i = d / CFX.step, k = Math.floor(i), a = F[Math.max(0, Math.min(F.length - 1, k))] || 0, b = F[Math.max(0, Math.min(F.length - 1, k + 1))] || 0;
       return Math.max(-3.5, Math.min(3.5, a + (b - a) * (i - k))); },
     laneAt: (d, r = S.r) => laneAt(r, d),          // metres right of the centreline where the car drives at d
+    setLaneHook(fn) { laneHook = typeof fn === 'function' ? fn : null; },   // calming: fn(r, d, lane) -> lane; keep it cheap, laneAt runs many times per frame
     curvatureAt: (d, r = S.r) => curvAt(r, d),     // signed curvature 1/m (+ = right-hand bend)
     bendSpeedAt: (d, r = S.r) => bendSpeedAt(r, d),// comfortable speed (m/s) through the bend at d
     camHeadingAt: (d, r = S.r) => camHeadingAt(r, d),
@@ -580,7 +582,7 @@
       });
       viewer.scene.postRender.addEventListener(() => { for (const fn of afterFns) try { fn(SIM) } catch (e) { console.error(e); } });
       say(2, 'Setting up signs, traffic, scenarios, cockpit…', 0.15);
-      const mods = Object.entries({ SETTINGS: window.SETTINGS, WEATHER: window.WEATHER, SIGNS: window.SIGNS, TRAFFIC: window.TRAFFIC, LIGHTS: window.LIGHTS /* lights: before life.js (it asks LIGHTS.exclFor) */, SCENARIOS: window.SCENARIOS, RBT: window.RBT /* rbt: roundabout traffic, after scenarios.js */, PRT: window.PRT /* pr: priorité de droite awareness + side traffic, after scenarios.js */, LIFE: window.LIFE, AUDIO: window.AUDIO, VOICE_FR: window.VOICE_FR, EXAMINER: window.EXAMINER, CALMUI: window.CALMUI, COCKPIT: window.COCKPIT, FREEDRIVE: window.FREEDRIVE, SIGNALS: window.SIGNALS /* signals: */, BIKES: window.BIKES /* bikes: */, ROADWORKS: window.ROADWORKS /* roadworks: last, its panel block wraps the others */, PARKING: window.PARKING /* parking: */, SCNDRAW: window.SCNDRAW /* draw: scenario mode (draw your own route), map pop-out */ });
+      const mods = Object.entries({ SETTINGS: window.SETTINGS, WEATHER: window.WEATHER, SIGNS: window.SIGNS, TRAFFIC: window.TRAFFIC, LIGHTS: window.LIGHTS /* lights: before life.js (it asks LIGHTS.exclFor) */, SCENARIOS: window.SCENARIOS, RBT: window.RBT /* rbt: roundabout traffic, after scenarios.js */, PRT: window.PRT /* pr: priorité de droite awareness + side traffic, after scenarios.js */, CALMING: window.CALMING /* calming: village-entry narrowings, after pr */, LIFE: window.LIFE, AUDIO: window.AUDIO, VOICE_FR: window.VOICE_FR, EXAMINER: window.EXAMINER, CALMUI: window.CALMUI, COCKPIT: window.COCKPIT, FREEDRIVE: window.FREEDRIVE, SIGNALS: window.SIGNALS /* signals: */, BIKES: window.BIKES /* bikes: */, ROADWORKS: window.ROADWORKS /* roadworks: last, its panel block wraps the others */, PARKING: window.PARKING /* parking: */, SCNDRAW: window.SCNDRAW /* draw: scenario mode (draw your own route), map pop-out */ });
       for (let i = 0; i < mods.length; i++) { const [name, m] = mods[i]; if (!m || !m.init) continue;
         await timed('init:' + name, () => m.init(SIM)); say(2, 'Setting up signs, traffic, scenarios, cockpit…', 0.15 + 0.3 * (i + 1) / mods.length); await breathe(); }
       await timed('route', () => applyRoute(S.ri, 0)); booted = true;

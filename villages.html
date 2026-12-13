@@ -46,6 +46,7 @@ ul.combos a{text-decoration:none}
   <p>What to practise at every gate: <b>entering</b> — 50 from the name sign (often 30 in the centre), foot ready, priority to the right in the village;
   <b>leaving</b> — accelerate only after the end-of-village sign, 80 outside. <a href="junctions.html">Who has priority? (junction study page)</a> · <a href="3d/">3D drive</a> · <a href="index.html">Street View trainer</a></p>
   <div class="toc" id="toc"></div>
+  <div id="calm"></div>
   <div id="over"></div>
 </header>
 <main id="list"></main>
@@ -57,7 +58,14 @@ const tiles = () => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.
 const ll = p => [p[1], p[0]];
 function combosOf(v) { const out = []; for (const a of v.gates) { if (a.oneway === 'out') continue; for (const b of v.gates) { if (b === a || b.oneway === 'in') continue; out.push({ a: a.i, b: b.i }); } } return out; }   // = 3d/village-drill.js
 const gname = g => `${g.towards || g.compass} (${g.compass})`;
-fetch('3d/villages.json', { cache: 'no-cache' }).then(r => r.json()).then(J => {
+// calming: village-entry narrowings / islands (3d/calming.json, tools/calming.mjs) with a 3D drill link each
+const CALM_TXT = { R: 'your lane is blocked: pass left of it, <b>give way to oncoming traffic</b>', L: 'the oncoming lane is blocked: <b>you have priority</b>', C: 'central island: keep right of it' };
+function calmItems(CM, slug) { if (!CM) return []; const out = []; CM.sites.forEach(s => { if (slug && s.slug !== slug) return; for (const u of s.uses) out.push({ s, u }); }); return out; }
+const calmLi = ({ s, u }) => `<li><a href="3d/?calming=${u.route}:${u.d}">▶ Drive it</a> ${esc(s.name)} — route ${u.n} at ${(u.d / 1000).toFixed(2)} km: ${CALM_TXT[u.side]}${s.sign ? ' (sign ' + s.sign + ')' : s.kind === 'island' ? '' : ' (no sign: the blocked side gives way)'} <span class="sg">· ${s.conf >= 0.8 ? 'verified' : 'likely'}: ${esc(s.source)}</span></li>`;
+Promise.all([fetch('3d/villages.json', { cache: 'no-cache' }).then(r => r.json()), fetch('3d/calming.json', { cache: 'no-cache' }).then(r => r.json()).catch(() => null)]).then(([J, CM]) => {
+  { const all = calmItems(CM), el = document.getElementById('calm');
+    if (el && all.length) el.innerHTML = `<details open><summary><b>Narrowings and islands at village entries (${CM.sites.length} places, ${all.length} passes on the routes)</b> — <a href="3d/?calming=all">▶ drill them all in 3D</a></summary><ul class="combos">${all.map(calmLi).join('')}</ul>
+      <p class="sg">Rule (signs 3.08 / 3.09 when present): where the road is narrowed on one side, the driver whose lane is obstructed gives way to oncoming traffic, unless a sign says otherwise.</p></details>`; }
   const over = L.map('over', { scrollWheelZoom: false }); tiles().addTo(over);
   const names = { }; for (const r of window.ROUTES || []) names[r.id] = (window.ROUTES.indexOf(r) + 1) + ' · ' + r.name;
   (window.ROUTES || []).forEach((r, k) => L.polyline(r.line.map(ll), { color: k < 7 ? '#64748b' : '#ea580c', weight: 2, opacity: .55 }).addTo(over).bindTooltip(names[r.id]));
@@ -73,6 +81,7 @@ fetch('3d/villages.json', { cache: 'no-cache' }).then(r => r.json()).then(J => {
       <div class="grid"><div><div class="map" id="m-${v.slug}"></div></div><div>
         <a class="drive" href="3d/?village=${v.slug}">▶ Drive all ${cs.length} entries / exits in 3D</a><a class="drive alt" href="3d/?village=${v.slug}&order=random">▶ Random order</a>
         <ol class="gates">${v.gates.map(g => `<li><b>${esc(g.compass)}</b>: ${esc(g.road || 'road')} — towards ${esc(g.towards || '?')} <span class="sg">${g.sign ? '· at the village name sign' : '· edge of the built-up area'}${g.oneway ? ' · one-way (' + (g.oneway === 'in' ? 'entry only' : 'exit only') + ')' : ''}</span></li>`).join('')}</ol>
+        ${calmItems(CM, v.slug).length ? `<div class="meta">Narrowings / islands:</div><ul class="combos">${calmItems(CM, v.slug).map(calmLi).join('')}</ul>` : ''}
         <details><summary>Single combinations (${cs.length})</summary><ul class="combos">${cs.map((c, i) => `<li><a href="3d/?village=${v.slug}&combo=${i}&only">▶ ${c.a + 1} → ${c.b + 1}</a> from ${esc(gname(v.gates[c.a]))} towards ${esc(gname(v.gates[c.b]))}</li>`).join('')}</ul></details>
       </div></div>`;
     list.appendChild(card);

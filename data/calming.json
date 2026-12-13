@@ -1,0 +1,29 @@
+{
+  "_note": "Village-entry traffic calming on the exam routes (curated). tools/calming.mjs projects every site onto every route (both directions) -> 3d/calming.json. 'blocked' is the side of the road the obstacle takes away, seen in the direction of travel of 'ref' (the route + metre where it was surveyed): right = the lane of traffic going that way is blocked (they swerve left and, unsigned, give way to oncoming traffic); left = the oncoming lane is blocked (traffic going the ref way has priority); centre = a central island (everybody keeps right of it, no priority question). sign: null = no 3.08 / 3.09 seen on Street View, the unsigned rule applies (the one whose lane is obstructed gives way); '3.08' = priority to oncoming traffic for the ref direction; '3.09' = priority over oncoming traffic for the ref direction. Survey 2026-12-13: OSM traffic_calming / give_way nodes (data/osm-calming.json) + Google Street View sheets at all 49 village gates crossed by the routes (3d/villages.json), 6 frames from 50 m outside to 150 m inside, then dense 15 m sheets at the candidates.",
+  "sites": [
+    { "key": "goumoens-a", "name": "Goumoëns-la-Ville entry (Route de Penthéréaz), chicane part 1", "village": "Goumoens-la-Ville", "kind": "choker",
+      "osm": 12762246676, "lon": 6.607509, "lat": 46.662265, "ref": { "route": "L-E-GOUMOENS", "d": 22993 }, "blocked": "right", "sign": null,
+      "conf": 0.9, "source": "OSM traffic_calming=chicane (node 12762246676, direction=backward) + Street View 2024: kerb extension with a black/white beacon on the right of the inbound lane, next to the '50 Goumoëns-la-Ville' gate sign; no 3.08 / 3.09 sign visible" },
+    { "key": "goumoens-b", "name": "Goumoëns-la-Ville entry (Route de Penthéréaz), chicane part 2", "village": "Goumoens-la-Ville", "kind": "choker",
+      "osm": 12762246684, "lon": 6.607365, "lat": 46.661884, "ref": { "route": "L-E-GOUMOENS", "d": 23036 }, "blocked": "left", "sign": null,
+      "conf": 0.9, "source": "OSM traffic_calming=chicane (node 12762246684, direction=forward) + Street View 2024: kerb extension with yellow kerb line and beacon on the left (the outbound lane), ~43 m after part 1; no 3.08 / 3.09 sign visible" },
+    { "key": "gollion-island", "name": "Gollion entry from Cossonay (Route de Cossonay), central island", "village": "Gollion", "kind": "island",
+      "lon": 6.510294, "lat": 46.587976, "ref": { "route": "R-COUNTRY", "d": 13445 }, "blocked": "centre", "sign": null,
+      "conf": 0.7, "source": "Street View: planted central island with a blue keep-right sign and bollard just inside the village gate; OSM splits the road around it (routes 5 and 7 run 8 m apart there), centre = midpoint of the two branches" },
+    { "key": "mex-south-island", "name": "Mex entry from Villars-Sainte-Croix (Route de Cossonay), central island", "village": "Mex", "kind": "island",
+      "ref": { "route": "L-S-CRISSIER", "d": 20322 }, "blocked": "centre", "sign": null,
+      "conf": 0.6, "source": "Street View: central island with a blue keep-right sign and yellow/black bollard at the village gate, the lane bends right around it (position +/- 10 m)" },
+    { "key": "mex-north-island", "name": "Mex exit towards Penthaz (Route de Cossonay), central island", "village": "Mex", "kind": "island",
+      "ref": { "route": "L-S-CRISSIER", "d": 20808 }, "blocked": "centre", "sign": null,
+      "conf": 0.55, "source": "Street View (looking into Mex from the Penthaz side): central island with keep-right sign and bollard ~55 m inside the '50 Mex' gate (position +/- 10 m)" },
+    { "key": "penthalaz-daillens-island", "name": "Penthalaz entry from Daillens (Route de Daillens), central island", "village": "Penthalaz", "kind": "island",
+      "ref": { "route": "L-DAILLENS", "d": 8800 }, "blocked": "centre", "sign": null,
+      "conf": 0.6, "source": "Street View + route label 'Chicane-like island at village entry: keep right of the bollard': central island with keep-right bollard in the bend at the village entry (position +/- 10 m)" }
+  ],
+  "rejected": [
+    { "where": "Chavornay, Route de Corcelles (L-N-CHAVORNAY d 16201-16546)", "why": "OSM traffic_calming=island x6, but Street View shows junction / pedestrian refuge islands on a wide road, not a narrowing; existing 'keep right' labels cover them" },
+    { "where": "Allens (L-TOWN d ~7890)", "why": "pedestrian refuge with keep-right bollard at a junction, not an entry narrowing" },
+    { "where": "Penthalaz, Route de Lussery (L-DAILLENS d ~9360)", "why": "temporary road-works barrier (Street View 2024), not permanent calming" },
+    { "where": "Lussery-Villars entry from Eclépens / from Cossonay", "why": "coloured entry strip and gate signs only, no narrowing visible" }
+  ]
+}

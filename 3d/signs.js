@@ -223,7 +223,7 @@
 
       // ---- heights of all poles (one terrain query) ----
       const carto = data.signs.map(s => C.Cartographic.fromDegrees(s.p[0], s.p[1]));
-      try { await Promise.race([C.sampleTerrainMostDetailed(viewer.terrainProvider, carto), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 20000))]); }
+      try { await Promise.race([SIM.sampleHeights(carto), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 20000))]); }
       catch (e) { console.warn('signs: terrain sampling failed, using globe heights', e); }
 
       // ---- one mesh for all signs: textured quads (front = face, back = grey), poles = crossed grey quads ----

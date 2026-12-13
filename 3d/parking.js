@@ -103,7 +103,7 @@
     quad(sp, x0 - 9, -x0 + 9, -8.5, BD + 0.6, '#4b4e53', 1);
     for (let i = 0; i <= n; i++) quad(sp, x0 + i * BW - 0.075, x0 + i * BW + 0.075, 0, BD, '#f1f1ec', 2);
     quad(sp, x0, -x0, BD - 0.075, BD + 0.075, '#f1f1ec', 2); kerb(sp, x0 - 1, -x0 + 1, BD + 0.6);
-    try { C.sampleTerrainMostDetailed(viewer.terrainProvider, [C.Cartographic.fromDegrees(sp.lon, sp.lat)]).then(a => { if (a[0] && a[0].height != null) sp.h0 = a[0].height; }).catch(() => {}); } catch (e) {}   // ground height for the first moments after the jump (tiles still loading)
+    try { SIM.sampleHeights([C.Cartographic.fromDegrees(sp.lon, sp.lat)]).then(a => { if (a[0] && a[0].height != null) sp.h0 = a[0].height; }).catch(() => {}); } catch (e) {}   // ground height for the first moments after the jump (tiles still loading)
     return sp; }
   // bay: until the terrain tile under the car is loaded, core would put the camera at its 450 m fallback: give it the sampled height
   let baseProv = null, wrapProv = null;

@@ -17,7 +17,7 @@
     const pts = []; const reg = p => { const c = C.Cartographic.fromDegrees(p[0], p[1]); pts.push(c); return c; };
     const pois = D.pois.map(o => ({ ...o, c: reg(pull(o.p)) })), fts = D.fountains.map(p => reg(p)), bus = D.bus.map(o => ({ ...o, c: reg(o.p) })), tw = D.towers.map(o => ({ ...o, c: reg(o.p) }));
     const hedges = D.hedges.map(l => l.map(reg)), walls = D.walls.map(l => l.map(reg));
-    try { await C.sampleTerrainMostDetailed(v.terrainProvider, pts); } catch (e) { console.warn('LANDMARKS: terrain sample failed', e); }
+    try { await SIM.sampleHeights(pts); } catch (e) { console.warn('LANDMARKS: terrain sample failed', e); }
     const at = (c, up = 0) => C.Cartesian3.fromRadians(c.longitude, c.latitude, (c.height || 560) + up);
     const col = s => C.Color.fromCssColorString(s);
     // --- signboards: the name of the place, at first-floor height on the street side

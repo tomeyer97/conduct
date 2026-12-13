@@ -121,7 +121,7 @@ body.ck-mirrors #ck .ckFrame{display:none}
   }
   function applyMode() {
     for (const m of MODES) document.body.classList.toggle('ck-' + m, mode === m);
-    if (mode !== 'off') ensureWidget();
+    if (mode !== 'off' && S && (!S.loading || SIM.warming)) ensureWidget();   // startup: the mirror world (a second Cesium scene) is created after the first view, see CK.warm
   }
 
   // ------------------------------------------------------------------ the hidden mirror world
@@ -143,6 +143,9 @@ body.ck-mirrors #ck .ckFrame{display:none}
         contextOptions: { webgl: { alpha: false, antialias: false, powerPreference: 'low-power' } },
       });
       const sc = W.scene, g = sc.globe;
+      // the three mirror cameras take turns in this one scene: without this, Cesium destroys the shader programs the previous mirror used and
+      // compiles them again on its next turn (a compile on every pass). Keep them; the set of variants is small and bounded.
+      try { sc.context.shaderCache.destroyReleasedShaderPrograms = () => {}; } catch {}
       g.baseColor = C.Color.fromCssColorString('#7d8f6b'); sc.backgroundColor = C.Color.fromCssColorString('#a9c8e8');
       g.depthTestAgainstTerrain = false;   // the mirror terrain is coarser than the main view's: cars must not sink into it
       g.tileCacheSize = 160;
@@ -330,19 +333,21 @@ body.ck-mirrors #ck .ckFrame{display:none}
     if (mode === 'off' || S.mode !== 'drive') return;
     layout(pose, dt); backSlope(pose, dt);
     zoneT -= dt; if (zoneT <= 0) { zoneT = 0.12; zones(pose); }
-    if (S.loading || document.hidden) return;
+    if ((S.loading && !SIM.warming) || document.hidden) return;   // SIM.warming: the last boot step renders the mirrors under the loading screen (shaders, first tiles)
+    if (!W && !wFailed && mode !== 'off') ensureWidget();
     frame++;
     const q = SIM.quality, live = W && wReady && !wFailed, big = now < rearUntil;
     if (!live) { if (frame % 3 === 0) for (const k in M) if (M[k].vis) sketch(M[k], pose); return; }
     tuneWidget();
     if (q === 0) { if (frame % 6 === 1) { if (M.left.vis) sketch(M.left, pose); if (M.right.vis) sketch(M.right, pose); } }
     // perf run: mirror passes on a time budget (~15/s at q3, ~8/s at q2, ~5/s below) instead of one per frame
-    const tPass = performance.now(), gapMs = q >= 3 ? 66 : q === 2 ? 125 : 200; if (!big && tPass - (CK._lastPass || 0) < gapMs) return; CK._lastPass = tPass;
+    const tPass = performance.now(), gapMs = q >= 3 ? 66 : q === 2 ? 125 : 200; if (!big && !SIM.warming && tPass - (CK._lastPass || 0) < gapMs) return;   // (warm-up under the loading screen: one pass per frame) CK._lastPass = tPass;
     // pick the mirror for this pass: the usual round-robin, skipping mirrors that are out of view; never-drawn ones first
-    let pick = null; const seq = q === 0 ? ['rear'] : ORDER, n = (frame / every) | 0;
+    let pick = null; const seq = q === 0 ? ['rear'] : ORDER, n = CK.stats.passes | 0;   // (was `frame / every`: `every` no longer exists since the passes are time-budgeted; the ReferenceError stopped all live mirrors)
     for (let i = 0; i < seq.length && !pick; i++) { const m = M[seq[(n + i) % seq.length]]; if (m.vis || !m.drawn) pick = m; }
     if (big && frame % 2) pick = M.rear;
     if (!pick) return;
+    if (SIM.warming) warmN++;
     try { syncTwins(pose); pass(pick, pose); lastPass[pick.key] = now; } catch (e) { console.warn('cockpit: mirror pass failed, switching to 2D mirrors', e); wFailed = true; CK.stats.live = false; }
   }
 
@@ -354,6 +359,10 @@ body.ck-mirrors #ck .ckFrame{display:none}
     else if (k === 'y' && S.mode === 'drive') { rearUntil = performance.now() + 2000; mark('rear', true); }
   }
 
+  // boot: create the mirror world and say when its first passes are through (core.js keeps the loading screen up meanwhile, with a time cap)
+  let warmN = 0;
+  CK.warm = () => { if (mode !== 'off') ensureWidget(); };
+  CK.warmBusy = () => { if (mode === 'off' || !W || wFailed || !wReady) return false; try { return warmN < 9 || !W.scene.globe.tilesLoaded; } catch { return false; } };
   CK.init = async sim => {
     SIM = sim; C = SIM.Cesium; S = SIM.state;
     const Q = new URLSearchParams(location.search);

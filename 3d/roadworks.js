@@ -234,7 +234,7 @@
     if (z.type === 'flagman') { add(z.line + 4.75, 3.42, (mb, fr) => { z.padN = c3(fr, 0, 0, 2.2); mb.beam(fr, [0, 0, 1.45], [0, 0, 2.0], 0.03, 'white'); }); add(z.far - 4.75, -3.42, (mb, fr) => { z.padF = c3(fr, 0, 0, 2.2); mb.beam(fr, [0, 0, 1.45], [0, 0, 2.0], 0.03, 'white'); }); }
     // exact terrain heights under every prop (the loaded tiles are still coarse when the zone is 600 m away)
     const cart = items.map(it => { it.ll = LL(it.d, it.side); return C.Cartographic.fromDegrees(it.ll[0], it.ll[1]); });
-    try { await Promise.race([C.sampleTerrainMostDetailed(viewer.terrainProvider, cart), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 9000))]); } catch (e) { console.warn('roadworks: terrain sampling failed, using the road heights', e); }
+    try { await Promise.race([SIM.sampleHeights(cart), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 9000))]); } catch (e) { console.warn('roadworks: terrain sampling failed, using the road heights', e); }
     if (tok !== z.tok || !z.active) return;
     const mb = new MB(), r = SIM.route;
     items.forEach((it, i) => { const road = SIM.terrainAt(it.d, r); let h = cart[i].height; if (h == null || !isFinite(h) || h === 0 || (road != null && Math.abs(h - road) > 3)) h = road != null ? road : SIM.groundAt(it.ll[0], it.ll[1], r, it.d);

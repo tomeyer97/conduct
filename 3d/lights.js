@@ -107,7 +107,7 @@
         add(cr.d + 2.4, w + 0.5, h2 + 90, 'ped', { cr }); add(cr.d - 2.4, -w - 0.5, h2 - 90, 'ped', { cr }); }   // each faces the walker waiting on the other side
     }
     const carto = items.map(it => C.Cartographic.fromDegrees(it.ll[0], it.ll[1]));
-    try { await Promise.race([C.sampleTerrainMostDetailed(viewer.terrainProvider, carto), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 9000))]); } catch (e) { console.warn('lights: terrain sampling failed, using the road heights', e); }
+    try { await Promise.race([SIM.sampleHeights(carto), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 9000))]); } catch (e) { console.warn('lights: terrain sampling failed, using the road heights', e); }
     if (my !== tok) return;
     const inst = []; bbs = viewer.scene.primitives.add(new C.BillboardCollection());
     items.forEach((it, i) => { const road = SIM.terrainAt(it.d, r); let h = carto[i].height; if (h == null || !isFinite(h) || h === 0 || (road != null && Math.abs(h - road) > 2.5)) h = road != null ? road : SIM.groundAt(it.ll[0], it.ll[1], r, it.d);

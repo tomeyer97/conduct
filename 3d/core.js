@@ -104,7 +104,11 @@
     viewer.shadowMap.size = 2048; viewer.shadowMap.maximumDistance = 260; viewer.shadowMap.softShadows = true; viewer.shadowMap.darkness = 0.5;
     viewer.terrainShadows = C.ShadowMode.RECEIVE_ONLY;
     SIM.viewer = viewer;
-    setQuality(Q.has('q') ? +Q.get('q') : store.get('q', (navigator.deviceMemory || 8) >= 8 ? 2 : 1));   // first visit: 2 on ≥8 GB devices, else 1; G raises it
+    // startup-lag fix: the old 4 s freezes (facades ground texture) made the governor walk the stored quality down to "low" on every machine.
+    // Forget that polluted value once; from then on a first visit starts conservative (medium) and steps up by itself once the frame rate is stable.
+    if (!store.get('qfix1', false)) { store.set('qfix1', true); try { localStorage.removeItem('3d:q'); } catch {} }
+    const q0 = store.get('q', null); autoUp = !Q.has('q') && q0 == null && (navigator.deviceMemory || 8) >= 8;
+    setQuality(Q.has('q') ? +Q.get('q') : q0 != null ? q0 : 1);   // first visit: 1 (medium), then → 2 (high) when stable; G changes it by hand
   }
   // quality levels: 3 = everything, 2 = no shadows, 1 = no MSAA + coarser tiles, 0 = low resolution
   const QN = ['low', 'medium', 'high', 'full'];
@@ -118,29 +122,58 @@
     const dpr = devicePixelRatio || 1; viewer.resolutionScale = (q === 0 ? 0.7 : q === 1 ? 0.85 : q === 2 ? Math.min(dpr, 1) : Math.min(dpr, 1.5)) / dpr;
   }
   // governor: if the frame rate stays low, step the quality down (never up by itself; G cycles by hand)
-  let fps = 60, slowT = 0, readyAt = 0;
+  let fps = 60, slowT = 0, fastT = 0, readyAt = 0, autoUp = false;
   function govern(dt) {
     fps += (1 / Math.max(dt, 1e-3) - fps) * Math.min(1, dt * 2); SIM._fps = Math.round(fps);
-    if (S.loading || Q.has('q') || document.hidden || performance.now() - readyAt < 10000) { slowT = 0; return; }
+    if (S.loading || Q.has('q') || document.hidden || performance.now() - readyAt < 10000) { slowT = 0; fastT = 0; return; }
     slowT = fps < 24 ? slowT + dt : 0;   // perf run: react before it becomes a slideshow
-    if (slowT > 4 && S.quality > 0) { slowT = 0; setQuality(S.quality - 1); store.set('q', S.quality); console.info('3d: slow frames, quality →', QN[S.quality]); }
+    if (slowT > 4 && S.quality > 0) { slowT = 0; autoUp = false; setQuality(S.quality - 1); store.set('q', S.quality); console.info('3d: slow frames, quality →', QN[S.quality]); }
+    // first visit: started at medium; one step up to high once the machine has shown 8 s of comfortable frames (never to "full": shadows stay a manual choice)
+    fastT = autoUp && fps > 48 ? fastT + dt : 0;
+    if (autoUp && fastT > 8) { autoUp = false; setQuality(2); store.set('q', 2); readyAt = performance.now(); console.info('3d: stable frames, quality → high'); }
   }
   // warm the browser cache with the sharpest aerial tiles along the road ahead, so they are there when Cesium asks
   const warmed = new Set(); let warmQ = [], warmBusy = 0, warmFrom = -1e9;
   function tileXY(lon, lat, z) { const n = 2 ** z; return [Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.asinh(Math.tan(toRad(lat))) / Math.PI) / 2 * n)]; }
   function warmAhead() {
-    const r = S.r; if (!r || Q.has('nowarm') || Math.abs(S.d - warmFrom) < 40) return; warmFrom = S.d; warmQ = [];
+    const r = S.r; if (!r || Q.has('nowarm') || S.loading || performance.now() - readyAt < 2500 || Math.abs(S.d - warmFrom) < 40) return;   // startup: never compete with the first view warmFrom = S.d; warmQ = [];
     for (const [z, reach, stepM] of [[20, 320, 12], [19, 700, 25], [18, 1200, 50]]) for (let s = 0; s <= reach; s += stepM) {
       const p = pointAt(r, S.d + s), [x, y] = tileXY(p[0], p[1], z);
       for (const [dx, dy] of z === 20 ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] : [[0, 0]]) { const k = `${z}/${x + dx}/${y + dy}`; if (!warmed.has(k)) { warmed.add(k); warmQ.push(k); } } }
     pumpWarm();
   }
-  function pumpWarm() { while (warmBusy < 4 && warmQ.length) { const k = warmQ.shift(); warmBusy++;
+  function pumpWarm() { while (warmBusy < 3 && warmQ.length) { const k = warmQ.shift(); warmBusy++;
     fetch(`https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/${k}.jpeg`, { mode: 'cors', priority: 'low' }).then(x => x.blob()).catch(() => {}).finally(() => { warmBusy--; pumpWarm(); }); } }
 
   // ---------------- terrain heights for the route (so the car sits on the road) ----------------
+  // Startup-lag fix: terrain heights are static data, so they are PRECOMPUTED (heights.json, written by tools/gen-heights.mjs from the same
+  // swisstopo terrain) instead of asked from the terrain server on every page load (that was ~1100 tile requests at start-up):
+  //   heights.json = { routes: { id: { n, sig, h: [m per vertex, bridge decks already applied], bridge: [[d0, d1], …] } }, pts: { "lon,lat (1e-6°)": m } }
+  // SIM.sampleHeights(cartographics) is the drop-in for Cesium.sampleTerrainMostDetailed used by every module: cache first (file + this
+  // browser's localStorage), and only the misses go to the terrain server, in small batches.
+  const HC = new Map(), GEN = Q.has('genheights'); let HJ = { routes: {}, pts: {} }, hcNew = {}, hcNewN = 0, hcT = 0;
+  const hkey = c => Math.round(toDeg(c.longitude) * 1e6) + ',' + Math.round(toDeg(c.latitude) * 1e6);
+  const lineSig = r => { let s = 0; for (const p of r.line) s = (s * 31 + Math.round(p[0] * 1e6) + Math.round(p[1] * 1e6) * 7) % 2147483647; return s; };
+  async function loadHeightFile() {
+    if (GEN) return;
+    try { const j = await (await fetch('heights.json')).json(); if (j && j.routes) HJ = j; for (const k in HJ.pts || {}) HC.set(k, HJ.pts[k]); } catch (e) { console.info('3d: no heights.json (heights are sampled live; run tools/gen-heights.mjs)'); }
+    hcNew = store.get('hc', {}) || {}; for (const k in hcNew) { HC.set(k, hcNew[k]); hcNewN++; }
+  }
+  async function sampleHeights(pos, persist = true) {
+    const miss = [];
+    for (const c of pos) { const k = hkey(c), h = HC.get(k); if (h !== undefined) c.height = h; else miss.push([c, k]); }
+    SIM.heightStats.hit += pos.length - miss.length; SIM.heightStats.miss += miss.length;
+    for (let i = 0; i < miss.length; i += 150) {   // misses: small batches, so neither the network nor the main thread gets a burst
+      const part = miss.slice(i, i + 150); await C.sampleTerrainMostDetailed(viewer.terrainProvider, part.map(x => x[0]));
+      for (const [c, k] of part) if (c.height != null && isFinite(c.height)) { const h = Math.round(c.height * 100) / 100; if (persist) { HC.set(k, h); if (hcNewN < 4000) { hcNew[k] = h; hcNewN++; } } }
+      if (persist && !GEN) { clearTimeout(hcT); hcT = setTimeout(() => store.set('hc', hcNew), 3000); }
+    }
+    return pos;
+  }
   async function loadHeights(r) {
     if (r._h) return;
+    const pre = HJ.routes[r.id];
+    if (pre && pre.n === r.line.length && pre.sig === lineSig(r)) { r._h = pre.h.slice(); r._bridge = (pre.bridge || []).map(b => b.slice()); return; }
     const pos = r.line.map(p => C.Cartographic.fromDegrees(p[0], p[1]));
     try { const res = await C.sampleTerrainMostDetailed(viewer.terrainProvider, pos); r._h = res.map(c => c.height || 0); }
     catch (e) { console.warn('height sampling failed', e); r._h = pos.map(() => 450); }
@@ -393,7 +426,33 @@
   function slowTick(dt) { bcT -= dt; if (bcT > 0) return; bcT = 0.2; updateMini(); sendPos(); warmAhead(); }
 
   // ---------------- routes ----------------
+  // ---------------- staged loading: hand over only when the view is there AND the main thread is calm ----------------
+  const FAST = Q.has('fast'); let booted = false /* modules + route are set up */, handed = false /* the loading screen is gone */, loadTok = 0;
+  const frameLog = [];   // real time between rendered frames (ms), newest last
+  // resolves when: at least `min` ms passed, the terrain / imagery (and the 3D tilesets) of the current view are loaded, `extra()` is true and the
+  // last `calmN` frames were all short (< 50 ms, or < 1.6× this machine's median frame) — or after `cap` ms, whatever happens.
+  function waitView({ min = 300, cap = 8000, calmN = 12, extra = null, onTick = null } = {}) {
+    const t0 = performance.now(), n0 = frameLog.length, g = viewer.scene.globe; let left = 0; const off = g.tileLoadProgressEvent.addEventListener(n => { left = n; });
+    const setsDone = () => [SIM.buildings, SIM.trees, SIM.tlm].every(t => !t || t.tilesLoaded !== false);
+    const calm = () => { if (!calmN) return true; const got = frameLog.length - n0; if (got < calmN) return false;
+      const med = frameLog.slice(-40).sort((a, b) => a - b), lim = Math.max(50, 1.6 * med[med.length >> 1]); return frameLog.slice(-calmN).every(x => x < lim); };
+    return new Promise(res => { const iv = setInterval(() => { const t = performance.now() - t0; if (onTick) try { onTick(left, t); } catch {}
+      if (t > cap || (t >= min && g.tilesLoaded && setsDone() && (!extra || extra()) && calm())) { clearInterval(iv); off(); res(t > cap ? 'cap' : 'ok'); } }, 100); });
+  }
+  // translucent "one moment" veil over the running scene (route switch, long jump): the car is held (S.loading) until the new view is there
+  function veil(on, msg) { const l = $('#load'); if (!l) return; if (on) { l.classList.add('veil'); if ($('#loadMsg')) $('#loadMsg').textContent = msg || ''; l.style.display = ''; } else l.style.display = 'none'; }
+  async function settle(tok, opts) { await waitView(opts); if (tok !== loadTok) return; S.loading = false; readyAt = performance.now(); veil(false); }
   async function selectRoute(k, d) {
+    if (!handed) return applyRoute(k, d);
+    const tok = ++loadTok; S.loading = true; S.v = 0; veil(true, `Route ${k + 1}: loading the road and the view…`);
+    try { await applyRoute(k, d); } catch (e) { console.error(e); }
+    if (tok === loadTok) await settle(tok, { min: 400, cap: FAST ? 100 : 9000, calmN: FAST ? 0 : 10 });
+  }
+  function jumped() {   // the car was moved far along the route (N / B / Home, the map window, a scenario): same short veil instead of a half-loaded view
+    if (FAST || !handed || S.mode !== 'drive') return; const tok = ++loadTok; S.loading = true; veil(true, 'Loading the view…');
+    settle(tok, { min: 300, cap: 5000, calmN: 6 });
+  }
+  async function applyRoute(k, d) {
     S.ri = k; S.r = prep(R[k]); store.set('ri', k);
     $('#pills').querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === k));
     await loadHeights(S.r);
@@ -475,33 +534,61 @@
     onAfterRender: fn => afterFns.push(fn),     // fn(SIM) after every rendered frame (scene.postRender)
     projectToRoute: (lon, lat, near = S.d, r = S.r) => projectNear(r, lon, lat, near),   // [d, metres off the line]
     setQuality, get quality() { return S.quality; }, get loading() { return S.loading; },
+    // terrain heights (m) for an array of Cartographics, like Cesium.sampleTerrainMostDetailed (fills .height, resolves to the same array) but
+    // answered from the precomputed heights.json / the local cache; only unknown points are asked from the terrain server (persist = false: do not remember them)
+    sampleHeights: (pos, persist) => sampleHeights(pos, persist), heightStats: { hit: 0, miss: 0 },
+    _dumpHeights: () => ({ routes: Object.fromEntries(R.filter(r => r._h).map(r => [r.id, { n: r.line.length, sig: lineSig(r), h: r._h.map(x => Math.round(x * 100) / 100), bridge: (r._bridge || []).map(b => b.map(x => Math.round(x * 10) / 10)) }])), pts: Object.fromEntries(HC) }),
+    _selectRoute: (k, d) => selectRoute(k, d), warming: false, bootLog: [], waitView,
     _step: dt => step(dt),   // weather: (tests) advance the learner's car on its rails by dt seconds
     async start() {
       $('#pills').innerHTML = R.map((r, k) => `<button title="${r.name}">${k + 1}</button>`).join('');
       $('#pills').querySelectorAll('button').forEach((b, k) => b.onclick = () => selectRoute(k));
-      const ld = $('#loadMsg') || $('#load'), say = t => { ld.textContent = t; };
-      say('Loading swisstopo terrain, buildings, trees and aerial imagery…');
-      await makeViewer();
+      // ---- staged boot (startup-lag fix). 1 world → 2 modules → 3 first view → 4 heavy extras + shader warm-up UNDER the loading screen → 5 hand over when calm.
+      // Every step is timed: SIM.bootLog and performance.getEntriesByType('measure') ("boot:<step>").
+      const ld = $('#loadMsg') || $('#load'), bar = $('#loadBar'), stepEl = $('#loadStep');
+      const say = (n, t, p) => { ld.textContent = t; if (stepEl) stepEl.textContent = `Step ${n} of 5`; if (bar && p != null) bar.style.width = Math.round(p * 100) + '%'; };
+      const T0 = performance.now(), log = SIM.bootLog;
+      const timed = async (name, fn) => { const t = performance.now(); try { performance.mark('boot:' + name); } catch {}
+        try { return await fn(); } catch (e) { console.error('boot step failed: ' + name, e); }
+        finally { log.push({ name, at: Math.round(t - T0), ms: Math.round(performance.now() - t) }); try { performance.measure('boot:' + name, 'boot:' + name); } catch {} } };
+      const breathe = () => new Promise(r => setTimeout(r, 0));   // let the browser paint / handle input between two init steps
+      say(1, 'Opening Switzerland in 3D (swisstopo terrain, buildings, aerial imagery)…', 0.04);
+      const hf = loadHeightFile();
+      await timed('viewer', makeViewer); await hf;
       addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e => onKey(e, false));
       addEventListener('blur', () => { S.keys.w = S.keys.s = S.keys.left = S.keys.right = false; });   // bikes: + left / right
       initMouseLook(); initMini();
-      for (const m of [window.SETTINGS, window.WEATHER, window.SIGNS, window.TRAFFIC, window.LIGHTS /* lights: before life.js (it asks LIGHTS.exclFor) */, window.SCENARIOS, window.LIFE, window.AUDIO, window.VOICE_FR, window.EXAMINER, window.CALMUI, window.COCKPIT, window.FREEDRIVE, window.SIGNALS /* signals: */, window.BIKES /* bikes: */, window.ROADWORKS /* roadworks: last, its panel block wraps the others */, window.PARKING /* parking: */]) if (m && m.init) try { await m.init(SIM); } catch (e) { console.error('module init failed', e); }
-      say('Measuring the road…');
-      await selectRoute(S.ri, 0);
-      let last = performance.now();
+      // the driver's seat first: with the camera at the start of the route, the tiles of the first view stream in while everything else is set up
+      S.r = prep(R[S.ri]); S.d = 0; await timed('heights', () => loadHeights(S.r));
+      let last = performance.now(), lastReal = last, jumpP = null, jumpRi = -1;
       viewer.scene.preRender.addEventListener(() => {
         const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+        frameLog.push(now - lastReal); lastReal = now; if (frameLog.length > 400) frameLog.splice(0, 200);
+        if (!booted) { try { placeCamera(dt); } catch (e) { console.error(e); } return; }
         try { step(dt); recentre(dt); } catch (e) { console.error(e); }
         for (const fn of tickFns) try { fn(dt, SIM) } catch (e) { console.error(e); }
         try { placeCamera(dt); hudAcc += dt; if (hudAcc >= 0.1) { hudAcc = 0; hud(); } slowTick(dt); govern(dt); } catch (e) { console.error(e); }
+        // teleport (N / B / Home, the map window, a scenario start): the camera moved > 150 m within one frame on the same route
+        if (lastPose) { if (!S.loading && S.ri === jumpRi && jumpP && dist(jumpP, [lastPose.lon, lastPose.lat]) > 150) jumped(); jumpP = [lastPose.lon, lastPose.lat]; jumpRi = S.ri; }
       });
       viewer.scene.postRender.addEventListener(() => { for (const fn of afterFns) try { fn(SIM) } catch (e) { console.error(e); } });
-      // loading screen until the first view has its tiles (or 20 s at most)
-      const t0 = performance.now(); let left = 0; const off = viewer.scene.globe.tileLoadProgressEvent.addEventListener(n => { left = n; });
-      await new Promise(res => { const iv = setInterval(() => { const t = (performance.now() - t0) / 1000;
-        say(`Loading the view from the driver's seat… ${left ? left + ' tiles to go' : ''}`);
-        if ((t > 1.5 && viewer.scene.globe.tilesLoaded) || t > (Q.has('fast') ? 0.1 : 20)) { clearInterval(iv); res(); } }, 200); });
-      off(); S.loading = false; readyAt = performance.now(); $('#load').style.display = 'none';
+      say(2, 'Setting up signs, traffic, scenarios, cockpit…', 0.15);
+      const mods = Object.entries({ SETTINGS: window.SETTINGS, WEATHER: window.WEATHER, SIGNS: window.SIGNS, TRAFFIC: window.TRAFFIC, LIGHTS: window.LIGHTS /* lights: before life.js (it asks LIGHTS.exclFor) */, SCENARIOS: window.SCENARIOS, LIFE: window.LIFE, AUDIO: window.AUDIO, VOICE_FR: window.VOICE_FR, EXAMINER: window.EXAMINER, CALMUI: window.CALMUI, COCKPIT: window.COCKPIT, FREEDRIVE: window.FREEDRIVE, SIGNALS: window.SIGNALS /* signals: */, BIKES: window.BIKES /* bikes: */, ROADWORKS: window.ROADWORKS /* roadworks: last, its panel block wraps the others */, PARKING: window.PARKING /* parking: */ });
+      for (let i = 0; i < mods.length; i++) { const [name, m] = mods[i]; if (!m || !m.init) continue;
+        await timed('init:' + name, () => m.init(SIM)); say(2, 'Setting up signs, traffic, scenarios, cockpit…', 0.15 + 0.3 * (i + 1) / mods.length); await breathe(); }
+      await timed('route', () => applyRoute(S.ri, 0)); booted = true;
+      say(3, 'Loading the view from the driver\'s seat…', 0.5);
+      await timed('firstView', () => waitView({ min: FAST ? 0 : 800, cap: FAST ? 100 : 14000, calmN: 0, onTick: (left, t) => say(3, `Loading the view from the driver's seat…${left ? ' ' + left + ' tiles to go' : ''}`, 0.5 + 0.22 * Math.min(1, t / 8000)) }));
+      // heavy extras start only now, still under the loading screen: roof photos + façade shader, landmarks, the mirror world; then render until
+      // their shaders are compiled, their textures uploaded and the frames are short again
+      say(4, 'Façades, landmarks and mirrors · warming up the graphics…', 0.75); SIM.warming = true;
+      for (const [name, m] of [['FACADES', window.FACADES], ['LANDMARKS', window.LANDMARKS]]) if (m && m.init) { await timed('init:' + name, () => m.init(SIM)); await breathe(); }
+      if (window.COCKPIT && window.COCKPIT.warm) await timed('init:mirrorWorld', () => window.COCKPIT.warm());
+      const F = window.FACADES, extra = () => !(F && F.shader && F.busy && F.busy()) && !(window.COCKPIT && window.COCKPIT.warmBusy && window.COCKPIT.warmBusy());
+      await timed('warmUp', () => waitView({ min: FAST ? 0 : 1000, cap: FAST ? 100 : 11000, calmN: FAST ? 0 : 20, extra, onTick: (left, t) => say(4, 'Façades, landmarks and mirrors · warming up the graphics…', 0.75 + 0.23 * Math.min(1, t / 9000)) }));
+      say(5, 'Ready', 1); await breathe();
+      SIM.warming = false; S.loading = false; handed = true; readyAt = performance.now(); $('#load').style.display = 'none';
+      log.push({ name: 'TOTAL', at: 0, ms: Math.round(performance.now() - T0) }); console.info('3d boot (ms):', log.map(x => x.name.replace('init:', '') + ' ' + x.ms).join(' · '));
       if (ch) ch.postMessage({ type: 'main-hello' });
       toast('Hold W to drive · Space = autopilot', '', 3000); showLookHint();
     },

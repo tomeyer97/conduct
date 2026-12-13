@@ -42,6 +42,10 @@
   #load { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; align-content: center; gap: 14px; background: #0f1115; font-size: 16px; color: var(--muted); text-align: center; }
   #load .spin { width: 34px; height: 34px; border-radius: 50%; border: 4px solid #2a2f3a; border-top-color: var(--accent); animation: spin 1s linear infinite; margin: 0 auto; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  #loadTrack { width: min(360px, 70vw); height: 6px; border-radius: 3px; background: #2a2f3a; overflow: hidden; margin: 0 auto; }
+  #loadBar { width: 2%; height: 100%; background: var(--accent); border-radius: 3px; transition: width .4s ease-out; }
+  #loadStep { font-size: 12px; color: #6b7482; }
+  #load.veil { background: rgba(15,17,21,.62); color: var(--text); } #load.veil #loadTrack, #load.veil #loadStep { display: none; }
   #mini { top: 62px; left: 12px; width: 220px; height: 160px; overflow: hidden; cursor: pointer; background: #1f232c; }
   #mini .leaflet-tile-pane { filter: saturate(.8) brightness(.95); }
   .miniMe div { width: 0; height: 0; margin: 1px 3px; border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 20px solid #e3141b; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff); transform-origin: 50% 55%; }
@@ -69,7 +73,7 @@
   <path d="M600,66 C596,110 590,160 580,210 M830,64 C836,110 846,160 860,210" fill="none" stroke="#11141a" stroke-opacity=".35" stroke-width="2"/>
   <path d="M0,210 L0,176 C200,150 420,140 650,140 C880,140 1100,150 1300,176 L1300,210 Z" fill="url(#bg2)"/>
 </svg></div>
-<div id="load"><div class="spin"></div><div id="loadMsg">Loading Switzerland in 3D (swisstopo terrain, buildings, trees, aerial imagery)…</div></div>
+<div id="load"><div class="spin"></div><div id="loadMsg">Loading Switzerland in 3D (swisstopo terrain, buildings, trees, aerial imagery)…</div><div id="loadTrack"><div id="loadBar"></div></div><div id="loadStep"></div></div>
 <div id="mini" class="hud"></div>
 <div id="bend" class="hud"></div>
 <div id="lookHint" class="hud"></div>
@@ -101,6 +105,6 @@
 <script src="parking.js"></script>
 <script src="spike/facades.js"></script>
 <script src="spike/landmarks.js"></script>
-<script>SIM.start().then(() => { for (const m of [window.FACADES, window.LANDMARKS]) if (m && m.init) try { m.init(SIM); } catch (e) { console.error(e); } });</script>
+<script>SIM.start();   // staged boot: core.js initialises every module (FACADES / LANDMARKS / the mirror world last, still under the loading screen)</script>
 </body>
 </html>

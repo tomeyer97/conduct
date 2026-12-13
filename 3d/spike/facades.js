@@ -8,7 +8,7 @@
 //   * ground height under each wall comes from a small height texture sampled from the loaded terrain (so plinth and floors sit on the ground)
 // Honest limits: wall colours / window positions are plausible, not the real ones. Roof colours and shapes ARE the real ones.
 (function () {
-  const Z1 = 18, N1 = 5, Z2 = 16, N2 = 5, TP = 256, GN = 64;
+  const Z1 = 18, N1 = 5, Z2 = 16, N2 = 5, TP = 256, GC = 8, GN = N1 * GC;   // ground texture: GC x GC cells per level-18 tile (~13 m), aligned with the tiles so cells survive a mosaic shift
   const URL = (z, x, y) => `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/${z}/${x}/${y}.jpeg`;
   const MERC = 20037508.342789244;
   let SIM, C, shader, on = true, pending = 0, hooked = false;
@@ -144,17 +144,35 @@
     const m1 = mosaic(Z1, N1, 'u_ortho1', 'u_o1', 'ortho1'), m2 = mosaic(Z2, N2, 'u_ortho2', 'u_o2', 'ortho2');
     const ref = C.Cartesian3.fromDegrees(6.5073, 46.6148, 0), refInv = C.Matrix4.inverse(C.Transforms.eastNorthUpToFixedFrame(ref), new C.Matrix4());
     const enu = new C.Matrix4(), rot = new C.Matrix3(), rotT = new C.Matrix3(), cw = new C.Cartesian3(), carto = new C.Cartographic(), probe = new C.Cartographic();
-    const gdata = new Uint8Array(GN * GN * 4); let gOrg = null, gT = 0, gMoved = true;
-    function ground(now) {       // heights of the loaded terrain over the fine mosaic's square
-      if (!m1.org || (now - gT < 4000 && !gMoved)) return; gT = now; gMoved = false; gOrg = m1.org.join();
-      const size = m1.tile * N1, globe = SIM.viewer.scene.globe; let ok = 0;
-      for (let j = 0; j < GN; j++) { const my = m1.org[1] - (j + 0.5) / GN * size; probe.latitude = 2 * Math.atan(Math.exp(my / 6378137)) - Math.PI / 2;
-        for (let i = 0; i < GN; i++) { probe.longitude = (m1.org[0] + (i + 0.5) / GN * size) / 6378137; const hh = globe.getHeight(probe), k = (j * GN + i) * 4;
-          if (hh == null || !(hh > 0)) { gdata[k + 2] = 0; continue; }
-          const v = Math.min(65535, Math.round(hh * 16)); gdata[k] = v >> 8; gdata[k + 1] = v & 255; gdata[k + 2] = 255; gdata[k + 3] = 255; ok++; } }
-      dbg.ground++; dbg.groundValid = ok / (GN * GN);
-      shader.setUniform('u_ground', new C.TextureUniform({ typedArray: gdata.slice(), width: GN, height: GN, repeat: false,
-        minificationFilter: C.TextureMinificationFilter.NEAREST, magnificationFilter: C.TextureMagnificationFilter.NEAREST }));
+    // Ground heights under the fine mosaic. STARTUP-LAG FIX: this used to ask the globe for 64 x 64 = 4096 heights in one go, every 4 s; each
+    // globe.getHeight() walks every triangle of a terrain tile (~1 ms), so the page froze for seconds, again and again. Now:
+    //   * heights are remembered per world cell (they do not change), so a mosaic shift only needs the newly covered strip;
+    //   * the cells still unknown are sampled nearest-first under a small time budget per frame (more while the loading screen is up);
+    //   * a cell first seen from far (coarse terrain) is sampled once more when the car comes close; unknown cells are retried every 3 s.
+    const gdata = new Uint8Array(GN * GN * 4), gcache = new Map(); let gOrg = null, gList = [], gPos = 0, gDirty = false, gUp = 0, gRetry = 0, gFirst = false;
+    const gput = (k, h) => { if (h > 0) { const v = Math.min(65535, Math.round(h * 16)); gdata[k] = v >> 8; gdata[k + 1] = v & 255; gdata[k + 2] = 255; gdata[k + 3] = 255; } else gdata[k + 2] = 0; };
+    function gplan(mx, my, now) {      // which cells of the current window still need a height, nearest to the car first
+      const cs = m1.tile / GC, X0 = Math.round((m1.org[0] + MERC) / cs), Y0 = Math.round((MERC - m1.org[1]) / cs); gList = []; gPos = 0;
+      for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const key = (X0 + i) * 4194304 + (Y0 + j), c = gcache.get(key), k = (j * GN + i) * 4;
+        const cx = m1.org[0] + (i + 0.5) * cs, cy = m1.org[1] - (j + 0.5) * cs, d = Math.hypot(cx - mx, cy - my) / 1.45;   // ~metres on the ground
+        gput(k, c ? c.h : -1);
+        if (!c || (c.h <= 0 && now - c.t > 3000) || (c.d > 150 && d < 110)) gList.push({ key, k, cx, cy, d }); }
+      gList.sort((a, b) => a.d - b.d); gDirty = true;
+      if (gcache.size > 12000) { const keep = new Set(); for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) keep.add((X0 + i) * 4194304 + (Y0 + j)); for (const key of gcache.keys()) if (!keep.has(key)) gcache.delete(key); }
+    }
+    function ground(now, mx, my) {
+      if (!m1.org) return;
+      if (m1.org.join() !== gOrg) { gOrg = m1.org.join(); gplan(mx, my, now); gRetry = now; }
+      else if (gPos >= gList.length && now - gRetry > 3000) { gRetry = now; gplan(mx, my, now); }
+      if (gPos < gList.length) { const globe = SIM.viewer.scene.globe, t0 = performance.now(), budget = SIM.loading ? 7 : 1.2;
+        do { const c = gList[gPos++]; probe.latitude = 2 * Math.atan(Math.exp(c.cy / 6378137)) - Math.PI / 2; probe.longitude = c.cx / 6378137;
+          const hh = globe.getHeight(probe), h = hh == null || !(hh > 0) ? -1 : hh; gcache.set(c.key, { h, t: now, d: c.d }); gput(c.k, h); gDirty = true;
+        } while (gPos < gList.length && performance.now() - t0 < budget);
+        if (gPos >= gList.length) gFirst = true; }
+      if (gDirty && (gPos >= gList.length || now - gUp > 500)) { gDirty = false; gUp = now; let ok = 0; for (let k = 2; k < gdata.length; k += 4) if (gdata[k]) ok++;
+        dbg.ground++; dbg.groundValid = ok / (GN * GN); dbg.groundLeft = gList.length - gPos;
+        shader.setUniform('u_ground', new C.TextureUniform({ typedArray: gdata.slice(), width: GN, height: GN, repeat: false,
+          minificationFilter: C.TextureMinificationFilter.NEAREST, magnificationFilter: C.TextureMagnificationFilter.NEAREST })); }
     }
     function frame() {
       if (!on) return; const cam = SIM.viewer.camera, p = cam.positionWC;
@@ -164,16 +182,15 @@
       shader.setUniform('u_k', 1 / Math.cos(carto.latitude));
       m1.update(mx, my); m2.update(mx, my);
       for (const [m, u] of [[m1, 'u_o1'], [m2, 'u_o2']]) shader.setUniform(u, m.org ? new C.Cartesian4(mx - m.org[0], m.org[1] - my, 1 / (m.tile * m.n), 1) : new C.Cartesian4(0, 0, 1, 0));
-      if (m1.org && m1.org.join() !== gOrg) gMoved = true;
-      ground(performance.now());
+      ground(performance.now(), mx, my);
     }
     SIM.buildings.customShader = shader;
     // register after core's own preRender listener (which places the camera), so the uniforms match the camera of the same frame
     const hook = () => { if (hooked) return; hooked = true; SIM.viewer.scene.preRender.addEventListener(frame); };
     SIM.viewer.scene.postRender.addEventListener(hook);
-    FACADES.shader = shader; console.info('FACADES: on');
+    FACADES.shader = shader; FACADES._groundDone = () => gFirst; console.info('FACADES: on');
   }
-  const FACADES = window.FACADES = { init,
+  const FACADES = window.FACADES = { init, _groundDone: () => true,
     enable(v) { on = !!v; if (SIM && SIM.buildings) SIM.buildings.customShader = on ? shader : undefined; },
-    busy: () => pending > 0 || !dbg.ortho1 || !dbg.ground, debug: () => ({ ...dbg, pending }) };
+    busy: () => pending > 0 || !dbg.ortho1 || !dbg.ground || !FACADES._groundDone(), debug: () => ({ ...dbg, pending }) };
 })();

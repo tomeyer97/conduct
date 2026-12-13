@@ -244,7 +244,7 @@
       const P = finishPath(xs, ys, {});
       // exact terrain heights for the path (independent of which tiles are loaded), like core does for the route
       const pos = []; for (let i = 0; i < P.n; i++) pos.push(new C.Cartographic((ORG[0] + P.x[i] / KX) * rad, (ORG[1] + P.y[i] / KY) * rad));
-      if (!noSample) C.sampleTerrainMostDetailed(viewer.terrainProvider, pos).then(res => { if (res.every(c => c.height != null)) P.h = Float32Array.from(res, c => c.height); }).catch(() => {});
+      if (!noSample) SIM.sampleHeights(pos, false).then(res => { if (res.every(c => c.height != null)) P.h = Float32Array.from(res, c => c.height); }).catch(() => {});
       return P;
     }
     const r = p.route || SIM.route, len = routeCum(r)[r.line.length - 1];

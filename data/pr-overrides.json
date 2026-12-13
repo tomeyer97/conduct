@@ -1,0 +1,26 @@
+[
+ {
+  "route": "L-N-A1-S", "lon": 6.524856, "lat": 46.630436, "conf": 0.9, "complex": true, "title": "Lussery-Villars centre (junction by the inn)",
+  "short": "Lussery-Villars centre: 5 roads, NO signs. 20 km/h. Give way to Route de Penthalaz (front right) and Rue de la Dîme (behind right); your road bends left.",
+  "order": "Order at Lussery: 1) anyone from your right (Rte de Penthalaz at 1–2 o'clock, Rue de la Dîme at 4 o'clock)  2) you  3) the lane on the left and oncoming cars turning across you. Then the zebra.",
+  "explain": "Lussery-Villars centre is a five-arm star junction with no STOP, no give-way teeth and no priority-road diamond on any arm, so plain priority to the right applies between all of them. You arrive from Cossonay on Route de Cossonay and your road continues half-left towards Eclépens: it LOOKS like the main road, but it is not. Two roads are on your right: Route de Penthalaz forks off at 1–2 o'clock (front right, the wide arm by the inn) and Rue de la Dîme joins at about 4 o'clock (behind your right shoulder, easy to miss). A vehicle from either of them goes before you, whatever it does next. On your left (9–10 o'clock) a small lane comes down: it has to wait for you. Oncoming traffic from Eclépens that goes straight on to Cossonay does not cross you; if it turns left into Route de Penthalaz it must let you pass first. The twist: the car on Route de Penthalaz has the Eclépens road on ITS right, so it may stand still waiting for an oncoming car. You still wait for it; you never pass in front of a vehicle that is on your right, unless its driver clearly waves you through. What to do: lift off at the parking bays 60 m before, second gear, 20 km/h or less, foot over the brake. Look right into Route de Penthalaz first, then further right and back to Rue de la Dîme, then left and ahead. Stop before the junction area if anything is coming from the right and let it go. If the right is clear, do not stop: roll through, follow the road half-left and expect pedestrians on the zebra just after the junction.",
+  "why": "route-3 complex junction: text written from the OSM geometry and the Street View labels of routes 1, 3 and 6"
+ },
+ {
+  "route": "R-A1-S", "lon": 6.524856, "lat": 46.630436, "conf": 0.9, "complex": true, "title": "Lussery-Villars centre (junction by the inn)",
+  "short": "Lussery-Villars centre: 5 roads, NO signs. 20 km/h. Give way to Route de Penthalaz (front right) and Rue de la Dîme (behind right); your road bends left.",
+  "order": "Order at Lussery: 1) anyone from your right (Rte de Penthalaz at 1–2 o'clock, Rue de la Dîme at 4 o'clock)  2) you  3) the lane on the left and oncoming cars turning across you. Then the zebra.",
+  "why": "same approach as route 3"
+ },
+ {
+  "route": "L-A1-N", "lon": 6.524856, "lat": 46.630436, "complex": true, "title": "Lussery-Villars centre (from Eclépens)",
+  "short": "Lussery-Villars centre: no signs. Only the small lane on your RIGHT goes before you; Route de Penthalaz and Rue de la Dîme (left) must wait for you. 20 km/h, zebra first.",
+  "order": "Order at Lussery from this side: 1) the small lane on your right  2) you  3) Route de Penthalaz / Rue de la Dîme on your left. Keep rolling if the right is clear.",
+  "why": "same junction from the Eclépens side"
+ },
+ {
+  "route": "L-DAILLENS", "lon": 6.524856, "lat": 46.630436, "complex": true, "title": "Lussery-Villars centre (from Penthalaz)",
+  "short": "Lussery-Villars centre: no signs, stone wall hides the right. Walking pace. Give way to the lane at 1 o'clock and to Route de Cossonay from Eclépens (right); oncoming turns after you.",
+  "why": "same junction from Route de Penthalaz (a scripted scenario also runs here)"
+ }
+]

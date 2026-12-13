@@ -520,6 +520,7 @@
     pause(msg, cls) { S.paused = msg || true; S.v = 0; if (msg) toast(msg, cls, 0); },
     resume() { S.paused = null; $('#toast').style.display = 'none'; },
     toast, describe: s => describe(s, S.r),
+    get mini() { return mini; },   // pr: the Leaflet minimap (or null), for small markers
     get look() { return S.look; },           // current look offset in degrees (- left, + right)
     // --- additions (core v2) ---
     // centre-fix: metres the real road centre (swisstopo TLM, matches the aerial photo) lies RIGHT (+) of the route line at d; used to judge "keep right"
@@ -578,7 +579,7 @@
       });
       viewer.scene.postRender.addEventListener(() => { for (const fn of afterFns) try { fn(SIM) } catch (e) { console.error(e); } });
       say(2, 'Setting up signs, traffic, scenarios, cockpit…', 0.15);
-      const mods = Object.entries({ SETTINGS: window.SETTINGS, WEATHER: window.WEATHER, SIGNS: window.SIGNS, TRAFFIC: window.TRAFFIC, LIGHTS: window.LIGHTS /* lights: before life.js (it asks LIGHTS.exclFor) */, SCENARIOS: window.SCENARIOS, RBT: window.RBT /* rbt: roundabout traffic, after scenarios.js */, LIFE: window.LIFE, AUDIO: window.AUDIO, VOICE_FR: window.VOICE_FR, EXAMINER: window.EXAMINER, CALMUI: window.CALMUI, COCKPIT: window.COCKPIT, FREEDRIVE: window.FREEDRIVE, SIGNALS: window.SIGNALS /* signals: */, BIKES: window.BIKES /* bikes: */, ROADWORKS: window.ROADWORKS /* roadworks: last, its panel block wraps the others */, PARKING: window.PARKING /* parking: */ });
+      const mods = Object.entries({ SETTINGS: window.SETTINGS, WEATHER: window.WEATHER, SIGNS: window.SIGNS, TRAFFIC: window.TRAFFIC, LIGHTS: window.LIGHTS /* lights: before life.js (it asks LIGHTS.exclFor) */, SCENARIOS: window.SCENARIOS, RBT: window.RBT /* rbt: roundabout traffic, after scenarios.js */, PRT: window.PRT /* pr: priorité de droite awareness + side traffic, after scenarios.js */, LIFE: window.LIFE, AUDIO: window.AUDIO, VOICE_FR: window.VOICE_FR, EXAMINER: window.EXAMINER, CALMUI: window.CALMUI, COCKPIT: window.COCKPIT, FREEDRIVE: window.FREEDRIVE, SIGNALS: window.SIGNALS /* signals: */, BIKES: window.BIKES /* bikes: */, ROADWORKS: window.ROADWORKS /* roadworks: last, its panel block wraps the others */, PARKING: window.PARKING /* parking: */ });
       for (let i = 0; i < mods.length; i++) { const [name, m] = mods[i]; if (!m || !m.init) continue;
         await timed('init:' + name, () => m.init(SIM)); say(2, 'Setting up signs, traffic, scenarios, cockpit…', 0.15 + 0.3 * (i + 1) / mods.length); await breathe(); }
       await timed('route', () => applyRoute(S.ri, 0)); booted = true;

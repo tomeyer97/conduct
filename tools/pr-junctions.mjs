@@ -52,8 +52,15 @@ function armsOf(n) { const out = []; for (const { w, i } of at.get(n) || []) { i
 const cand = [];
 for (const [n, l] of at) { if (l.length < 2 && !(l.length === 1)) continue; let arms = 0; for (const { w, i } of l) arms += (i > 0) + (i < w.nodes.length - 1); if (arms >= 3) cand.push(n); }
 
+const ADV = (() => { try { const t = readFileSync(new URL('../advice.js', import.meta.url), 'utf8'); return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch { return null; } })();
+// coach text (written from the Street View frames) that says "priority to the right" for someone driving heading h at p
+function advPR(p, h) { if (!ADV) return null; for (const q of ADV.pts) { if (Math.abs(q[0] - p[1]) > 0.0009 || Math.abs(q[1] - p[0]) > 0.0013) continue; if (Math.abs(dAng(q[2], h)) > 50 || planar(p, [q[1], q[0]]) > 75) continue;
+  const a = ADV.ranges[q[3]]; if ((a.aoi || []).some(x => x.kind === 'priority_right') || /priority to the right|give way (to anything from|to the) right|give way right/i.test(a.do || '')) return a; } return null; }
+const limitAt = (r, d) => { let v = null; for (const s of r.speed || []) if (s.d <= d + 5) v = s.v; return v; };
+const confirmed = new Set();   // junction nodes where a Street View label / coach text of ANY route says "priority to the right"
 const labelNear = (r, d, re, kinds, before = 90, after = 40) => (r.labels || []).filter(l => l.d > d - before && l.d < d + after && (!kinds || kinds.includes(l.kind)) && (!re || re.test(l.text)));
 const out = {}, rows = [];
+for (const PASS of [0, 1]) { rows.length = 0;
 ROUTES.forEach((r0, ri) => {
   const r = R_(r0.id), list = [];
   // passes of the route over candidate nodes
@@ -85,15 +92,16 @@ ROUTES.forEach((r0, ri) => {
       else if (/^(private|no)$/.test(a.tags.access || '') || /^(private|no)$/.test(a.tags.motor_vehicle || '')) yields = 'private / no motor vehicles';
       else if (a.sign.length) yields = (a.sign[0].kind === 'stop' ? 'STOP' : 'give-way') + ' on it (OSM, ' + a.sign[0].at + ' m back)';
       else if (!a.inbound) yields = 'one-way away from the junction (nobody comes out)';
-      return { side: sd, rel: Math.round(rel), hw: a.hw, name: a.name, yields, inbound: a.inbound && ROAD.has(a.hw), pts: a.pts.map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]), _a: a }; });
-    const pub = A.filter(a => !a.yields && a.side !== 'behind'), minor = A.filter(a => a.yields && /track|drive|park|service|private/.test(a.yields));
+      return { side: sd, rel: Math.round(rel), hw: a.hw, name: a.name, yields, inbound: a.inbound && ROAD.has(a.hw), outbound: a.outbound && ROAD.has(a.hw), pts: a.pts.map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]), _a: a }; });
+    const pub = A.filter(a => !a.yields && a.side !== 'behind' && (a.side !== 'ahead' || turn === 'left')), minor = A.filter(a => a.yields && /track|drive|park|service|private/.test(a.yields));
     const signedSide = A.filter(a => a.yields && /STOP|give-way/.test(a.yields));
     const inHw = inA.a.hw, rkIn = RANK[inHw] ?? 0, zone30 = +inA.a.tags.maxspeed <= 30 || /zone30|zone:30/i.test(inA.a.tags['maxspeed:type'] || '') || pub.some(a => +a._a.tags.maxspeed <= 30);
     const prLbl = labelNear(r, d, null, ['priority_right'], 130, 45)[0] || labelNear(r, d, /priority to the right|no priority/i, null, 130, 45)[0];
     const mainLbl = labelNear(r, d, /you have priority|main road|give-way (marks|on both)/i, null, 80, 40)[0];
     const ev = []; let status = null, conf = 0;
     if (!pub.length) { if (!minor.length && !signedSide.length) continue; status = 'main'; conf = 0.8; ev.push(signedSide.length ? 'side road signed: ' + signedSide.map(a => a.yields).join('; ') : 'only ' + minor.map(a => a.yields).join(' / ') + ' joins here: it gives way to everyone'); }
-    else if (ownSign || stp || ownLbl) { continue; }   // the learner has a STOP / give-way here: other scenarios cover it
+    else if (ownSign || stp || ownLbl) { continue; }
+    else if (pub.every(x => x.side === 'ahead')) { continue; }   // plain left turn off a road: give way to oncoming traffic (not a priority-to-the-right case)   // the learner has a STOP / give-way here: other scenarios cover it
     else {
       const rkSide = Math.max(...pub.map(a => RANK[a.hw] ?? 0)), sameRoad = inA.a.name && inA.a.name === outA.a.name || (inA.a.tags.ref && inA.a.tags.ref === outA.a.tags.ref);
       ev.push(`your road: ${inHw}${inA.a.name ? ' "' + inA.a.name + '"' : ''}${inA.a.tags.ref ? ' (road ' + inA.a.tags.ref + ')' : ''}`, 'side: ' + pub.map(a => `${a.side} ${a.hw}${a.name ? ' "' + a.name + '"' : ''}`).join(', '), 'no STOP / give-way mapped on any arm (OSM)');
@@ -102,7 +110,10 @@ ROUTES.forEach((r0, ri) => {
       else if (rkIn < rkSide && turn === 'straight') { status = 'likely'; conf = 0.4; ev.push('side road is the bigger road'); }
       else { status = 'pr'; conf = 0.6; }
       if (zone30) { ev.push('30 zone: priority to the right is the default'); if (status !== 'main') { status = 'pr'; conf = Math.max(conf, 0.75); } }
-      if (prLbl) { ev.push('Street View label @' + prLbl.d + ': ' + prLbl.text); status = 'pr'; conf = 0.95; }
+      const lim = limitAt(r, d), adv = advPR(ll(n), hIn);
+      if (lim >= 60 && !prLbl && !adv && !confirmed.has(n)) { ev.push('outside a built-up area (' + lim + ' km/h): side roads normally carry a give-way'); if (status === 'likely') { status = 'main'; conf = 0.6; } else if (status === 'pr') { status = 'likely'; conf = 0.4; } }
+      if (prLbl || adv) { confirmed.add(n); ev.push(prLbl ? 'Street View label @' + prLbl.d + ': ' + prLbl.text : 'Street View coach: ' + adv.do); status = 'pr'; conf = prLbl ? 0.95 : 0.85; }
+      else if (confirmed.has(n) && status !== 'main') { ev.push('same junction is confirmed "priority to the right" from another approach (Street View)'); status = 'pr'; conf = 0.85; }
       else if (mainLbl && status !== 'pr') { ev.push('Street View label @' + mainLbl.d + ': ' + mainLbl.text); status = 'main'; conf = 0.85; }
       if (status === 'pr' || status === 'likely') { const hasRight = pub.some(a => a.side === 'right' && a.inbound) || (turn === 'left' && pub.some(a => a.side === 'ahead' && a.inbound));
         if (!hasRight && status === 'pr') status = 'pr_left'; }
@@ -123,6 +134,7 @@ ROUTES.forEach((r0, ri) => {
   out[r.id] = merged.filter(J => J.status !== 'skip');
   for (const J of out[r.id]) rows.push([ri + 1, r.id, J.d, J.status, J.conf.toFixed(2), J.turn, J.name.slice(0, 44), J.arms.map(a => (a.yields ? '(' : '') + a.side[0].toUpperCase() + ':' + a.hw.slice(0, 5) + (a.yields ? ')' : '')).join(' '), J.complex ? 'COMPLEX' : '']);
 });
+}
 writeFileSync(new URL('../3d/pr-junctions.json', import.meta.url), JSON.stringify({ generated: new Date().toISOString().slice(0, 10), note: 'tools/pr-junctions.mjs — arms in (brackets) give way to everyone', routes: out }));
 const all = process.argv.includes('--all');
 for (const row of rows) if (all || row[3] !== 'main') console.log(row.join(' | '));

@@ -48,6 +48,7 @@
     if (faults.length >= 3 && Math.random() < 0.7) { faults = []; setTimeout(() => { const e = pick('escalate'); if (e && on) VOICE_FR.say(e, true); }, 2600); }
   }
   const WARN_RULES = [   // ⚠ warnings (no colour class) -> line category
+    [/priorité de droite in \d|priorité de droite:|again, priorité/i, 'pr_ahead'], [/unsigned junction in|no sign seen|again, (unsigned|side road)/i, 'pr_unsigned'], [/must give way to you/i, 'pr_go'], [/priorité de droite junction entered/i, 'pr_fast'],   // pr: heads-up / tips of prtraffic.js
     [/brake earlier/i, 'brake_late'],
     [/amber light at/i, 'light_amber'], [/over the stop line/i, 'light_line'], [/before green/i, 'light_early'],   // lights: (lights.js)
     [/road works ahead/i, 'works_ahead'],   // roadworks: heads-up ~200 m before a zone

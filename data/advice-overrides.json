@@ -8,5 +8,11 @@
   "match": "Turn tight on the right of the island; then mirror, signal left for TCS",
   "do": "Turn right, keep right of the island; next: left into the TCS yard",
   "why": "same junction; make the sequence explicit"
+ },
+ {
+  "match": "Village junction and zebra: slow to 20, check right and left, follow main road left",
+  "do": "No signs, priorité de droite: slow to 20, yield to both right-hand roads, then bear left",
+  "look": "Right: Rte de Penthalaz, then back-right Rue de la Dîme; zebra",
+  "why": "pr: Lussery-Villars 5-arm unsigned junction (routes 2 and 3): the road looks like the main road but both roads on the right have priority"
  }
 ]

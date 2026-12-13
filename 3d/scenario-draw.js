@@ -32,14 +32,47 @@
 
   // ---------------- snapping the stroke to the roads ----------------
   function thin(pts, minM, keep) { const out = []; let last = null; pts.forEach((p, i) => { if (!last || i === pts.length - 1 || (keep && keep.has(i)) || hav(last, p) >= minM) { out.push(p); last = p; } }); return out; }
-  // out-and-back spurs (a waypoint that snapped into a side street): cut them out of the line
-  function despur(L) { L = L.slice(); for (let guard = 0; guard < 40; guard++) { let cut = false;
-      for (let i = 1; i < L.length - 1; i++) { if (hav(L[i - 1], L[i]) < 0.5 || hav(L[i], L[i + 1]) < 0.5) continue;
-        if (angDiff(bearing(L[i - 1], L[i]), bearing(L[i], L[i + 1])) < 168) continue;
-        let k = 1; while (i - k - 1 >= 0 && i + k + 1 < L.length && hav(L[i - k - 1], L[i + k + 1]) < 6 && k < 60) k++;
-        const out = cumLen(L, i - k, i); if (out > 160) continue;   // a real there-and-back the learner drew: keep it
-        L.splice(i - k + 1, 2 * k); cut = true; break; }
-      if (!cut) break; } return L; }
+  // out-and-back spurs (a waypoint that snapped into a driveway / side street): cut them out of the line. Geometric, by arc length: at every
+  // reversal (bearing over ~8 m in vs out differs by >= 140 deg) walk out and back together in 2 m steps while both sides stay within 7 m of each other;
+  // the whole spur goes, the line keeps the junction point. This also removes router OVERSHOOTS (past the junction, U-turn in a driveway, all the way
+  // back: seen up to ~480 m in La Sarraz). Only a there-and-back longer than 800 m is kept as something the learner drew on purpose.
+  // cuts (optional array) receives the junction point of every spur that was cut.
+  function despur(L, cuts) { const c0 = cumOf(L); let O = c0.slice(); L = L.slice();   // O[k] = arc length of L[k] on the ORIGINAL line
+    for (let guard = 0; guard < 60; guard++) { const c = cumOf(L), len = c[c.length - 1], pt = d => ptAtLL(L, c, d); let cut = false;
+      const orig = d => { let k = 0; while (k < c.length - 2 && c[k + 1] < d) k++; const t = (d - c[k]) / ((c[k + 1] - c[k]) || 1); return O[k] + (O[k + 1] - O[k]) * Math.max(0, Math.min(1, t)); };
+      for (let i = 1; i < L.length - 1 && !cut; i++) { const di = c[i]; if (di < 1 || len - di < 1) continue;
+        if (angDiff(bearing(pt(di - 8), L[i]), bearing(L[i], pt(di + 8))) < 140) continue;
+        let sp = 0; while (sp < 802 && di - sp - 2 >= 0 && di + sp + 2 <= len && hav(pt(di - sp - 2), pt(di + sp + 2)) < 7) sp += 2;
+        if (sp >= 802) continue;
+        const a = di - Math.max(sp, 0.5), b = di + Math.max(sp, 0.5), pa = pt(a), pb = pt(b), j = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2], oa = orig(a), ob = orig(b);
+        const keepB = [], keepA = [], oB = [], oA = []; for (let k = 0; k < L.length; k++) { if (c[k] < a) { keepB.push(L[k]); oB.push(O[k]); } else if (c[k] > b) { keepA.push(L[k]); oA.push(O[k]); } }
+        const NL = [...keepB, j, ...keepA], NO = [...oB, oa, ...oA]; L = []; O = [];
+        for (let k = 0; k < NL.length; k++) if (!k || hav(L[L.length - 1], NL[k]) > 0.3) { L.push(NL[k]); O.push(NO[k]); }
+        if (cuts && sp >= 6) cuts.push({ p: j, a: oa, b: ob }); cut = true; }
+      if (!cut) break; }
+    return L; }
+  // original-line arc length of every step (s.d when the route was annotated, else the nearest point, searched forwards like annotate does)
+  function stepPos(L0, steps) { const c = cumOf(L0); let from = 0;
+    return steps.map(s => { if (typeof s.d === 'number') return s.d; let best = from, bd = Infinity, inRun = false;
+      for (let i = from; i < L0.length; i++) { const dd = hav(L0[i], s.loc); if (dd < bd) { bd = dd; best = i; } if (dd < 25) inRun = true; else if (inRun) break; }
+      from = best; return c[best]; }); }
+  // the line lost its spurs / overshoots: drop the turn instructions that were inside a removed stretch (or right at its two ends: the turn into the
+  // driveway and the turn out of it) and, where the cleaned line really turns at that junction, put one plain turn there, named after the road the
+  // removed stretch rejoined (its last instruction)
+  function despurSteps(L0, L, steps, cuts) { if (!cuts.length) return steps;
+    const iv = cuts.map(x => ({ ...x })).sort((x, y) => x.a - y.a), M = [];
+    for (const x of iv) { const l = M[M.length - 1]; if (l && x.a <= l.b + 1) { if (x.b - x.a > l.b - l.a) l.p = x.p; l.b = Math.max(l.b, x.b); } else M.push(x); }
+    const pos = stepPos(L0, steps), out = [], c = cumOf(L);
+    for (const m of M) m.last = null;
+    steps.forEach((s, k) => { const m = s.type === 'depart' || s.type === 'arrive' ? null : M.find(x => pos[k] >= x.a - 10 && pos[k] <= x.b + 10);
+      if (!m) { out.push(s); return; } if (pos[k] >= m.b - 25) m.last = s; else if (!m.last) m.last = { name: '', ref: '' }; });   /* name only from the instruction AT the rejoin */
+    for (const m of M) { if (!m.last) continue; let bi = 0, bd = Infinity; for (let k = 0; k < L.length; k++) { const dd = hav(L[k], m.p); if (dd < bd) { bd = dd; bi = k; } }
+      const d = c[bi], b1 = bearing(ptAtLL(L, c, d - 15), L[bi]), b2 = bearing(L[bi], ptAtLL(L, c, d + 15)), turn = ((b2 - b1 + 540) % 360) - 180, at = Math.abs(turn);
+      if (at < 25) continue;
+      const st = { type: 'turn', mod: (at < 60 ? 'slight ' : at > 150 ? 'sharp ' : '') + (turn > 0 ? 'right' : 'left'), name: m.last.name || '', ref: m.last.ref || '', dest: '', exit: null, loc: m.p, scn: true };
+      let ins = out.length; for (let k = 0; k < out.length; k++) { const kk = steps.indexOf(out[k]); if (out[k].type === 'arrive' || (out[k].type !== 'depart' && pos[kk] > m.b)) { ins = k; break; } }
+      out.splice(ins, 0, st); }
+    return out; }
   const cumLen = (L, a, b) => { let s = 0; for (let i = a + 1; i <= b; i++) s += hav(L[i - 1], L[i]); return s; };
   // raw: [[lon, lat], …] in drawing order; clicks: Set of indices that are single clicked points (always kept as waypoints).
   // The public OSRM server accepts only ~10 points per `match` call, so the stroke is matched in CHUNKS of 10 points (about 250 m each, neighbours share
@@ -162,6 +195,7 @@
     else { L = line; dur = len / 8;   // the router is not reachable: the line as drawn, no turn instructions
       steps = [{ type: 'depart', mod: '', name: '', ref: '', dest: '', exit: null, loc: L[0] }, { type: 'arrive', mod: '', name: '', ref: '', dest: '', exit: null, loc: L[L.length - 1] }]; }
     L = L.map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]).filter((p, i, a) => !i || p[0] !== a[i - 1][0] || p[1] !== a[i - 1][1]);
+    if (got) { const cuts = [], L0 = L; L = despur(L, cuts); steps = despurSteps(L0, L, steps, cuts); if (cuts.length) console.info('scenario: cut', cuts.length, 'driveway spur(s) from the routed line'); }
     const auto = first && last && first !== last ? `${first} → ${last}` : first ? `${first} (loop)` : 'my route';
     const r = { id: 'scn-' + Date.now().toString(36), name: (name && name.trim()) || 'Scenario: ' + auto, km: +(cumOf(L).pop() / 1000).toFixed(2), min: Math.max(1, Math.round(dur / 60)), line: L, steps, scn: true, made: new Date().toISOString(), routed: !!got };
     for (const s of steps) s.scn = true;
@@ -259,7 +293,12 @@
 
   // ---------------- 3D app glue ----------------
   // saved scenarios are appended to ROUTES before core.js reads them: keys 8, 9, … and every module see ordinary routes
-  if (window.ROUTES && !window.SCN_MAPWIN) for (const r of list()) if (!window.ROUTES.some(x => x.id === r.id)) window.ROUTES.push(r);
+  // scenarios saved before the overshoot fix: cut their driveway U-turns now (line + turn instructions), re-annotate, save back
+  function repair(r) { if (r._fixed) return; r._fixed = true; const cuts = []; const L = despur(r.line, cuts); if (!cuts.length) return;
+    const before = cumOf(r.line).pop(), L0 = r.line; r.line = L; r.steps = despurSteps(L0, L, r.steps, cuts); r.km = +(cumOf(L).pop() / 1000).toFixed(2);
+    console.info(`scenario ${r.id}: removed ${cuts.length} overshoot / driveway U-turn(s), ${Math.round(before)} m -> ${Math.round(r.km * 1000)} m`);
+    annotate(r).then(() => save(r)).catch(e => { console.warn('scenario: re-annotation failed', e); save(r); }); }
+  if (window.ROUTES && !window.SCN_MAPWIN) for (const r of list()) if (!window.ROUTES.some(x => x.id === r.id)) { try { repair(r); } catch (e) { console.warn('scenario repair', e); } window.ROUTES.push(r); }
   window.SCNDRAW = {
     busy: false,   // the in-page big map is open (core.js leaves the minimap alone then)
     init(SIM) {

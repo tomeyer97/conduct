@@ -15,7 +15,8 @@
   // ---------------- route geometry ----------------
   function prep(r) {
     if (r._cum) return r;
-    const L = r.line, cum = [0]; for (let i = 1; i < L.length; i++) cum.push(cum[i - 1] + dist(L[i - 1], L[i]));
+    shiftRoute(r);   // centre shift: the line onto the real road first (no-op when already done / nothing to shift / switched off)
+    let cum = r._cumS; if (!cum) { const L = r.line; cum = [0]; for (let i = 1; i < L.length; i++) cum.push(cum[i - 1] + dist(L[i - 1], L[i])); }   // shifted route: d stays the distance along the ORIGINAL line
     r._cum = cum; r._len = cum[cum.length - 1];
     r.turns = r.steps.filter(s => s.type !== 'depart');
     r._h = null;   // terrain heights per vertex, filled async
@@ -39,7 +40,60 @@
   function bendCap(r, d) { let cap = 99; capBend = 60; const gk = WX().gripK, bk = WX().brakeK;   // weather: wet road = slower through bends, gentler braking towards them
     for (let s = 0; s <= 150; s += 5) { let vb = bendSpeedAt(r, d + s); if (vb < 59) { vb *= gk; const c = Math.sqrt(vb * vb + 2 * 2.8 * bk * s); if (c < cap) { cap = c; capBend = vb; } } } return cap; }
   // metres right of the centreline where the car drives at d (right lane; ~0 on one-lane slip roads)
-  let CFX = null; fetch('centre-fix.json').then(x => x.json()).then(j => { CFX = j; }).catch(() => {});   // tools/centre-fix.mjs
+  let CFX = null, RINGS0 = []; const cfxP = Promise.all([fetch('centre-fix.json').then(x => x.json()).then(j => { CFX = j; }).catch(() => {}),   // tools/centre-fix.mjs
+    fetch('roundabouts.json').then(x => x.json()).then(j => { RINGS0 = (j.rings || []).filter(q => q.c); }).catch(() => {})]);   // centre shift: rings stay on the OSM line
+  // ---- centre shift (road audit: 25 stretches where the OSM route line lies 2-5.5 m beside the road in the photo, so the lane and the traffic
+  // were on the verge or in the wrong lane). The route GEOMETRY moves onto the real centre (centre-fix.json), every d stays valid:
+  // r.line = shifted (and densified where shifted) line, r._cumS = for each of its vertices the distance along the ORIGINAL line (prep uses it as
+  // r._cum, so steps / limits / scenarios / heights / road-facts keep their d), r._line0 / r._cum0 = the original, r._shift = metres applied every 5 m.
+  // An earlier try moved only the learner's lane: learner and oncoming cars disagreed. Moving the line moves everything that is addressed by d.
+  // shiftLine is pure (no globals) so tools/centre-shift-check.mjs can run this very code offline.
+  /*SHIFT-BEGIN*/
+  function shiftLine(L0, cum0, F, step, opt) {
+    const len = cum0[cum0.length - 1], g = 5, n = Math.floor(len / g) + 2, rad = Math.PI / 180, ky = 110540;
+    let s = new Float32Array(n), any = false;
+    for (let i = 0; i < n; i++) { const x = i * g / step, k = Math.floor(x), a = F[Math.min(F.length - 1, k)] || 0, b = F[Math.min(F.length - 1, k + 1)] || 0, v = a + (b - a) * (x - k);
+      s[i] = Math.max(-6.5, Math.min(6.5, v)); if (v) any = true; }   // the matcher looks 7 m wide at most
+    if (!any) return null;
+    const at0 = d => { d = Math.max(0, Math.min(len, d)); let lo = 0, hi = cum0.length - 1; while (lo < hi - 1) { const m = (lo + hi) >> 1; if (cum0[m] <= d) lo = m; else hi = m; }
+      const t = (d - cum0[lo]) / ((cum0[hi] - cum0[lo]) || 1); return [L0[lo][0] + (L0[hi][0] - L0[lo][0]) * t, L0[lo][1] + (L0[hi][1] - L0[lo][1]) * t]; };
+    // one-way carriageways (road-facts.json) stay where they are: OSM draws each carriageway of a divided road / each arm round a splitter island, swisstopo
+    // ONE axis in the middle, so the "fix" there (1.6-5.3 m, always to the left) would put the learner on the central island.
+    // Roundabouts too (steps + roundabouts.json rings, 25 m around): the swisstopo ring is smaller, the moved line cut 7-10 m off across the island,
+    // and the ring traffic (rbtraffic.js) drives on the OSM ring.
+    const zero = (d0, d1) => { for (let i = Math.max(0, Math.floor(d0 / g)); i <= Math.min(n - 1, Math.ceil(d1 / g)); i++) s[i] = 0; };
+    for (const z of opt.oneway || []) zero(z[0] - 15, z[1] + 15);
+    for (const st of opt.steps || []) if (/roundabout|rotary/.test(st.type || '')) zero(st.d - 25, st.d + 50);
+    if (opt.rings && opt.rings.length) for (let i = 0; i < n; i++) { if (!s[i]) continue; const p = at0(i * g), kx = 111320 * Math.cos(p[1] * rad);
+      for (const q of opt.rings) if (Math.hypot((p[0] - q.c[0]) * kx, (p[1] - q.c[1]) * ky) < (q.r || 8) + 25) { s[i] = 0; break; } }
+    // taper: two ±15 m box passes. The file is a ±30 m median with a 0.7 m dead band, so it steps; a step of 3 m becomes a 60 m S with ≤ 6° of yaw
+    for (let pass = 0; pass < 2; pass++) { const t = new Float32Array(n); for (let i = 0; i < n; i++) { let a = 0, c = 0; for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) { a += s[j]; c++; } t[i] = a / c; } s = t; }
+    const sAt = d => { const x = Math.max(0, Math.min(n - 1.001, d / g)), k = Math.floor(x); return s[k] + (s[k + 1] - s[k]) * (x - k); };
+    // vertices: every original one, plus one every 10 m wherever the line moves (original vertices are up to 490 m apart on straights)
+    const D = []; for (let i = 0; i < cum0.length; i++) { D.push(cum0[i]); if (i + 1 < cum0.length) for (let d = Math.ceil((cum0[i] + 2) / 10) * 10; d < cum0[i + 1] - 2; d += 10) if (Math.abs(sAt(d)) > 0.03 || Math.abs(sAt(d - 10)) > 0.03 || Math.abs(sAt(d + 10)) > 0.03) D.push(d); }
+    const P0 = D.map(at0), kx = 111320 * Math.cos(P0[0][1] * rad);
+    // right-hand normal from the same ±8 m chord tools/centre-fix.mjs measured against
+    const N = D.map(d => { const a = at0(d - 8), b = at0(d + 8), hx = (b[0] - a[0]) * kx, hy = (b[1] - a[1]) * ky, hl = Math.hypot(hx, hy) || 1; return [hy / hl, -hx / hl]; });
+    let line;
+    for (let it = 0; it < 8; it++) {
+      line = D.map((d, i) => { const v = sAt(d); return v ? [P0[i][0] + N[i][0] * v / kx, P0[i][1] + N[i][1] * v / ky] : P0[i]; });
+      // inside a tight turn a parallel line folds back on itself: halve the shift around every place where the moved line no longer runs forward
+      const bad = []; for (let i = 1; i < D.length; i++) { const ox = (P0[i][0] - P0[i - 1][0]) * kx, oy = (P0[i][1] - P0[i - 1][1]) * ky, o2 = ox * ox + oy * oy; if (o2 < 0.25) continue;
+        const vx = (line[i][0] - line[i - 1][0]) * kx, vy = (line[i][1] - line[i - 1][1]) * ky; if (vx * ox + vy * oy < 0.4 * o2) bad.push((D[i] + D[i - 1]) / 2); }
+      if (!bad.length) break;
+      const m = new Float32Array(n).fill(1); for (const d of bad) for (let i = Math.max(0, Math.floor((d - 25) / g)); i <= Math.min(n - 1, Math.ceil((d + 25) / g)); i++) { const w = 1 - Math.abs(i * g - d) / 25; if (w > 0) m[i] = Math.min(m[i], 1 - 0.5 * Math.min(1, w * 2)); }
+      for (let i = 0; i < n; i++) s[i] *= m[i];
+    }
+    return { line, cum: D, shift: s, g };
+  }
+  /*SHIFT-END*/
+  // next version: its roads are DRAWN from OSM, so the line may only move once those are aligned too (NEXT_ROADS_ALIGNED). ?noshift: compare. ?genheights: heights.json is per ORIGINAL vertex.
+  const shiftOn = () => !(window.FULL && !window.NEXT_ROADS_ALIGNED) && !Q.has('noshift') && !Q.has('genheights');
+  function shiftRoute(r) { if (r._line0 || r._cum || r._noShift || !CFX || !r.line || r.line.length < 2) return; const F = CFX.fix && CFX.fix[r.id]; if (!F || !shiftOn()) { r._noShift = true; return; }
+    const L0 = r.line, cum0 = [0]; for (let i = 1; i < L0.length; i++) cum0.push(cum0[i - 1] + dist(L0[i - 1], L0[i]));
+    const f = rfOf(r), o = shiftLine(L0, cum0, F, CFX.step || 10, { oneway: f && f.oneway, steps: r.steps, rings: RINGS0 }); if (!o) { r._noShift = true; return; }
+    r._line0 = L0; r._cum0 = cum0; r.line = o.line; r._cumS = o.cum; r._shift = o.shift; }
+  const shiftAt = (r, d) => { const s = r && r._shift; if (!s) return 0; const x = Math.max(0, Math.min(s.length - 1.001, d / 5)), k = Math.floor(x); return s[k] + (s[k + 1] - s[k]) * (x - k); };
   const laneHooks = [];   // calming: fn(r, d, lane) -> lane (the swerve around a village-entry narrowing, calming.js); narrow: the lane on a narrow road (narrow.js)
   function laneAt(r, d) { let o = S.laneOffset; for (const [a, b] of r._ramps || []) { if (d > a - 40 && d < b + 40) { const t = Math.min(1, (d - (a - 40)) / 40, ((b + 40) - d) / 40); o = Math.min(o, S.laneOffset * (1 - t) + 1.0 * t); } } for (let i = 0; i < laneHooks.length; i++) o = laneHooks[i](r, d, o); return o; }
   // heading for the driver's eyes: average of several chords, biased ahead (a driver looks into the bend); no steps at polyline vertices
@@ -155,7 +209,11 @@
   // browser's localStorage), and only the misses go to the terrain server, in small batches.
   const HC = new Map(), GEN = Q.has('genheights'); let HJ = { routes: {}, pts: {} }, hcNew = {}, hcNewN = 0, hcT = 0;
   const hkey = c => Math.round(toDeg(c.longitude) * 1e6) + ',' + Math.round(toDeg(c.latitude) * 1e6);
-  const lineSig = r => { let s = 0; for (const p of r.line) s = (s * 31 + Math.round(p[0] * 1e6) + Math.round(p[1] * 1e6) * 7) % 2147483647; return s; };
+  const lineSig = r => { let s = 0; for (const p of r._line0 || r.line) s = (s * 31 + Math.round(p[0] * 1e6) + Math.round(p[1] * 1e6) * 7) % 2147483647; return s; };
+  // road facts (road-facts.json, tools/road-facts.mjs): where each route runs on a one-way carriageway (half of a divided road, ramp, slip lane)
+  // and where it has two or more lanes in its own direction. Modules ask SIM.oneWayAt(d) / SIM.oneWayZones(r) / SIM.lanesAt(d).
+  let RF = null; const rfOf = r => (RF && r && RF.routes && RF.routes[r.id]) || null;
+  async function loadRoadFacts() { try { const x = await fetch('road-facts.json', { cache: 'no-cache' }); if (x.ok) RF = await x.json(); } catch (e) { console.warn('road-facts.json missing', e); } }
   async function loadHeightFile() {
     if (GEN) return;
     try { const j = await (await fetch('heights.json')).json(); if (j && j.routes) HJ = j; for (const k in HJ.pts || {}) HC.set(k, HJ.pts[k]); } catch (e) { console.info('3d: no heights.json (heights are sampled live; run tools/gen-heights.mjs)'); }
@@ -175,7 +233,10 @@
   async function loadHeights(r) {
     if (r._h) return;
     const pre = HJ.routes[r.id];
-    if (pre && pre.n === r.line.length && pre.sig === lineSig(r)) { r._h = pre.h.slice(); r._bridge = (pre.bridge || []).map(b => b.slice()); return; }
+    if (pre && pre.n === (r._line0 || r.line).length && pre.sig === lineSig(r)) { r._bridge = (pre.bridge || []).map(b => b.slice());
+      if (!r._line0) { r._h = pre.h.slice(); return; }
+      // centre shift: heights.json is per ORIGINAL vertex; the moved line has more vertices, each at a known d → interpolate along d (a few metres beside the sampled spot: groundAt prefers the loaded terrain tile anyway)
+      const c0 = r._cum0, h0 = pre.h; let k = 0; r._h = r._cum.map(d => { while (k < c0.length - 2 && c0[k + 1] <= d) k++; const t = Math.max(0, Math.min(1, (d - c0[k]) / ((c0[k + 1] - c0[k]) || 1))); return h0[k] + (h0[k + 1] - h0[k]) * t; }); return; }
     const pos = r.line.map(p => C.Cartographic.fromDegrees(p[0], p[1]));
     try { const res = await C.sampleTerrainMostDetailed(viewer.terrainProvider, pos); r._h = res.map(c => c.height || 0); }
     catch (e) { console.warn('height sampling failed', e); r._h = pos.map(() => 450); }
@@ -271,6 +332,9 @@
     SIM.advice = a;
     const lk = $('#look'); lk.className = S.look < -10 ? 'l' : S.look > 10 ? 'r' : '';
   }
+  let enterEl = null; function enterHint(on) { if (!enterEl) { if (!on) return; enterEl = document.createElement('div'); enterEl.textContent = 'Press Enter to continue';
+      enterEl.style.cssText = 'position:fixed;left:50%;top:56%;transform:translate(-50%,-50%);z-index:60;pointer-events:none;background:none;border:0;color:#fff;font:800 34px system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap;text-shadow:0 2px 6px #000,0 0 18px #000,0 0 2px #000'; document.body.appendChild(enterEl); }
+    enterEl.style.display = on ? 'block' : 'none'; }
   let toastT; function toast(t, cls = '', ms = 2800) { const e = $('#toast'); e.textContent = t; e.className = 'hud ' + cls; e.style.display = 'block'; clearTimeout(toastT); if (ms) toastT = setTimeout(() => e.style.display = 'none', ms); }
 
   // ---------------- driving ----------------
@@ -520,15 +584,23 @@
       return t != null ? t : g != null ? g : 450; },
     onTick: fn => tickFns.push(fn),          // fn(dt, SIM) every frame, after the car moved
     onRoute: fn => routeFns.push(fn),        // fn(route) when a route is (re)selected
-    pause(msg, cls) { S.paused = msg || true; S.v = 0; if (msg) toast(msg, cls, 0); },
-    resume() { S.paused = null; $('#toast').style.display = 'none'; },
+    // A collision pause ends its message with "press Enter to continue": that part is shown on its own in the middle of the screen, as plain
+    // text without a box (it was easy to miss at the end of a long message), and stays until the drive resumes.
+    pause(msg, cls) { S.paused = msg || true; S.v = 0; const RX = /\s*[—-]*\s*press Enter to continue\s*$/i, ask = typeof msg === 'string' && RX.test(msg);
+      if (msg) toast(ask ? msg.replace(RX, '') : msg, cls, 0); enterHint(ask); },
+    resume() { S.paused = null; $('#toast').style.display = 'none'; enterHint(false); },
     toast, describe: s => describe(s, S.r),
     get mini() { return mini; },   // pr: the Leaflet minimap (or null), for small markers
     get look() { return S.look; },           // current look offset in degrees (- left, + right)
     // --- additions (core v2) ---
     // centre-fix: metres the real road centre (swisstopo TLM, matches the aerial photo) lies RIGHT (+) of the route line at d; used to judge "keep right"
-    centreFix: (d, r = S.r) => { const F = CFX && r && CFX.fix[r.id]; if (!F) return 0; const i = d / CFX.step, k = Math.floor(i), a = F[Math.max(0, Math.min(F.length - 1, k))] || 0, b = F[Math.max(0, Math.min(F.length - 1, k + 1))] || 0;
+    centreFix: (d, r = S.r) => { if (r && r._line0) return 0;   /* centre shift: the line itself already lies on the real centre */ const F = CFX && r && CFX.fix[r.id]; if (!F) return 0; const i = d / CFX.step, k = Math.floor(i), a = F[Math.max(0, Math.min(F.length - 1, k))] || 0, b = F[Math.max(0, Math.min(F.length - 1, k + 1))] || 0;
       return Math.max(-3.5, Math.min(3.5, a + (b - a) * (i - k))); },
+    centreShift: (d, r = S.r) => shiftAt(r, d),   // metres the route line was moved to the RIGHT (+) at d to lie on the real road (0 = not moved); the original line is route._line0 with route._cum0
+    oneWayZones: (r = S.r) => { const f = rfOf(r); return f ? f.oneway : []; },   // [[d0, d1], …] one-way carriageway stretches of route r
+    oneWayAt: (d, r = S.r) => { const f = rfOf(r); return !!f && f.oneway.some(z => d >= z[0] && d <= z[1]); },
+    notNarrowAt: (d, r = S.r) => { const f = rfOf(r); return !!f && !!f.notNarrow && f.notNarrow.some(z => d >= z[0] && d <= z[1]); },   // checked on the aerial photo: a normal two-lane road, whatever the swisstopo class says
+    lanesAt: (d, r = S.r) => { const f = rfOf(r), z = f && f.multi.find(z => d >= z[0] && d <= z[1]); return z ? z[2] : 1; },   // lanes in the route's direction (1 unless mapped)
     laneAt: (d, r = S.r) => laneAt(r, d),          // metres right of the centreline where the car drives at d
     setLaneHook(fn) { if (typeof fn === 'function' && !laneHooks.includes(fn)) laneHooks.push(fn); },   // calming / narrow: fn(r, d, lane) -> lane, applied in the order added; keep it cheap, laneAt runs many times per frame
     setAdviceHook(fn) { adviceHook = typeof fn === 'function' ? fn : null; },   // narrow: fn(advice|null, route, d) -> advice|null (the coach's keep range on a narrow road)
@@ -548,7 +620,7 @@
     // terrain heights (m) for an array of Cartographics, like Cesium.sampleTerrainMostDetailed (fills .height, resolves to the same array) but
     // answered from the precomputed heights.json / the local cache; only unknown points are asked from the terrain server (persist = false: do not remember them)
     sampleHeights: (pos, persist) => sampleHeights(pos, persist), heightStats: { hit: 0, miss: 0 },
-    _dumpHeights: () => ({ routes: Object.fromEntries(R.filter(r => r._h).map(r => [r.id, { n: r.line.length, sig: lineSig(r), h: r._h.map(x => Math.round(x * 100) / 100), bridge: (r._bridge || []).map(b => b.map(x => Math.round(x * 10) / 10)) }])), pts: Object.fromEntries(HC) }),
+    _dumpHeights: () => ({ routes: Object.fromEntries(R.filter(r => r._h && !r._line0 /* per original vertex only */).map(r => [r.id, { n: r.line.length, sig: lineSig(r), h: r._h.map(x => Math.round(x * 100) / 100), bridge: (r._bridge || []).map(b => b.map(x => Math.round(x * 10) / 10)) }])), pts: Object.fromEntries(HC) }),
     _selectRoute: (k, d) => selectRoute(k, d), warming: false, bootLog: [], waitView,
     _step: dt => step(dt),   // weather: (tests) advance the learner's car on its rails by dt seconds
     async start() {
@@ -564,8 +636,9 @@
         finally { log.push({ name, at: Math.round(t - T0), ms: Math.round(performance.now() - t) }); try { performance.measure('boot:' + name, 'boot:' + name); } catch {} } };
       const breathe = () => new Promise(r => setTimeout(r, 0));   // let the browser paint / handle input between two init steps
       say(1, 'Opening Switzerland in 3D (swisstopo terrain, buildings, aerial imagery)…', 0.04);
-      const hf = loadHeightFile();
-      await timed('viewer', makeViewer); await hf;
+      const hf = loadHeightFile(), rf = loadRoadFacts();
+      await timed('viewer', makeViewer); await hf; await rf; await cfxP;
+      for (const r of R) shiftRoute(r);   // centre shift: EVERY route, before any module is set up, so a module that reads route.line itself (signs, traffic, life, narrow, telemetry) never sees a line change under it
       addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e => onKey(e, false));
       addEventListener('blur', () => { S.keys.w = S.keys.s = S.keys.left = S.keys.right = false; });   // bikes: + left / right
       initMouseLook(); initMini();
@@ -584,7 +657,7 @@
       });
       viewer.scene.postRender.addEventListener(() => { for (const fn of afterFns) try { fn(SIM) } catch (e) { console.error(e); } });
       say(2, 'Setting up signs, traffic, scenarios, cockpit…', 0.15);
-      const mods = Object.entries({ SETTINGS: window.SETTINGS, WEATHER: window.WEATHER, SIGNS: window.SIGNS, TRAFFIC: window.TRAFFIC, LIGHTS: window.LIGHTS /* lights: before life.js (it asks LIGHTS.exclFor) */, SCENARIOS: window.SCENARIOS, RBT: window.RBT /* rbt: roundabout traffic, after scenarios.js */, PRT: window.PRT /* pr: priorité de droite awareness + side traffic, after scenarios.js */, CALMING: window.CALMING /* calming: village-entry narrowings, after pr */, NARROW: window.NARROW /* narrow: roads too narrow for two cars, after calming (chains its lane / sideAdj hooks) */, LIFE: window.LIFE, AUDIO: window.AUDIO, VOICE_FR: window.VOICE_FR, EXAMINER: window.EXAMINER, CALMUI: window.CALMUI, COCKPIT: window.COCKPIT, FREEDRIVE: window.FREEDRIVE, SIGNALS: window.SIGNALS /* signals: */, BIKES: window.BIKES /* bikes: */, ROADWORKS: window.ROADWORKS /* roadworks: last, its panel block wraps the others */, PARKING: window.PARKING /* parking: */, SCNDRAW: window.SCNDRAW /* draw: scenario mode (draw your own route), map pop-out */ });
+      const mods = Object.entries({ SETTINGS: window.SETTINGS, WEATHER: window.WEATHER, SIGNS: window.SIGNS, TRAFFIC: window.TRAFFIC, LIGHTS: window.LIGHTS /* lights: before life.js (it asks LIGHTS.exclFor) */, SCENARIOS: window.SCENARIOS, RBT: window.RBT /* rbt: roundabout traffic, after scenarios.js */, PRT: window.PRT /* pr: priorité de droite awareness + side traffic, after scenarios.js */, LANES: window.LANES /* lanes: surveyed lanes; before calming / narrow so their lane hooks apply on top */, CALMING: window.CALMING /* calming: village-entry narrowings, after pr */, NARROW: window.NARROW /* narrow: roads too narrow for two cars, after calming (chains its lane / sideAdj hooks) */, LIFE: window.LIFE, AUDIO: window.AUDIO, VOICE_FR: window.VOICE_FR, EXAMINER: window.EXAMINER, CALMUI: window.CALMUI, COCKPIT: window.COCKPIT, FREEDRIVE: window.FREEDRIVE, SIGNALS: window.SIGNALS /* signals: */, BIKES: window.BIKES /* bikes: */, ROADWORKS: window.ROADWORKS /* roadworks: last, its panel block wraps the others */, PARKING: window.PARKING /* parking: */, SCNDRAW: window.SCNDRAW /* draw: scenario mode (draw your own route), map pop-out */ });
       for (let i = 0; i < mods.length; i++) { const [name, m] = mods[i]; if (!m || !m.init) continue;
         await timed('init:' + name, () => m.init(SIM)); say(2, 'Setting up signs, traffic, scenarios, cockpit…', 0.15 + 0.3 * (i + 1) / mods.length); await breathe(); }
       await timed('route', () => applyRoute(S.ri, 0)); booted = true;

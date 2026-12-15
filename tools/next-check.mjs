@@ -6,7 +6,7 @@
 //   aware     the traffic analysis for every route over the graph (same glue as main.js): counts, time, exceptions
 import { readFileSync } from 'node:fs';
 import { ROOT, loadRoutes, lv95 } from './next-bake-src.mjs';
-import { decodeTile, buildTile, expandGraph, prepRoad, TILE, FN } from '../3d/next/build.js';
+import { decodeTile, buildTile, expandGraph, prepRoad, roadY, TILE, FN } from '../3d/next/build.js';
 const root = ROOT.replace(/\/$/, ''), want = process.argv.slice(2), on = k => !want.length || want.includes(k);
 const G = expandGraph(JSON.parse(readFileSync(root + '/3d/next/graph.json'))), RH = JSON.parse(readFileSync(root + '/3d/next/routes-h.json'));
 const tileBuf = (a, b) => { const buf = readFileSync(`${root}/3d/next/tiles/${a}_${b}.bin`); return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength); };
@@ -17,14 +17,14 @@ if (on('seams')) {
   const T = new Map(), ms = [], tris = [];
   for (const [a, b] of G.tiles) { const t0 = performance.now(), o = buildTile(decodeTile(tileBuf(a, b)), i => G.roads[i]); ms.push(performance.now() - t0); tris.push(o.stats.tris);
     T.set(a + ',' + b, { pos: o.terrain.position, nrm: o.terrain.normal, stats: o.stats, hS: o.fn.hS, hRoad: o.fn.hRoad, surface: o.fn.surface, roads: o.roads.position.length / 9, bytes: Object.values(o).reduce((s, v) => s + (v && v.position ? Object.values(v).reduce((q, x) => q + x.byteLength, 0) : 0), 0) }); }
-  let worst = 0, worstN = 0, pairs = 0, wS = 0, wR = 0, where = '';
+  let worst = 0, worstN = 0, pairs = 0, wS = 0, wR = 0, where = '', whereR = '', nR = 0;
   for (const [a, b] of G.tiles) { const A = T.get(a + ',' + b), E = T.get((a + 1) + ',' + b), S = T.get(a + ',' + (b + 1));
     if (E) { pairs++; for (let j = 0; j < FN; j++) { const ka = (j * FN + FN - 1) * 3, kb = (j * FN) * 3, d = Math.abs(A.pos[ka + 1] - E.pos[kb + 1]); if (d > worst) { worst = d; where = `${a},${b} E j=${j}`; } worstN = Math.max(worstN, Math.abs(A.nrm[ka] - E.nrm[kb]) + Math.abs(A.nrm[ka + 2] - E.nrm[kb + 2]));
-        const x = (a + 1) * TILE, z = b * TILE + j * 2.5; wS = Math.max(wS, Math.abs(A.hS(x - .01, z) - E.hS(x + .01, z))); wR = Math.max(wR, Math.abs(A.hRoad(x - .01, z) - E.hRoad(x + .01, z))); } }
+        const x = (a + 1) * TILE, z = b * TILE + j * 2.5; wS = Math.max(wS, Math.abs(A.hS(x - .01, z) - E.hS(x + .01, z))); { const dR = Math.abs(A.hRoad(x - .01, z) - E.hRoad(x + .01, z)); if (dR > .15) nR++; if (dR > wR) { wR = dR; whereR = `${Math.round(x)},${Math.round(z)}`; } } } }
     if (S) { pairs++; for (let i = 0; i < FN; i++) { const ka = ((FN - 1) * FN + i) * 3, kb = i * 3, d = Math.abs(A.pos[ka + 1] - S.pos[kb + 1]); if (d > worst) { worst = d; where = `${a},${b} S i=${i}`; } worstN = Math.max(worstN, Math.abs(A.nrm[ka] - S.nrm[kb]) + Math.abs(A.nrm[ka + 2] - S.nrm[kb + 2]));
-        const x = a * TILE + i * 2.5, z = (b + 1) * TILE; wS = Math.max(wS, Math.abs(A.hS(x, z - .01) - S.hS(x, z + .01))); wR = Math.max(wR, Math.abs(A.hRoad(x, z - .01) - S.hRoad(x, z + .01))); } } }
+        const x = a * TILE + i * 2.5, z = (b + 1) * TILE; wS = Math.max(wS, Math.abs(A.hS(x, z - .01) - S.hS(x, z + .01))); { const dR = Math.abs(A.hRoad(x, z - .01) - S.hRoad(x, z + .01)); if (dR > .15) nR++; if (dR > wR) { wR = dR; whereR = `${Math.round(x)},${Math.round(z)}`; } } } } }
   ms.sort((a, b) => a - b); tris.sort((a, b) => a - b); const sum = a => a.reduce((s, v) => s + v, 0);
-  console.log(`tiles ${T.size}, neighbour pairs ${pairs}; shared terrain edge: max height difference ${worst.toExponential(2)} m (${where}), max normal difference ${worstN.toExponential(2)}; road surface across borders: hS ${wS.toFixed(4)} m, hRoad ${wR.toFixed(4)} m (2 cm apart)`);
+  console.log(`tiles ${T.size}, neighbour pairs ${pairs}; shared terrain edge: max height difference ${worst.toExponential(2)} m (${where}), max normal difference ${worstN.toExponential(2)}; road surface across borders: hS ${wS.toFixed(4)} m, hRoad ${wR.toFixed(4)} m at ${whereR}, ${nR} border points above 0.15 m (2 cm apart)`);
   console.log(`build ms (Node, one thread): median ${ms[ms.length >> 1].toFixed(0)}, p90 ${ms[ms.length * .9 | 0].toFixed(0)}, max ${ms[ms.length - 1].toFixed(0)}; triangles per tile: median ${tris[tris.length >> 1]}, max ${tris[tris.length - 1]}, total ${sum(tris)}`);
   console.log('totals', JSON.stringify([...T.values()].reduce((s, t) => ({ roads: s.roads + t.stats.roads, buildings: s.buildings + t.stats.buildings, trees: s.trees + t.stats.trees, lifted: (s.lifted || 0) + t.stats.lifted, MB: s.MB + t.bytes / 1048576 }), { roads: 0, buildings: 0, trees: 0, MB: 0 })));
 }
@@ -51,7 +51,7 @@ if (on('terrain')) {
   let nb = 0, poke = [], nr = 0, bury = [], hang = [];
   for (const [a, b] of G.tiles) { const t = buildTile(decodeTile(tileBuf(a, b)), i => G.roads[i], { meshes: false });
     for (const r of t.roads) { if (!r.drive) continue; for (const q of r.s) { if (q.x < a * TILE || q.x >= a * TILE + TILE || q.z < b * TILE || q.z >= b * TILE + TILE) continue; const hw = r.w / 2;
-      for (const o of [-hw * .8, 0, hw * .8]) { const x = q.x + q.nx * o, z = q.z + q.nz * o; if (x < a * TILE || x >= a * TILE + TILE || z < b * TILE || z >= b * TILE + TILE) continue; const y = (q.ab === undefined ? t.fn.hS(x, z) + q.yo : q.ab) + .07, g = t.fn.hAt(x, z);
+      for (const o of [-hw * .8, 0, hw * .8]) { const x = q.x + q.nx * o, z = q.z + q.nz * o; if (x < a * TILE || x >= a * TILE + TILE || z < b * TILE || z >= b * TILE + TILE) continue; const y = (q.ab === undefined ? roadY(t.fn.hS, q, x, z) + q.yo : q.ab) + .07, g = t.fn.hAt(x, z);
         if (r.struct === 1) { nb++; if (g > y + .02) poke.push([(g - y).toFixed(2), Math.round(x), Math.round(z), r.id]); }
         else { nr++; if (g > y + .02) bury.push([(g - y).toFixed(2), Math.round(x), Math.round(z), r.id, r.k]); else if (g < y - .6) hang.push([(y - g).toFixed(2), Math.round(x), Math.round(z), r.id, r.k]); } } } } }
   const top = L => L.sort((p, q) => q[0] - p[0]).slice(0, 8).map(x => x.join(' ')).join(' | ');

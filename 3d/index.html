@@ -20,9 +20,9 @@
   #cesium { position: absolute; inset: 0; }
   .cesium-viewer-bottom { display: none; }
   .hud { position: absolute; z-index: 10; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
-  #top { top: 12px; left: 50%; transform: translateX(-50%); padding: 8px 14px; min-width: 380px; max-width: 640px; }
+  #top { bottom: 14px; left: 50%; transform: translateX(-50%); padding: 6px 14px; max-width: min(640px, 60vw); }   /* next direction: one line at the bottom centre (at the top it sat behind the rear-view mirror) */
   #top.soon { border-color: var(--sev2); } #top.now { border-color: var(--sev3); }
-  #mrow { display: flex; gap: 12px; align-items: center; } #mIc { font-size: 28px; } #mDist { font-size: 20px; font-weight: 800; white-space: nowrap; } #mTxt { font-weight: 600; font-size: 15px; }
+  #mrow { display: flex; gap: 12px; align-items: center; } #mIc { font-size: 28px; } #mDist { font-size: 20px; font-weight: 800; white-space: nowrap; } #mTxt { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #pills { top: 12px; left: 12px; display: flex; gap: 4px; padding: 6px; }
   #pills button, .btn { font: inherit; font-weight: 700; color: var(--text); background: #1f232c; border: 1px solid var(--line); border-radius: 8px; height: 30px; min-width: 30px; cursor: pointer; }
   #pills button.on { background: var(--accent); border-color: var(--accent); }
@@ -30,7 +30,7 @@
   #spd { font-size: 40px; font-weight: 800; line-height: 1; min-width: 70px; text-align: right; } #spd small { font-size: 12px; color: var(--muted); display: block; text-align: right; font-weight: 600; }
   #spd.over { color: var(--sev3); }
   #lim { width: 56px; height: 56px; border-radius: 50%; background: #fff; border: 7px solid #e3141b; color: #111; font: 800 21px/42px system-ui; text-align: center; box-sizing: border-box; }
-  #coach { left: 50%; transform: translateX(-50%); bottom: 12px; padding: 8px 12px; display: none; gap: 12px; align-items: center; max-width: 620px; border-left: 4px solid var(--accent); }
+  #coach { left: 50%; transform: translateX(-50%); bottom: 66px; padding: 8px 12px; display: none; gap: 12px; align-items: center; max-width: 620px; border-left: 4px solid var(--accent); }
   #coach.s2 { border-left-color: var(--sev2); } #coach.s3 { border-left-color: var(--sev3); } #coach.quiet { opacity: .8; }
   #coach .ck b { display: block; font-size: 20px; white-space: nowrap; } #coach .ck small { color: var(--muted); font-size: 10px; }
   #cDo { font-weight: 600; } #cLook { font-size: 13px; color: #c9d1dc; } #cAoi { font-size: 12px; color: #ffc861; } #cLook:empty, #cAoi:empty { display: none; }
@@ -95,7 +95,8 @@
 <script src="lights.js"></script>
 <script src="scenarios.js"></script>
 <script src="rbtraffic.js"></script><!-- rbt: vehicles on the roundabouts -->
-<script src="prtraffic.js"></script><!-- pr: priorité de droite awareness + side-road traffic -->
+<script src="prtraffic.js"></script>
+<script src="lanes.js"></script><!-- lanes: surveyed lane layouts (3d/lanes.json), lane choice before junctions, solid lines, hatching --><!-- pr: priorité de droite awareness + side-road traffic -->
 <script src="calming.js"></script><!-- calming: village-entry narrowings / islands (calming.json; ?calming=routeId:d drill) -->
 <script src="narrow.js"></script><!-- narrow: roads too narrow for two cars (narrow.json; ?narrow=routeId:d drill) -->
 <script src="signals.js"></script>
@@ -108,6 +109,7 @@
 <script src="cockpit.js"></script>
 <script src="freedrive.js"></script>
 <script src="parking.js"></script>
+<script src="tcs-start.js"></script><!-- tcs: start parked in a real bay of the Centre TCS, 30 road to the STOP (3d/tcs-centre.json; ?tcsstart=0 = off) -->
 <script src="drill.js"></script><!-- junction drill from ../junctions.html -->
 <script src="village-drill.js"></script><!-- village drill: every entry → exit of a village (villages.json; ../villages.html; Shift+V) -->
 <script src="telemetry.js"></script><!-- telemetry: drive recorder (10 Hz state + events + small video) for replay.html -->

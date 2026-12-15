@@ -251,7 +251,8 @@
     const from = clamp(p.from ?? 0, 0, len), to = clamp(p.to ?? len, 0, len), dir = to >= from ? 1 : -1, side = p.side ?? (dir > 0 ? 1.6 : -1.6);
     const L = Math.max(0.5, Math.abs(to - from)), k = Math.max(1, Math.ceil(L / 4)), ds = [];
     const adj = T.sideAdj;   // calming: route paths swerve round village-entry narrowings / islands (calming.js), computed once per path
-    for (let j = 0; j <= k; j++) { const d = from + dir * L * j / k; routeXY(r, d, adj ? adj(r, d, side, dir) : side, tmp4); xs.push(tmp4[0]); ys.push(tmp4[1]); ds.push(d); }
+    const LN = window.LANES && LANES.trafficSide, pick = p.pick ?? Math.random();   // lanes: where the lanes are surveyed (lanes.js) a vehicle drives in a real lane (`side` stays its nominal lane); pick = which of several oncoming lanes, one choice per path
+    for (let j = 0; j <= k; j++) { const d = from + dir * L * j / k; let sd = LN ? LN(r, d, side, dir, pick) : side; if (adj) sd = adj(r, d, sd, dir); routeXY(r, d, sd, tmp4); xs.push(tmp4[0]); ys.push(tmp4[1]); ds.push(d); }
     const P = finishPath(xs, ys, { route: r, from, dir, side });
     if (followLimits) { P.lim = new Float32Array(P.n); for (let i = 0; i < P.n; i++) P.lim[i] = (SIM.limitAt(ds[i], r) || 50) / 3.6;
       for (let i = P.n - 2; i >= 0; i--) P.lim[i] = Math.min(P.lim[i], Math.sqrt(P.lim[i + 1] ** 2 + 2 * 1.2 * (P.cum[i + 1] - P.cum[i]))); }
@@ -289,16 +290,16 @@
     for (let q = 0; q < actors.length; q++) { const a = actors[q], ok = !a.removed && !a.blocked && a.model && a.model.show && a.h != null && a.kind !== 'ped' && a.kind !== 'bike';
       const sig = ok ? a._sig() : null; a.sigNow = sig;
       if (!sig) { if (a.ind && a.ind[0].show) for (const b of a.ind) b.show = false; continue; }
-      if (!a.ind) a.ind = [0, 1].map(() => lampBB.add({ image: lampImg, width: 18, height: 18, show: false, scaleByDistance: new C.NearFarScalar(4, 2.4, 150, 0.6), eyeOffset: new C.Cartesian3(0, 0, -0.4) }));
+      if (!a.ind) a.ind = [0, 1].map(() => lampBB.add({ image: lampImg, width: 1, height: 1, sizeInMeters: true, show: false, eyeOffset: new C.Cartesian3(0, 0, -0.4) }));
       const on = ((lampT + a.id * 0.13) % 0.72) < 0.4; for (const b of a.ind) b.show = on; if (!on) continue;
       const sg = sig === 'left' ? -1 : 1, rx = a.hy * sg, ry = -a.hx * sg, w = a.hw + 0.04, up = (LAMP_Y[a.defName] || 0.7) * (a.scale || 1);
       for (let j = 0; j < 2; j++) { const f = (j ? -1 : 1) * (a.hl - 0.12), x = a.x + a.hx * f + rx * w, y = a.y + a.hy * f + ry * w;
-        a.ind[j].position = C.Cartesian3.fromDegrees(ORG[0] + x / KX, ORG[1] + y / KY, a.h + up); a.ind[j].scale = k; } } }
+        a.ind[j].position = C.Cartesian3.fromDegrees(ORG[0] + x / KX, ORG[1] + y / KY, a.h + up); a.ind[j].scale = 0.2 * k * Math.max(1, C.Cartesian3.distance(viewer.camera.positionWC, a.ind[j].position) / 60); } } }   // lamp diameter in metres (a 1 m billboard: Cesium rounds width / height to whole numbers)
 
   // ------------------------------------------------------------------ learner as an obstacle
   const LRN = { lane: 1.6, x: 0, y: 0, hx: 0, hy: 1, v: 0, hl: 2.3, hw: 0.9, d: 0, ok: false };
   function updateLearner() { const r = SIM.route; if (!r) { LRN.ok = false; return; }
-    LRN.lane = (SIM.laneAt ? SIM.laneAt(SIM.d) : 1.6) + (SIM.state.lateral || 0) /* bikes: the learner's sideways offset on rails (overtaking) */; routeXY(r, SIM.d + 0.4, LRN.lane, tmp4); LRN.x = tmp4[0]; LRN.y = tmp4[1]; LRN.hx = tmp4[2]; LRN.hy = tmp4[3]; LRN.v = SIM.v; LRN.d = SIM.d;
+    LRN.lane = (SIM.laneAt ? SIM.laneAt(SIM.d) : 1.6) + (SIM.state.lateral || 0) /* bikes: the learner's sideways offset on rails (overtaking) */; LRN.nom = LRN.lane - (window.LANES && LANES.laneDelta ? LANES.laneDelta(r, SIM.d) : 0) /* lanes: the same in the nominal frame of the vehicles' P.side (a surveyed lane moves both the learner and the cars in it) */; routeXY(r, SIM.d + 0.4, LRN.lane, tmp4); LRN.x = tmp4[0]; LRN.y = tmp4[1]; LRN.hx = tmp4[2]; LRN.hy = tmp4[3]; LRN.v = SIM.v; LRN.d = SIM.d;
     { const F = window.FREEDRIVE, c = F && F.active && F.pose; if (c && c.lon) { const h = c.h * rad; LRN.x = X(c.lon); LRN.y = Y(c.lat); LRN.hx = Math.sin(h); LRN.hy = Math.cos(h); LRN.v = Math.abs(c.v); } }   /* free steering: other road users see the real car (kerb, junction mouth, reversing), not the lane centre */ LRN.ok = SIM.state.mode === 'drive' && !(window.PARKING && PARKING.offLane) /* parking: parked at the kerb / in a bay = not an obstacle in the lane */; }
 
   // ------------------------------------------------------------------ actors
@@ -465,7 +466,7 @@
         // bikes: a cyclist from bikes.js rides at the right edge of the learner's lane: it blocks until the learner has moved out so far that
         // at least 0.5 m of air is left between car and bicycle (centres >= 1.7 m apart); from there the learner may pass (bikes.js judges the 1.5 m)
         if (a.tag === 'bikes') { const F = window.FREEDRIVE, ls = F && F.active ? F.offset : LRN.lane; if (P.side - ls >= a.hw + LRN.hw + 0.5) continue; }
-        else if (Math.abs(P.side - LRN.lane) > 1.5) continue;   // other lane / parked at the kerb
+        else if (Math.abs(P.side - LRN.nom) > 1.5) continue;   // other lane / parked at the kerb
         g = a.d - LRN.d; if (g < -0.5 || g > 90) continue; g -= a.hl + 2.9; }
       else { const dx = a.x - LRN.x, dy = a.y - LRN.y, f = dx * LRN.hx + dy * LRN.hy, l = dx * LRN.hy - dy * LRN.hx;
         if (f < 0 || f > 25 || Math.abs(l) > a.hw + 0.6) continue; const cosd = a.hx * LRN.hx + a.hy * LRN.hy; g = f - (Math.abs(cosd) > 0.5 ? a.hl : a.hw) - 2.5; }
@@ -477,7 +478,8 @@
       const now = performance.now();
       // the car ahead is stopped or crawling: the "2 seconds" rule is meaningless there; the mistake is braking too late
       if (hard && leadV < 2.5 && now - lastWarn > 12000) { lastWarn = now; SIM.toast(`⚠ Brake earlier: the vehicle ahead is ${leadV < 0.3 ? 'stopped' : 'crawling'}. Slow down in good time and stop about 2 m behind it`, '', 2600); }
-      else if (hard && now - lastWarn > 12000) { lastWarn = now; SIM.toast(`Too close: keep ${window.WEATHER ? WEATHER.follow : 2} seconds behind the vehicle ahead${window.WEATHER && WEATHER.wet ? ' on a wet road' : ''}`, 's3', 2200);   /* weather: 3 s in rain */ } }
+      // below 30 km/h (a queue, a village crawl) a time gap of 2-3 s is not the rule that matters: no fault there, contact is judged as a crash
+      else if (hard && SIM.v > 30 / 3.6 && now - lastWarn > 12000) { lastWarn = now; SIM.toast(`Too close: keep ${window.WEATHER ? WEATHER.follow : 2} seconds behind the vehicle ahead${window.WEATHER && WEATHER.wet ? ' on a wet road' : ''}`, 's3', 2200);   /* weather: 3 s in rain */ } }
   }
 
   // ------------------------------------------------------------------ ambient traffic
@@ -513,6 +515,7 @@
         mw.push([s.d + 150, st[j].d - 60]); noOnc.push([a0 - 20, b0 + 20]); } }
     for (const l of r.labels || []) if (l.kind === 'roundabout') noOnc.push([l.d - 28, l.d + 32]);
     noOnc.push([-50, 25], [len - 25, len + 50]);
+    if (SIM.oneWayZones) for (const z of SIM.oneWayZones(r)) noOnc.push([z[0] - 8, z[1] + 8]);   // one-way carriageway (divided road, ramp): the oncoming traffic is on the OTHER carriageway, not in a lane beside the learner
     if (window.CALMING && CALMING.noOnc) try { for (const z of CALMING.noOnc(r)) noOnc.push(z); } catch (e) { console.error(e); }   // calming: no ambient oncoming car through a one-lane narrowing (calming.js sends its own)
     // parked cars: deterministic spots in built-up (<= 50) stretches, away from junctions and bends
     let seed = 7 + (r.line.length * 131) % 1000; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -546,7 +549,7 @@
     for (const a of actors) {
       if (a.tag !== 'ambient' || a.removed || a.static || a.kind === 'ped' || a.kind === 'bike') continue;
       if (a._rwHold || a._lgHold /* lights: waiting at a red traffic light */) { a._stuckT = 0; continue; }   // roadworks: waiting at a temporary light / flagman is not a deadlock
-      const ahead = a.d != null ? a.d - d : null, blocking = ahead != null && ahead > 0 && ahead < 60 && a.P && a.P.route === r && a.P.dir > 0 && Math.abs((a.P.side ?? 1.6) - LRN.lane) < 1.5 && !a.pk;
+      const ahead = a.d != null ? a.d - d : null, blocking = ahead != null && ahead > 0 && ahead < 60 && a.P && a.P.route === r && a.P.dir > 0 && Math.abs((a.P.side ?? 1.6) - LRN.nom) < 1.5 && !a.pk;
       if (blocking && (a.v || 0) < 0.3) a._stuckT = (a._stuckT || 0) + dt; else a._stuckT = 0;
       if (a._stuckT > 8 && !a._nudged) { a._nudged = true; AMB.tOnc = Math.max(AMB.tOnc, 8); try { a.go(); } catch (e) {} }
       if (a._stuckT > 18) { if (AMB.lead === a) AMB.lead = null; a.remove(); }
@@ -628,7 +631,7 @@
     AMB.tFol -= dt;
     if (DN.fol && AMB.tFol <= 0 && room) { AMB.tFol = rnd(5, 14); let have = 0, back = 0; for (const a of actors) if (a.fol && !a.removed) { have++; back = Math.max(back, d - a.d); }
       if (have < DN.fol && v > 4 && d > 130 && d < Z.len - 200) { const from = d - Math.max(rnd(70, 95), back + rnd(18, 30));
-        if (from > 20 && !actors.some(a => !a.removed && a.solid && a.P.route === r && a.P.dir > 0 && Math.abs(a.d - from) < 14)) { const a = ambSpawn(Math.random() < 0.8 ? 'car' : 'van', from, Z.len - 15, SIM.laneAt ? Math.max(1.0, SIM.laneAt(d)) : 1.6, { f: 1.08 }); a._v = Math.max(v, 5); a.fol = true; } } }
+        if (from > 20 && !actors.some(a => !a.removed && a.solid && a.P.route === r && a.P.dir > 0 && Math.abs(a.d - from) < 14)) { const a = ambSpawn(Math.random() < 0.8 ? 'car' : 'van', from, Z.len - 15, SIM.laneAt ? Math.max(1.0, SIM.laneAt(d) - (window.LANES && LANES.laneDelta ? LANES.laneDelta(r, d) : 0) /* lanes: nominal lane, the survey puts the car in the real one */) : 1.6, { f: 1.08 }); a._v = Math.max(v, 5); a.fol = true; } } }
     // a cyclist ahead at the right edge of the lane (to be passed with room)
     AMB.tBike -= dt;
     if (DN.bike && !window.BIKES /* bikes: bikes.js owns the cyclists ahead (to be overtaken) at every traffic level */ && AMB.tBike <= 0 && room && !inMw && lim <= 60 && v > 4) { AMB.tBike = rnd(50, 110) / DN.bike; const from = d + rnd(170, 240), to = Math.min(Z.len - 30, from + rnd(250, 500));

@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const COL = { yield: '#ff5d5d', yields: '#3ddc84', equal: '#ffc247', none: '#8792a2', me: '#4da3ff' };
-const DOT = f => f.type === 'junction' ? (f.arms && f.arms.some(a => a.role === 'yield') ? COL.yield : f.sub === 'pr' || f.sub === 'main?' ? '#ff9f43' : COL.yields) : f.type === 'roundabout' ? '#4da3ff' : f.type === 'crossing' ? '#f2c200' : f.type === 'limit' || f.type === 'zone' || f.type === 'town' ? '#ffffff' : f.type === 'note' ? '#c9a6ff' : f.type === 'school' || f.type === 'bus' ? '#ff9f43' : '#9fb0c6';
+const COL = { yield: '#ff5d5d', yields: '#3ddc84', equal: '#ffc247', none: '#8792a2', me: '#4da3ff', unclear: '#b79cff' };   // unclear: the inventory's neutral verdict (priority not settled: nobody is told to give way)
+const DOT = f => f.type === 'junction' ? (f.arms && f.arms.some(a => a.role === 'yield') ? COL.yield : f.sub === 'unclear' ? COL.unclear : f.sub === 'pr' || f.sub === 'main?' ? '#ff9f43' : COL.yields) : f.type === 'roundabout' ? '#4da3ff' : f.type === 'crossing' ? '#f2c200' : f.type === 'limit' || f.type === 'zone' || f.type === 'town' ? '#ffffff' : f.type === 'note' ? '#c9a6ff' : f.type === 'school' || f.type === 'bus' ? '#ff9f43' : '#9fb0c6';
 const SRC = f => f.src === 'verified' ? ['verified on Street View', 'ok'] : f.src === 'osm' ? ['mapped (OpenStreetMap)', 'ok'] : f.src === 'route inventory' ? ['route inventory + map', f.conf >= .7 ? 'ok' : 'warn'] : /inferred|width|geometry|heights/.test(f.src) ? ['worked out from the map', 'warn'] : [f.src, ''];
-const SHORT = f => f.type === 'junction' ? ({ pr: 'Priorité de droite', 'main?': 'Priority unclear', exit: 'Give way (exit)', minor: 'Side access', main: 'Priority road', signals: 'Lights', signed: f.meIn && f.meIn.sign === 'stop' ? 'STOP' : f.meIn && f.meIn.sign ? 'Cédez le passage' : f.arms && f.arms.some(a => a.sign === 'stop') ? 'They have STOP' : 'They give way' }[f.sub] || 'Junction')
+const SHORT = f => f.type === 'junction' ? ({ pr: f.arms && f.invStatus === 'pr_left' ? 'Priorité de droite (rien à droite)' : 'Priorité de droite', unclear: 'Priority not settled', 'main?': 'Priority unclear', exit: 'Give way (exit)', minor: 'Side access', main: 'Priority road', signals: 'Lights', signed: f.meIn && f.meIn.sign === 'stop' ? 'STOP' : f.meIn && f.meIn.sign ? 'Cédez le passage' : f.arms && f.arms.some(a => a.sign === 'stop') ? 'They have STOP' : 'They give way' }[f.sub] || 'Junction')
   : f.type === 'roundabout' ? (f.exit ? `Giratoire · exit ${f.exit}` : 'Giratoire') : f.type === 'crossing' ? (f.sub === 'unmarked' ? 'Crossing point' : 'Passage piétons') : f.type === 'limit' ? (f.v === 30 ? 'Zone 30' : f.v + ' km/h') : f.type === 'bus' ? 'Arrêt de bus' : f.type === 'school' ? 'Children' : f.type === 'note' ? f.title.slice(0, 30) + (f.title.length > 30 ? '…' : '') : f.title.split(/[:,(]/)[0].slice(0, 28);
 
 function diagram(f) {   // top-down: I arrive from the bottom
@@ -18,14 +18,14 @@ function diagram(f) {   // top-down: I arrive from the bottom
     o += `<circle cx="${c}" cy="${c}" r="${R}" fill="none" stroke="${COL.yield}" stroke-width="12"/><circle cx="${c}" cy="${c}" r="${R - 9}" fill="#3c5a34"/>`;
     o += `<path d="M ${c + R} ${c} A ${R} ${R} 0 0 0 ${c} ${c - R}" fill="none" stroke="#fff" stroke-width="1.6" marker-end="url(#ah)"/><defs><marker id="ah" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L6 3 L0 6z" fill="#fff"/></marker></defs>`;
     return o + '</svg>'; }
-  const arms = f.arms || []; for (const a of arms) { if (a === f.meIn) continue; o += arm(a.relIn, a.role === 'yield' ? COL.yield : a.role === 'yields' ? COL.yields : a.role === 'equal' ? COL.equal : COL.none, 14); }
+  const arms = f.arms || []; for (const a of arms) { if (a === f.meIn) continue; o += arm(a.relIn, a.role === 'yield' ? COL.yield : a.role === 'yields' ? COL.yields : a.role === 'equal' ? COL.equal : a.role === 'unclear' ? COL.unclear : COL.none, 14); }
   o += arm(180, COL.me, 14); o += `<circle cx="${c}" cy="${c}" r="9" fill="#56606f"/>`;
   for (const a of arms) if (a.sign) o += signAt(a === f.meIn ? 180 : a.relIn, a.sign);
   if (f.meOut) { const e = P(f.meOut.relIn, L - 6), s0 = P(180, L - 2); o += `<defs><marker id="ah" viewBox="0 0 6 6" refX="4" refY="3" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0 L6 3 L0 6z" fill="#fff"/></marker></defs><path d="M ${s0[0]} ${s0[1]} Q ${c} ${c} ${e[0].toFixed(1)} ${e[1].toFixed(1)}" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" marker-end="url(#ah)"/>`; }
   return o + '</svg>'; }
 
 export function makeAwareUI({ AW, B, path, scene, camera, jump, key = 'a' }) {
-  const $ = id => document.getElementById(id), panel = $('aware'), labels = $('labels'); let on = true, showAll = false, lastKey = '', lastList = '';
+  const $ = id => document.getElementById(id), panel = $('aware'), labels = $('labels'); let on = false, showAll = false, lastKey = '', lastList = '';   // the panel starts closed: F2 (or its button) opens it
   let route = AW.route, offRoute = [];
   const inventory = () => { const n = AW.features.length, c = AW.counts, sum = k => Object.entries(c).filter(([x]) => x.startsWith(k)).reduce((a, [, v]) => a + v, 0); $('awInv').innerHTML = `<b>${n}</b> traffic facts read from the map here: ${sum('junction')} junctions (${c['junction:pr'] || 0} priorité de droite, ${c['junction:signed'] || 0} signed, ${c['junction:minor'] || 0} private/access exits), ${sum('roundabout')} roundabouts, ${c.crossing || 0} crossings, ${AW.signs.length} signs placed, ${c.bus || 0} bus stops, ${c.school || 0} schools.`; };
   // ---- coloured arms on the road, built once per junction ---------------------------------------------------------
@@ -49,7 +49,7 @@ export function makeAwareUI({ AW, B, path, scene, camera, jump, key = 'a' }) {
   $('awAll').onclick = () => { showAll = !showAll; $('awAll').textContent = showAll ? 'Show next only' : `All ${route.length} on this route`; lastList = ''; };
   $('awList').onclick = e => { const li = e.target.closest('[data-s]'); if (li) jump(Math.max(2, +li.dataset.s - 28)); };
   const setOn = x => { on = x; $('awBtn').classList.toggle('on', on); document.body.classList.toggle('noaware', !on); if (!on) for (const g of overlay.values()) g.visible = false; };
-  $('awBtn').onclick = () => setOn(!on); addEventListener('keydown', e => { if (e.key === key) setOn(!on); });
+  $('awBtn').onclick = () => setOn(!on); addEventListener('keydown', e => { if (e.key === key) setOn(!on); }); setOn(on);
 
   function update(s, cam, carPos) { if (!on || document.body.classList.contains('noui')) { for (const g of overlay.values()) g.visible = false; return; }
     // --- panel ---
@@ -58,7 +58,7 @@ export function makeAwareUI({ AW, B, path, scene, camera, jump, key = 'a' }) {
     const ahead = route.filter(f => (f.sEnd || f.s) > s - 7), main = ahead.find(f => f.pri === 1 && f.s - s < 130 && (f.s > s - 1 || f.type === 'junction' || f.type === 'roundabout')) || ahead.find(f => f.pri <= 2 && f.type !== 'note' && f.s - s < 170) || ahead.find(f => f.pri <= 2);
     const key = main ? main.id : -1; if (key !== lastKey) { lastKey = key; const st = main ? SRC(main) : null;
       $('awMain').innerHTML = main ? `<div class="awT"><i style="background:${DOT(main)}"></i><div><b>${esc(main.title)}</b>${main.fr || main.name ? `<span>${esc([main.fr, main.name].filter(Boolean).join(' · '))}</span>` : ''}</div><em id="awD"></em></div>
-        ${main.type === 'junction' || main.type === 'roundabout' ? `<div class="awDia">${diagram(main)}<ul><li><i style="background:${COL.me}"></i>your path</li><li><i style="background:${COL.yield}"></i>you give way</li><li><i style="background:${COL.yields}"></i>gives way to you</li><li><i style="background:${COL.equal}"></i>oncoming</li></ul></div>` : ''}
+        ${main.type === 'junction' || main.type === 'roundabout' ? `<div class="awDia">${diagram(main)}<ul><li><i style="background:${COL.me}"></i>your path</li><li><i style="background:${COL.yield}"></i>you give way</li><li><i style="background:${COL.yields}"></i>gives way to you</li><li><i style="background:${COL.equal}"></i>oncoming</li>${main.arms && main.arms.some(a => a.role === 'unclear') ? `<li><i style="background:${COL.unclear}"></i>not settled: look</li>` : ''}</ul></div>` : ''}
         <p>${esc(main.rule || '')}</p>${main.why && main.why.length ? `<details><summary>Why I think so</summary><ul class="why">${main.why.slice(0, 6).map(w => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}
         <div class="awS"><span class="${st[1]}">${esc(st[0])}</span><span>confidence ${Math.round(main.conf * 100)} %</span></div>` : '<p>No further situations on this stretch.</p>'; }
     const dEl = $('awD'); if (dEl && main) { const d = main.s - s; dEl.textContent = d > 4 ? Math.round(d / 5) * 5 + ' m' : 'now'; }

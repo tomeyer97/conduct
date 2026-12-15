@@ -2,7 +2,7 @@
 // for ALL routes. Placements are computed at load from the routes' turns / speed lists / labels and the OSM crossing, give-way and
 // stop nodes (../data/osm-nodes.json). Town names come from signs-towns.json (cached Nominatim lookups; nothing is looked up at runtime).
 (() => {
-  const CELL = 256, COLS = 8, PAD = 6;
+  const CELL = 256, COLS = 8, PAD = 20;   // PAD: transparent gutter round every face, wide enough that the mipmaps of one face never pick up its neighbour
   const RED = '#d8141b', BLUE = '#1d4f9c', YEL = '#ffcc00', GREEN = '#0b7a3b';
   const FONT = 'Arial, "Helvetica Neue", Helvetica, sans-serif';
 
@@ -89,7 +89,8 @@
   const offset = (p, h, side, fwd = 0) => { const e = rad(h + 90), f = rad(h), dx = Math.sin(e) * side + Math.sin(f) * fwd, dy = Math.cos(e) * side + Math.cos(f) * fwd; return [p[0] + dx / (111320 * Math.cos(rad(p[1]))), p[1] + dy / 110540]; };
   function place(ROUTES, osm, towns) {
     const geo = new Map();   // own cumulative distances (never touch the route objects: core.js owns them)
-    const G = r => { let g = geo.get(r); if (!g) { const cum = [0]; for (let i = 1; i < r.line.length; i++) cum.push(cum[i - 1] + dist(r.line[i - 1], r.line[i])); geo.set(r, g = { cum, len: cum[cum.length - 1] }); } return g; };
+    const G = r => { let g = geo.get(r); if (!g) { let cum = r._cumS && r._cumS.length === r.line.length ? r._cumS : null;   // a route moved onto the real road centre (core.js shiftRoute) keeps the distances of its ORIGINAL line: use those, or d drifts by metres
+        if (!cum) { cum = [0]; for (let i = 1; i < r.line.length; i++) cum.push(cum[i - 1] + dist(r.line[i - 1], r.line[i])); } geo.set(r, g = { cum, len: cum[cum.length - 1] }); } return g; };
     const pointAt = (r, d) => { const { cum: c, len } = G(r), L = r.line; d = Math.max(0, Math.min(d, len)); let lo = 0, hi = c.length - 1; while (lo < hi - 1) { const m = (lo + hi) >> 1; if (c[m] <= d) lo = m; else hi = m; }
       const t = (d - c[lo]) / ((c[hi] - c[lo]) || 1); return [L[lo][0] + (L[hi][0] - L[lo][0]) * t, L[lo][1] + (L[hi][1] - L[lo][1]) * t]; };
     const headIn = (r, d) => bearing(pointAt(r, Math.max(0, d - 12)), pointAt(r, Math.max(12, d)));   // direction a driver arriving at d faces
@@ -211,15 +212,15 @@
 
       // ---- texture atlas: one cell per distinct sign face, each drawn once ----
       const keys = ['_grey', ...new Set(data.signs.flatMap(s => s.plates))], rows = Math.ceil(keys.length / COLS);
-      const cv = document.createElement('canvas'); cv.width = CELL * COLS; cv.height = CELL * rows; const g = cv.getContext('2d');
+      const cv = document.createElement('canvas'); cv.width = CELL * COLS; cv.height = 2 ** Math.ceil(Math.log2(CELL * rows)); const g = cv.getContext('2d');   // power-of-two atlas: clean mipmaps, cells stay aligned on every level
       const cell = {}; this.atlas = cv;
       keys.forEach((k, i) => { const x = (i % COLS) * CELL, y = Math.floor(i / COLS) * CELL; g.save(); g.translate(x + PAD, y + PAD); g.scale((CELL - 2 * PAD) / 100, (CELL - 2 * PAD) / 100);
-        if (k === '_grey') { g.fillStyle = '#8d9399'; g.fillRect(-3, -3, 106, 106); cell[k] = { def: null }; }
+        if (k === '_grey') { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#8d9399'; g.fillRect(x, y, CELL, CELL); cell[k] = { def: null }; }
         else { const def = signFor(k), a = def.w / def.h, W = a > 1 ? 100 * a : 100, H = a > 1 ? 100 : 100 / a;
           g.scale(100 / W, 100 / H); g.beginPath(); g.rect(0, 0, W, H); g.clip(); def.draw(g, W, H); cell[k] = { def }; }
         g.restore();
         const u0 = (x + PAD) / cv.width, u1 = (x + CELL - PAD) / cv.width, v1 = 1 - (y + PAD) / cv.height, v0 = 1 - (y + CELL - PAD) / cv.height;
-        Object.assign(cell[k], { u0, u1, v0, v1 }); });
+        Object.assign(cell[k], k === '_grey' ? { u0: (u0 + u1) / 2, u1: (u0 + u1) / 2, v0: (v0 + v1) / 2, v1: (v0 + v1) / 2 } : { u0, u1, v0, v1 }); });   // grey: one texel in the middle of its cell (no edge to blur)
 
       // ---- heights of all poles (one terrain query) ----
       const carto = data.signs.map(s => C.Cartographic.fromDegrees(s.p[0], s.p[1]));
@@ -227,8 +228,10 @@
       catch (e) { console.warn('signs: terrain sampling failed, using globe heights', e); }
 
       // ---- one mesh for all signs: textured quads (front = face, back = grey), poles = crossed grey quads ----
-      const pos = [], st = [], idx = []; let n = 0;
-      const quad = (bl, br, tr, tl, c, flipU) => { for (const p of [bl, br, tr, tl]) pos.push(p.x, p.y, p.z);
+      // nrm: for pole vertices the unit vector pointing sideways out of the pole (the vertex shader widens thin poles along it), zero for plates
+      const pos = [], st = [], nrm = [], idx = []; let n = 0;
+      const quad = (bl, br, tr, tl, c, flipU, ax) => { for (const p of [bl, br, tr, tl]) pos.push(p.x, p.y, p.z);
+        for (const sg of [-1, 1, 1, -1]) { if (ax) nrm.push(ax.x * sg, ax.y * sg, ax.z * sg); else nrm.push(0, 0, 0); }
         const [ua, ub] = flipU ? [c.u1, c.u0] : [c.u0, c.u1]; st.push(ua, c.v0, ub, c.v0, ub, c.v1, ua, c.v1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; };
       const sc = new C.Cartesian3(), mk = (o, R, U, r, u) => { const p = C.Cartesian3.clone(o); C.Cartesian3.add(p, C.Cartesian3.multiplyByScalar(R, r, sc), p); C.Cartesian3.add(p, C.Cartesian3.multiplyByScalar(U, u, sc), p); return p; };
       data.signs.forEach((s, i) => {
@@ -241,8 +244,8 @@
         const defs = s.plates.map(k => cell[k]), total = defs.reduce((t, c) => t + c.def.h + 0.05, 0), big = defs.some(c => c.def.w > 1.2);
         let top = (big ? 1.5 : 1.9) + total;
         const gc = cell._grey, pw = 0.035;   // pole
-        quad(mk(o, R, U, -pw, -0.3), mk(o, R, U, pw, -0.3), mk(o, R, U, pw, top - 0.05), mk(o, R, U, -pw, top - 0.05), gc);
-        quad(mk(o, F, U, -pw, -0.3), mk(o, F, U, pw, -0.3), mk(o, F, U, pw, top - 0.05), mk(o, F, U, -pw, top - 0.05), gc);
+        quad(mk(o, R, U, -pw, -0.3), mk(o, R, U, pw, -0.3), mk(o, R, U, pw, top - 0.05), mk(o, R, U, -pw, top - 0.05), gc, false, R);
+        quad(mk(o, F, U, -pw, -0.3), mk(o, F, U, pw, -0.3), mk(o, F, U, pw, top - 0.05), mk(o, F, U, -pw, top - 0.05), gc, false, F);
         const of = C.Cartesian3.add(o, C.Cartesian3.multiplyByScalar(F, -0.05, new C.Cartesian3()), new C.Cartesian3());   // plates sit just in front of the pole, facing oncoming traffic
         for (const c of defs) { const w = c.def.w / 2, y1 = top, y0 = top - c.def.h; top = y0 - 0.05;
           quad(mk(of, R, U, -w, y0), mk(of, R, U, w, y0), mk(of, R, U, w, y1), mk(of, R, U, -w, y1), c); }
@@ -250,15 +253,31 @@
       if (n) {
         const P = new Float64Array(pos), geom = new C.Geometry({
           attributes: { position: new C.GeometryAttribute({ componentDatatype: C.ComponentDatatype.DOUBLE, componentsPerAttribute: 3, values: P }),
+                        normal: new C.GeometryAttribute({ componentDatatype: C.ComponentDatatype.FLOAT, componentsPerAttribute: 3, values: new Float32Array(nrm) }),
                         st: new C.GeometryAttribute({ componentDatatype: C.ComponentDatatype.FLOAT, componentsPerAttribute: 2, values: new Float32Array(st) }) },
           indices: n > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), primitiveType: C.PrimitiveType.TRIANGLES, boundingSphere: C.BoundingSphere.fromVertices(P) });
-        const material = new C.Material({ translucent: false, fabric: { uniforms: { image: cv.toDataURL('image/png') },
+        // The atlas is sampled with mipmaps (+ anisotropy): without them a sign 8 px wide on screen read near-random texels of its 256 px face,
+        // so its picture and outline changed with every metre driven. The mipmapped alpha is smooth, so the cut-out edge is stable too.
+        const material = new C.Material({ translucent: false, fabric: { uniforms: { image: cv },
           source: `czm_material czm_getMaterial(czm_materialInput materialInput) { czm_material m = czm_getDefaultMaterial(materialInput);
-            vec4 c = texture(image, materialInput.st); if (c.a < 0.5) discard;
-            vec3 rgb = gl_FrontFacing ? c.rgb : vec3(0.52, 0.55, 0.58);
+            vec4 c = texture(image, materialInput.st); if (c.a < 0.4) discard;
+            vec3 rgb = gl_FrontFacing ? min(c.rgb / c.a, vec3(1.0)) : vec3(0.52, 0.55, 0.58);   // / alpha: the transparent gutter is black, do not let it darken the rim
             m.diffuse = czm_gammaCorrect(rgb); m.emission = vec3(0.0); m.alpha = 1.0; return m; }` } });
-        this.primitive = viewer.scene.primitives.add(new C.Primitive({ geometryInstances: new C.GeometryInstance({ geometry: geom }), asynchronous: false,
-          appearance: new C.MaterialAppearance({ material, flat: true, faceForward: false, translucent: false, closed: false,
+        try { const ctx = viewer.scene.context, tex = new C.Texture({ context: ctx, source: cv, sampler: new C.Sampler({ minificationFilter: C.TextureMinificationFilter.LINEAR_MIPMAP_LINEAR,
+            magnificationFilter: C.TextureMagnificationFilter.LINEAR, maximumAnisotropy: Math.min(8, C.ContextLimits.maximumTextureFilterAnisotropy || 1) }) });
+          tex.generateMipmap(C.MipmapHint.NICEST); material.uniforms.image = tex; }
+        catch (e) { console.warn('signs: mipmapped atlas failed, plain texture', e); }
+        // Poles are 7 cm wide: under one pixel beyond ~20 m, where they broke into dashes and flickered. The vertex shader keeps them at least
+        // ~1.3 px wide (capped, so a far pole never becomes a pillar); plates have a zero "normal" and are left alone.
+        const vertexShaderSource = `in vec3 position3DHigh; in vec3 position3DLow; in vec3 normal; in vec2 st; in float batchId;
+          out vec3 v_positionEC; out vec3 v_normalEC; out vec2 v_st;
+          void main() { vec4 p = czm_computePosition();
+            vec4 ec = czm_modelViewRelativeToEye * p;
+            p.xyz += normal * clamp(0.65 * czm_metersPerPixel(ec) - 0.035, 0.0, 0.2);
+            v_positionEC = (czm_modelViewRelativeToEye * p).xyz; v_normalEC = vec3(0.0, 0.0, 1.0); v_st = st;
+            gl_Position = czm_modelViewProjectionRelativeToEye * p; }`;
+        this.primitive = viewer.scene.primitives.add(new C.Primitive({ geometryInstances: new C.GeometryInstance({ geometry: geom }), asynchronous: false, compressVertices: false,
+          appearance: new C.MaterialAppearance({ material, flat: true, faceForward: false, translucent: false, closed: false, vertexShaderSource,
             renderState: { depthTest: { enabled: true }, cull: { enabled: false } } }) }));
       }
 

@@ -13,8 +13,8 @@
 //   roundabout, 1st exit close to the entry    like a right turn: right signal on the approach
 //   roundabout, other exits                    nothing on entry; RIGHT on when you leave the ring, switched on after the exit before
 //       yours: not on when leaving -> fault · on before the last (ring / exit-number x 1.5) metres -> warning "too early" ·
-//       on only in the last min(6 m, 25 % of the ring) -> warning "earlier" · LEFT anywhere from 30 m before the entry -> fault
-//   mini-roundabout taken as a left turn        never a fault: left signal -> warning, right when leaving -> good
+//       on only in the last min(6 m, 25 % of the ring) -> warning "earlier" · LEFT on entry: accepted when the exit is to the left, else a warning (misleading)
+//   mini-roundabout taken as a left turn        never a fault: left signal accepted, right when leaving -> good
 //   motorway merge                              LEFT on >= 60 m (or 3 s) before the end of the acceleration lane; still on 100 m after -> warning
 //   motorway exit                               RIGHT on >= 100 m before the exit lane; less -> warning; nothing -> fault
 //   signal on with nothing within 150 m for 4 s / 40 m -> warning "Why are you signalling?" (or "Indicator still on" after a manoeuvre)
@@ -67,7 +67,7 @@
         if (!side) continue;
         const mini = lab.some(l => l.kind === 'roundabout' && Math.abs(l.d - s.d) < 25);
         const lead = Math.min(base, room * 0.6);
-        if (!need) m = { kind: 'opt', opt: true, side, d: s.d, cancelD: s.d + 25 };
+        if (!need || s.d < 40) m = { kind: 'opt', opt: true, side, d: s.d, cancelD: s.d + 25 };   // a turn within 40 m of the start (pulling out of the car park): nothing to signal for, never judged
         else if (mini && side === 'left') m = { kind: 'mini', side: 'right', d: s.d + 6, onA: s.d - 1, cancelD: s.d + 28, lead: 3, late: 0, txt: 'leaving the mini-roundabout' };
         else m = { kind: 'turn', side, d: s.d, lead, late: Math.min(15, lead / 2), base, cancelD: s.d + xT + 25, onA: s.d - lead - 12,
           txt: 'turning ' + side + (s.name ? ' (' + s.name + ')' : ''), act: 'turned ' + side };
@@ -84,7 +84,9 @@
 
   // ---------------- the indicator itself ----------------
   let onD = 0, onT = 0, onWall = 0, hRef = null, hLow = 0, hPrev = null, straightT = 0, whyT = 0, whyM = 0, whyDone = false, stillDone = false;
+  let prevSig = null;   // the indicator that was just switched off: { side, onD, onT, offT }
   function setSig(side, quiet) { side = side === 'left' || side === 'right' ? side : null; if (S.signal === side) return;
+    if (S.signal) prevSig = { side: S.signal, onD, onT, offT: tNow };
     S.signal = side; onD = SIM.d; onT = tNow; onWall = performance.now(); hRef = null; straightT = 0; whyT = whyM = 0; whyDone = stillDone = false; hud(); }
   function toggle(side) { if (S.mode !== 'drive' || S.loading) return; setSig(S.signal === side ? null : side); }
 
@@ -113,8 +115,11 @@
       last.map(e => `<br><b style="color:${col[e.kind]}">${ic[e.kind]}</b> <span>${esc(e.msg)}${e.auto ? ' (autopilot)' : ''}</span>`).join('') + '</div>'; }
   function render() { const SC = window.SCENARIOS; if (SC && SC.render) try { SC.render(); } catch (e) {} }
 
-  function judge(m) { const sig = S.signal, leadM = m.d - onD, leadT = tNow - onT;
-    if (m.kind === 'mini') { if (sig === 'left') report('warn', 'Mini-roundabout: a left signal is not needed there; signal RIGHT as you leave', m); else if (sig === 'right') report('ok', 'Mini-roundabout: right signal when leaving', m); return; }
+  // A manoeuvre is judged at one point (the merge point, the end of the ring…). Drivers often cancel the indicator a moment before it, when the
+  // manoeuvre feels done: an indicator switched off within the last 3 s still counts, with its own switch-on point.
+  function judge(m) { let sig = S.signal, oD = onD, oT = onT; if (!sig && prevSig && tNow - prevSig.offT < 3) { sig = prevSig.side; oD = prevSig.onD; oT = prevSig.onT; }
+    const leadM = m.d - oD, leadT = tNow - oT;
+    if (m.kind === 'mini') { if (sig === 'right') report('ok', 'Mini-roundabout: right signal when leaving', m); return; }
     if (m.kind === 'rbt' && !m.first) { const ex = (ORD[m.n] || m.n + 'th') + ' exit';
       if (sig !== 'right') report('fault', `No right signal when leaving the roundabout (${ex})`, m);
       else if (m.wasEarly && !m.noEarly) report('warn', 'Right signal too early on the roundabout: switch it on only after you have passed the exit before yours', m);
@@ -130,7 +135,7 @@
     else report('ok', `Signalled ${sig} ${Math.round(leadM)} m before ${m.txt} (a little late: aim for ${m.base || m.lead} m)`, m);
   }
 
-  let lastR = null, prevD = 0, latRef = null, latT = 0, lcCool = 0;
+  let lastR = null, prevD = 0, latRef = null, latT = 0, lcCool = 0; const sigSeen = { left: -99, right: -99 };   // when each indicator was last on
   function reset(r, d) { lastR = r; prevD = d; for (const m of plan(r)) { m.wasEarly = m.leftF = false;
       const z0 = m.kind === 'rbt' && !m.first ? m.d0 - 5 : m.kind === 'mini' ? m.d - 8 : m.d - Math.min(m.lead || 0, m.kind === 'merge' || m.kind === 'exit' ? 30 : 99) - 5;
       m.st = d > z0 && d < m.cancelD ? 'skip' : 'idle'; }
@@ -142,11 +147,12 @@
     if (r !== lastR || Math.abs(d - prevD) > 15) reset(r, d);
     let nearM = false;
     for (const m of P) {
-      if (m.d - d > 320) break; if (d - m.cancelD > 200) continue;
-      if (m.d > d - 5 && m.d - d < (m.kind === 'exit' || m.kind === 'merge' ? 320 : 150) || (d >= m.d && d < m.cancelD + 5)) nearM = true;
+      if (m.d - d > 520) break; if (d - m.cancelD > 200) continue;
+      if (m.d > d - 5 && m.d - d < (m.kind === 'exit' ? 500 : m.kind === 'merge' ? 320 : 150) || (d >= m.d && d < m.cancelD + 5)) nearM = true;
       if (m.opt) { if (prevD < m.cancelD && d >= m.cancelD && S.signal === m.side && onD < m.d && wantAt(r, d, false) !== S.signal) setSig(null); continue; }
       if (m.kind === 'rbt' && m.st === 'idle' && d < m.d) {
-        if (S.signal === 'left' && d > m.d0 - 30 && !m.leftF) { m.leftF = true; report('fault', 'Signalled LEFT at a roundabout: no signal on entry, only RIGHT when you leave', m); }
+        // LEFT on entry: fine when you leave to the left (many instructors teach it; never a fault). Only when the exit is NOT to the left is it a remark: it misleads
+        if (S.signal === 'left' && d > m.d0 - 30 && !m.leftF) { m.leftF = true; if (ang(hd(r, m.d + 10), hd(r, m.d0 - 10)) > -30) report('warn', 'Left signal on entering the roundabout, but your exit is not to the left: it misleads the others (RIGHT when you leave)', m); }
         if (!m.first && S.signal === 'right' && d > m.d0 - 40 && d < m.early) m.wasEarly = true; }
       if (prevD < m.d && d >= m.d && m.st === 'idle') { m.st = 'done'; judge(m); }
       if (m.stillD && prevD < m.stillD && d >= m.stillD && S.signal === m.side && onD < m.d && !S.auto) report('warn', 'Indicator still on 100 m after merging: cancel it', m);
@@ -159,17 +165,20 @@
       const dh = ang(h, hRef) * (S.signal === 'right' ? 1 : -1), rate = Math.abs(ang(h, hPrev)) / dt; hPrev = h; hLow = Math.min(hLow, dh);
       if (dh - hLow > 45 && rate < 4 && v > 0.5) { straightT += dt; if (straightT > 0.6) setSig(null); } else straightT = 0; }
     // forgotten / pointless signal
-    const bikeM = !!(window.BIKES && BIKES.enc);   // bikes: a cyclist to overtake is a reason to signal (bikes.js judges those signals)
-    if (S.signal && !S.auto && v > 2 && !nearM && !bikeM) { whyT += dt; whyM += v * dt;
-      if (!whyDone && whyT > 4 && whyM > 40) { whyDone = true; report('warn', P.some(m => !m.opt && m.d < d && m.d > onD) ? 'Indicator still on: cancel it' : 'Why are you signalling? There is nothing to signal for within 150 m'); }
+    const bikeM = !!(window.BIKES && BIKES.enc) || !!(S.signal === 'left' && window.CALMING && CALMING.sigZone && CALMING.sigZone(d));   // calming: moving out round an obstacle on your side is a reason to signal left   // bikes: a cyclist to overtake is a reason to signal (bikes.js judges those signals)
+    if (S.signal && !S.auto && v > 2 && !nearM && !bikeM && !(window.LANES && LANES.mineAt && LANES.mineAt(d) >= 2) /* lanes: two lanes my way = a lane change is a reason to signal */) { whyT += dt; whyM += v * dt;
+      const mw = (SIM.limitAt(d) || 50) >= 100;   // motorway: an indicator may be on for a lane change; only a forgotten one (10 s) is remarked
+      if (!whyDone && whyT > (mw ? 10 : 4) && whyM > 40) { whyDone = true; report('warn', P.some(m => !m.opt && m.d < d && m.d > onD) ? 'Indicator still on: cancel it' : 'Why are you signalling? There is nothing to signal for within 150 m'); }
       if (!stillDone && whyT > 8 && whyM > 100) { stillDone = true; report('warn', `Indicator still on (${S.signal}): press ${S.signal === 'left' ? 'Q' : 'E'} to cancel`); } }
     else if (nearM || bikeM) whyT = whyM = 0;
-    // free steering on the motorway: a lane change needs a signal
+    // free steering on the motorway: a lane change needs a signal. The signal counts when it was on at any moment of the last 8 s: the move is only
+    // recognised once the car is 2 m over, and by then the driver has often cancelled it (or the stalk clicked off).
+    if (S.signal) sigSeen[S.signal] = tNow;
     const F = window.FREEDRIVE; lcCool -= dt;
-    if (F && F.active && (SIM.limitAt(d) || 50) >= 100 && !nearM && v > 15) { const lat = F.offset - SIM.laneAt(d);
+    if (F && F.active && (SIM.limitAt(d) || 50) >= 100 && !nearM && v > 15 && !(window.LANES && LANES.judges && LANES.judges(d)) /* lanes.js judges lane changes where lanes are surveyed */) { const lat = F.offset;   // the car against the route line. (It was measured against laneAt(d): where the intended lane itself shifts, that reported a lane change the car never made.)
       if (latRef == null) { latRef = lat; latT = 0; }
       if (Math.abs(lat - latRef) < 0.6) { latT += dt; if (latT > 3) { latRef = lat; latT = 0; } }
-      else if (Math.abs(lat - latRef) > 2) { const side = lat < latRef ? 'left' : 'right'; if (S.signal !== side && lcCool <= 0 && !S.auto) { lcCool = 10; report('warn', `Lane change to the ${side} without signalling`); } latRef = lat; latT = 0; } }
+      else if (Math.abs(lat - latRef) > 2) { const side = lat < latRef ? 'left' : 'right'; if (S.signal !== side && tNow - sigSeen[side] > 8 && lcCool <= 0 && !S.auto) { lcCool = 10; report('warn', `Lane change to the ${side} without signalling`); } latRef = lat; latT = 0; } }
     else latRef = null;
     // autopilot shows the right timing
     if (S.auto) { const w = wantAt(r, d, false); if (w && S.signal !== w) setSig(w); }

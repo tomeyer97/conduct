@@ -289,7 +289,8 @@
     const fs = follow();   // weather: "keep 2 seconds" becomes "keep 3 seconds" in rain (warns below half of that)
     if (best < fs / 2) { tailT += dt; if (tailT > 3 && tailCool <= 0 && !S.auto) { tailCool = 20; tailT = 0; note('warn', `Keep ${fs} seconds${fs > 2 ? ' on a wet road' : ''}: you followed ${best.toFixed(1)} s behind the vehicle ahead for over 3 s`); } } else tailT = 0;
     // collisions with life / ambient vehicles (free steering only: on rails the traffic guard holds the car back)
-    if (SIM.poseProvider && !crash && v > 0.5) for (const a of T.actors) { if (!a.solid || a.removed || a.kind === 'ped' || a.tag === 'scenario' || a.tag === 'parking' /* parking: parking.js / freedrive judge contact with the parked cars of the parking spots (exact boxes) */) continue; const [f, l] = rel(a.x, a.y), al = Math.abs(a.hx * L.hx + a.hy * L.hy) > 0.5;
+    if (SIM.poseProvider && !crash && v > 0.5) for (const a of T.actors) { { const fc = window.FREEDRIVE && FREEDRIVE.lastCrash; if (fc && fc.a === a && performance.now() - fc.t < 15000) continue; }   // free steering already reported this crash ("steer away or Backspace"): no second message with a pause
+      if (!a.solid || a.removed || a.kind === 'ped' || a.tag === 'scenario' || a.tag === 'parking' /* parking: parking.js / freedrive judge contact with the parked cars of the parking spots (exact boxes) */) continue; const [f, l] = rel(a.x, a.y), al = Math.abs(a.hx * L.hx + a.hy * L.hy) > 0.5;
       if (Math.abs(f) < (al ? a.hl : a.hw) + 2.1 && Math.abs(l) < (al ? a.hw : a.hl) + 0.8) { crash = { a }; note('fault', 'Collision with a vehicle'); SIM.pause('💥 Collision with a vehicle: keep your distance and your lane.  —  press Enter to continue', 's3'); break; } }
   }
   let passId = 0;

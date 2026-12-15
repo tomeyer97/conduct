@@ -71,6 +71,8 @@
     atlasUrl = cv.toDataURL('image/png'); ROADWORKS.atlas = cv;
   }
   // small images for the lights (billboards)
+  // lamp glows are sized in metres (scale of a 1 m billboard: Cesium rounds width / height to whole numbers); true size up to 47 m, then constant on screen
+  const farLamp = (b, w) => { b.scale = w * Math.max(1, C.Cartesian3.distance(viewer.camera.positionWC, b.position) / 47); };
   function glowImg() { const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d'), gr = g.createRadialGradient(24, 24, 1, 24, 24, 24);
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.95)'); gr.addColorStop(0.6, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 48, 48); return c.toDataURL(); }
   function paddleImg(go) { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.beginPath(); g.arc(48, 48, 46, 0, 7); g.fillStyle = '#fff'; g.fill();
@@ -241,9 +243,9 @@
       try { it.fn(mb, frame(it.ll, h, SIM.headingAt(it.d) + it.yaw)); } catch (e) { console.error('roadworks prop', e); } });
     z.prim = mb.primitive(); if (z.prim) viewer.scene.primitives.add(z.prim);
     // blinking amber lamps (billboards)
-    lampAt.forEach(([fr, x, y, h], i) => { const b = bbs.add({ image: IMG.glow, position: c3(fr, x, y, h), color: C.Color.fromCssColorString('#ffb300'), width: 15, height: 15, scaleByDistance: new C.NearFarScalar(5, 2.2, 220, 0.55), eyeOffset: new C.Cartesian3(0, 0, -0.3) }); z.bb.push(b); z.lamps.push({ b, ph: i * 0.37 }); });
-    if (z.type === 'lights') { const col = LCOL(); z.heads = [z.headN, z.headF].map(fr => [0, 1].map(() => { const b = bbs.add({ image: IMG.glow, position: c3(fr, 0, -0.14, LAMPZ[0]), color: col[0], width: 17, height: 17, show: false, scaleByDistance: new C.NearFarScalar(6, 2.4, 240, 0.7), eyeOffset: new C.Cartesian3(0, 0, -0.25) }); z.bb.push(b); return { b, fr, col }; })); }
-    if (z.type === 'flagman') z.pads = [z.padN, z.padF].map(p => ['stop', 'go'].map(k => { const b = bbs.add({ image: IMG[k], position: p, width: 26, height: 26, show: false, scaleByDistance: new C.NearFarScalar(5, 2.3, 160, 0.5), eyeOffset: new C.Cartesian3(0, 0, -0.3) }); z.bb.push(b); return b; }));
+    lampAt.forEach(([fr, x, y, h], i) => { const b = bbs.add({ image: IMG.glow, position: c3(fr, x, y, h), color: C.Color.fromCssColorString('#ffb300'), width: 1, height: 1, scale: 0.2, sizeInMeters: true, eyeOffset: new C.Cartesian3(0, 0, -0.3) }); z.bb.push(b); z.lamps.push({ b, ph: i * 0.37 }); });
+    if (z.type === 'lights') { const col = LCOL(); z.heads = [z.headN, z.headF].map(fr => [0, 1].map(() => { const b = bbs.add({ image: IMG.glow, position: c3(fr, 0, -0.14, LAMPZ[0]), color: col[0], width: 1, height: 1, scale: 0.3, sizeInMeters: true, show: false, eyeOffset: new C.Cartesian3(0, 0, -0.25) }); z.bb.push(b); return { b, fr, col }; })); }
+    if (z.type === 'flagman') z.pads = [z.padN, z.padF].map(p => ['stop', 'go'].map(k => { const b = bbs.add({ image: IMG[k], position: p, width: 1, height: 1, scale: 0.36, sizeInMeters: true, show: false, eyeOffset: new C.Cartesian3(0, 0, -0.3) }); z.bb.push(b); return b; }));
     // temporary markings + the dug-up strip, draped on the terrain
     const inst = [], poly = (flat, css, a = 1) => inst.push(new C.GeometryInstance({ geometry: new C.PolygonGeometry({ polygonHierarchy: new C.PolygonHierarchy(C.Cartesian3.fromDegreesArray(flat)), arcType: C.ArcType.GEODESIC }), attributes: { color: C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(css).withAlpha(a)) } }));
     if (z.type !== 'mobile') { const e = z.coneS - (two ? -1 : 1) * 0.32; poly(strip(z.a - 2, z.b + 2, e - 0.07, e + 0.07), '#f59a00');
@@ -315,10 +317,10 @@
   }
   // what the lights / paddles / lamps show
   function show(z, dt) {
-    const blink = t => ((tNow * 1.5 + t) % 1) < 0.45; for (const l of z.lamps) l.b.show = blink(l.ph);
+    const blink = t => ((tNow * 1.5 + t) % 1) < 0.45; for (const l of z.lamps) { l.b.show = blink(l.ph); farLamp(l.b, 0.2); }
     const st = z.sig && z.sig.st;
     if (z.heads) { const near = st === 'G' ? [2] : st === 'A' ? [1] : st === 'RA' ? [0, 1] : [0], far = st === 'O' ? [2] : [0];
-      [near, far].forEach((on, k) => z.heads[k].forEach((h, i) => { const li = on[i]; h.b.show = li != null; if (li != null) { h.b.position = c3(h.fr, 0, -0.14, LAMPZ[li]); h.b.color = h.col[li]; } })); }
+      [near, far].forEach((on, k) => z.heads[k].forEach((h, i) => { const li = on[i]; h.b.show = li != null; if (li != null) { h.b.position = c3(h.fr, 0, -0.14, LAMPZ[li]); h.b.color = h.col[li]; farLamp(h.b, 0.3); } })); }
     if (z.pads) { const g = [st === 'G', st === 'O']; z.pads.forEach((p, k) => { p[0].show = !g[k]; p[1].show = g[k]; }); }
     if (z.arrow && z.van && !z.van.removed && z.van.h != null) { const ll = z.van.lonlat, hd = z.van.heading * rad, p = C.Cartesian3.fromDegrees(ll[0] - Math.sin(hd) * 2.3 / (111320 * Math.cos(ll[1] * rad)), ll[1] - Math.cos(hd) * 2.3 / 110540, z.van.h + 2.85), on = ((tNow * 1.2) % 1) < 0.55;
       z.arrow[0].position = p; z.arrow[1].position = p; z.arrow[0].show = !on; z.arrow[1].show = on; }

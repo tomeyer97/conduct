@@ -1,0 +1,31 @@
+{
+  "about": "Centre TCS Cossonay (start and end of every exam route), surveyed on the swisstopo aerial photo (SWISSIMAGE 0.1 m) on 2026-12-15. Coordinates are LV95 metres minus 'base' ([E, N]); read off 7-16 px/m crops with a 5-10 m grid (tools/tcs-crop.mjs), so +-0.5 m for paint lines and +-2 m for the outlines of paved areas. tools/tcs-centre.mjs turns this into what the bake merges (tools/next-bake-tiles.mjs) and into 3d/tcs-centre.json for 3d/tcs-start.js.",
+  "base": [2528000, 1163000],
+  "roads": [
+    { "osm": 454205320, "what": "Chemin de Grand-Verney, STOP at Route de Dizy -> the bend: two lanes with a dashed centre line, 5.8-6.2 m between the edges (OSM says maxspeed 80: the grounds are a 30 road, '30' is painted twice on the carriageway north of the bridge)", "set": { "maxspeed": "30", "lanes": "2", "width": "6", "lane_markings": "yes" } },
+    { "osm": 155737348, "what": "the bend (solid centre line)", "set": { "maxspeed": "30", "lanes": "2", "width": "6.4", "lane_markings": "yes" } },
+    { "osm": 155737357, "what": "bridge over the training track, ~7.8 m between the parapets", "set": { "maxspeed": "30", "lanes": "2", "width": "7", "lane_markings": "yes" } },
+    { "osm": 155737367, "what": "the 30 road from the bridge to the buildings: OSM has it as a parking aisle, it is a two-lane road with a dashed centre line and the bays on its east side", "set": { "highway": "unclassified", "service": null, "maxspeed": "30", "lanes": "2", "width": "6", "lane_markings": "yes" } }
+  ],
+  "dropOsm": [
+    { "id": 588909798, "what": "amenity=parking strip along the 30 road: replaced by the two surveyed bay rows below (the start bay must stay free of the scenery cars)" }
+  ],
+  "bayRows": [
+    { "id": "north", "what": "bays at right angles on the east side of the 30 road, next to the buildings: the kerb at the back of the bays", "kerb": [[688.6, 799.3], [703.2, 843.1]], "depth": 5.8, "w": 2.6, "first": 0.3, "n": 17 },
+    { "id": "south", "what": "the same row south of the gap that leads to the forecourt", "kerb": [[672.1, 745.2], [686.6, 793.1]], "depth": 5.8, "w": 2.6, "first": 0.5, "n": 19 }
+  ],
+  "start": { "row": "north", "bay": 8, "noseIn": true, "neighbours": [7, 9, 11], "what": "the learner starts parked nose-in in this bay (empty on the photo) with a car on each side: back out, then follow the 30 road south, over the bridge, round the right-hand bend and out to the STOP" },
+  "bridge": { "what": "deck of OSM way 155737357 over the training track (the lidar terrain has the 6 m cutting, not the deck): axis and deck heights as baked", "axis": [[649.0, 707.0], [659.0, 743.0]], "h": [574.60, 574.79], "halfWidth": 4.5 },
+  "centre": { "what": "the painted centre line of the internal road from the bays to the old start of the route line, north -> south -> west (dashes, solid in the bend); the way out is its right-hand lane", "p": [[684.5, 828.75], [680.75, 817.2], [677.3, 806.25], [673.75, 793.75], [670.3, 782.5], [666.75, 770.9], [663.25, 760.0], [659.4, 748.1], [657.8, 742.5], [656.25, 736.9], [654.4, 730.6], [652.5, 724.4], [650.9, 718.75], [649.4, 713.75], [647.8, 708.4], [646.25, 703.75], [643.75, 699.4], [640.6, 696.6], [636.9, 694.9], [632.5, 694.1], [626.9, 694.5], [621.9, 695.3], [616.0, 697.0], [604.7, 700.3], [593.4, 703.6]] },
+  "limit": 30,
+  "paved": [
+    { "id": "pad-west", "what": "the big asphalt training area west of the 30 road (skid pads, hall, track lanes), with its concrete shoulder", "noTrees": true,
+      "p": [[563.4, 725.0], [565.6, 722.1], [598.6, 713.6], [611.1, 709.3], [610.0, 704.3], [616.4, 700.7], [620.7, 705.0], [625.0, 710.0], [630.7, 722.1], [634.3, 735.7], [637.9, 749.3], [645.0, 752.0], [653.6, 746.4], [660.0, 765.7], [665.7, 782.9], [670.7, 800.0], [675.7, 817.1], [679.3, 832.9], [681.4, 844.3], [682.6, 852.9], [685.7, 865.7], [688.6, 882.0], [688.6, 892.9], [690.0, 898.6], [696.4, 920.7], [698.6, 930.0], [690.0, 950.0], [688.6, 958.6], [690.0, 968.6], [695.7, 987.1], [702.9, 1008.6], [705.0, 1017.9], [702.9, 1022.9], [681.4, 1030.0], [657.1, 1035.7], [650.0, 1035.0], [644.4, 1030.0], [641.6, 1017.1], [637.3, 1001.4], [632.3, 982.9], [625.9, 961.4], [619.4, 937.1], [613.7, 917.1], [608.0, 895.7], [603.0, 875.7], [597.7, 861.4], [592.7, 841.4], [587.7, 822.9], [582.7, 804.3], [577.0, 782.9], [571.3, 761.4], [565.6, 740.0], [563.0, 730.0]] },
+    { "id": "forecourt", "what": "the asphalt between the 30 road and the buildings: bays, the aisle behind them with its hairpin, the forecourt round the fountain and the lanes to the ring road (lawns and the gravel inside are left to the photo)",
+      "p": [[656.0, 742.0], [662.0, 741.0], [672.0, 737.5], [684.0, 735.5], [691.0, 738.5], [701.0, 752.5], [709.0, 754.5], [722.5, 758.5], [735.0, 777.5], [741.0, 797.0], [752.0, 800.5], [766.0, 802.0], [767.0, 812.5], [750.0, 811.0], [733.0, 812.5], [727.5, 820.0], [720.0, 825.5], [711.0, 826.5], [703.0, 823.5], [697.5, 817.5], [694.5, 809.5], [695.5, 803.0], [690.0, 800.5], [704.5, 843.5], [706.0, 851.5], [702.5, 859.0], [694.0, 862.0], [689.0, 856.5], [683.5, 838.0], [676.0, 812.0], [668.5, 787.0], [661.0, 762.0]] }
+  ],
+  "buildings": [
+    { "id": "hall", "what": "long hall on the training area (flat grey roof, about 9 x 88 m)", "kind": "industrial", "height": 5, "p": [[625.7, 902.1], [637.1, 900.0], [660.0, 986.4], [648.6, 988.6]] },
+    { "id": "pavilion", "what": "small white pavilion on the apron by the old start point", "kind": "service", "height": 3, "p": [[624.7, 710.0], [628.2, 709.0], [631.2, 720.5], [627.7, 721.5]] }
+  ]
+}

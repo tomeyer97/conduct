@@ -24,8 +24,7 @@
   let SIM, C, viewer, S, T, bbs = null, prim = null, ground = null, tok = 0, zr = null, tNow = 0, prevD = 0, panelHooked = false;
   const rad = Math.PI / 180, rnd = (a, b) => a + Math.random() * (b - a);
   const DEFS = [
-    { id: 'meter-cossonay', routeId: 'L-A1-N', kind: 'meter', name: 'the A1 ramp metering (Cossonay)', sig: [6.5538481, 46.6010324], near: 6829, osm: [14405782977] },
-    { id: 'meter-cossonay-s', routeId: 'L-A1-LSN', kind: 'meter', name: 'the A1 ramp metering (Cossonay, towards Lausanne)', d: 6525, osm: [] },
+    // no ramp metering here: the A1 on-ramps at Cossonay have no traffic lights in reality (the two 'meter-cossonay' sites were removed)
     { id: 'crissier-ramp', routeId: 'L-A1-LSN', kind: 'junction', name: 'the Crissier exit (pedestrian crossing)', cross: [[6.5655918, 46.550968, 11638]], stopBefore: 5, G: 22, R: 14, osm: [377063489] },
     { id: 'crissier-buyere', routeId: 'L-A1-LSN', kind: 'junction', name: 'the Crissier junction (Route de Crissier)', sig: [6.5641726, 46.5499685], near: 11793,
       cross: [[6.5641104, 46.5499136, 11801], [6.5638792, 46.5498806, 11819]], G: 26, R: 18, repeater: true, osm: [8829830580, 60437926, 476037046] },
@@ -112,10 +111,12 @@
     const inst = []; bbs = viewer.scene.primitives.add(new C.BillboardCollection());
     items.forEach((it, i) => { const road = SIM.terrainAt(it.d, r); let h = carto[i].height; if (h == null || !isFinite(h) || h === 0 || (road != null && Math.abs(h - road) > 2.5)) h = road != null ? road : SIM.groundAt(it.ll[0], it.ll[1], r, it.d);
       const M = frame(it.ll, h, it.hdg), s = it.s, lamps = [];
-      const bb = (y, z, img, css, w) => bbs.add({ image: img, position: wpt(M, 0, y, z), color: css ? C.Color.fromCssColorString(css) : C.Color.WHITE, width: w, height: w, show: false, scaleByDistance: new C.NearFarScalar(5, 2.7, 260, 0.8), eyeOffset: new C.Cartesian3(0, 0, -0.22) });
-      if (it.kind === 'veh') { vehHead(inst, M, it.low); ['R', 'A', 'G'].forEach((k, j) => lamps.push({ k, b: bb(-0.16, LAMPZ[j], IMG.glow, COL[k], 17) }));
-        if (it.low) ['R', 'A', 'G'].forEach((k, j) => lamps.push({ k, b: bb(-0.08, [1.63, 1.5, 1.37][j], IMG.glow, COL[k], 7) })); }
-      else { pedHead(inst, M); lamps.push({ k: 'R', b: bb(-0.125, PEDZ[0], IMG.manR, null, 13) }, { k: 'G', b: bb(-0.125, PEDZ[1], IMG.manG, null, 13) }); }
+      // lamp glows are sized in METRES (they were screen pixels: at 50 m the glow was 7x the housing, so the head changed shape on approach). The metres go
+      // in `scale` of a 1 m billboard because Cesium rounds width / height to whole numbers; show() enlarges far lamps just enough to keep the colour readable
+      const bb = (y, z, img, css, w) => { const b = bbs.add({ image: img, position: wpt(M, 0, y, z), color: css ? C.Color.fromCssColorString(css) : C.Color.WHITE, width: 1, height: 1, scale: w, sizeInMeters: true, show: false, eyeOffset: new C.Cartesian3(0, 0, -0.22) }); b._w = w; return b; };
+      if (it.kind === 'veh') { vehHead(inst, M, it.low); ['R', 'A', 'G'].forEach((k, j) => lamps.push({ k, b: bb(-0.16, LAMPZ[j], IMG.glow, COL[k], 0.34) }));
+        if (it.low) ['R', 'A', 'G'].forEach((k, j) => lamps.push({ k, b: bb(-0.08, [1.63, 1.5, 1.37][j], IMG.glow, COL[k], 0.13) })); }
+      else { pedHead(inst, M); lamps.push({ k: 'R', b: bb(-0.125, PEDZ[0], IMG.manR, null, 0.22) }, { k: 'G', b: bb(-0.125, PEDZ[1], IMG.manG, null, 0.22) }); }
       const H = { id: s.id + ':' + it.kind + s.heads.length, site: s.id, kind: it.kind, lon: it.ll[0], lat: it.ll[1], d: it.d, state: 'off', cr: it.cr || null, lamps, pos: wpt(M, 0, 0, 2.6), face: C.Cartesian3.subtract(wpt(M, 0, -1, 2.6), wpt(M, 0, 0, 2.6), new C.Cartesian3()) };
       s.heads.push(H); heads.push(H); });
     try { prim = viewer.scene.primitives.add(new C.Primitive({ geometryInstances: inst, asynchronous: false, appearance: new C.PerInstanceColorAppearance({ flat: false, translucent: false, closed: true }) })); } catch (e) { console.error('lights: heads', e); }
@@ -149,6 +150,7 @@
   }
   function show(s) { const cam = viewer.camera.positionWC, v = new C.Cartesian3();
     for (const H of s.heads) { const front = C.Cartesian3.dot(C.Cartesian3.subtract(cam, H.pos, v), H.face) > 0;
+      const far = Math.max(1, C.Cartesian3.magnitude(v) / 47); for (const l of H.lamps) l.b.scale = l.b._w * far;   // true size up to 47 m, then a constant size on screen (~6 px on a 1280 px view)
       if (H.kind === 'veh') { H.state = s.st; const on = s.st === 'off' ? '' : s.st === 'RA' ? 'RA' : s.st; for (const l of H.lamps) l.b.show = front && on.includes(l.k); }
       else { const g = pedGreen(s, H.cr); H.state = s.st === 'off' ? 'off' : g ? 'G' : 'R'; for (const l of H.lamps) l.b.show = front && H.state === l.k; } } }
 

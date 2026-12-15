@@ -1,26 +1,939 @@
 [
  {
-  "route": "L-N-A1-S", "lon": 6.524856, "lat": 46.630436, "conf": 0.9, "complex": true, "title": "Lussery-Villars centre (junction by the inn)",
+  "route": "L-N-A1-S",
+  "lon": 6.524856,
+  "lat": 46.630436,
+  "conf": 0.9,
+  "complex": true,
+  "title": "Lussery-Villars centre (junction by the inn)",
   "short": "Lussery-Villars centre: 5 roads, NO signs. 20 km/h. Give way to Route de Penthalaz (front right) and Rue de la Dîme (behind right); your road bends left.",
   "order": "Order at Lussery: 1) anyone from your right (Rte de Penthalaz at 1–2 o'clock, Rue de la Dîme at 4 o'clock)  2) you  3) the lane on the left and oncoming cars turning across you. Then the zebra.",
   "explain": "Lussery-Villars centre is a five-arm star junction with no STOP, no give-way teeth and no priority-road diamond on any arm, so plain priority to the right applies between all of them. You arrive from Cossonay on Route de Cossonay and your road continues half-left towards Eclépens: it LOOKS like the main road, but it is not. Two roads are on your right: Route de Penthalaz forks off at 1–2 o'clock (front right, the wide arm by the inn) and Rue de la Dîme joins at about 4 o'clock (behind your right shoulder, easy to miss). A vehicle from either of them goes before you, whatever it does next. On your left (9–10 o'clock) a small lane comes down: it has to wait for you. Oncoming traffic from Eclépens that goes straight on to Cossonay does not cross you; if it turns left into Route de Penthalaz it must let you pass first. The twist: the car on Route de Penthalaz has the Eclépens road on ITS right, so it may stand still waiting for an oncoming car. You still wait for it; you never pass in front of a vehicle that is on your right, unless its driver clearly waves you through. What to do: lift off at the parking bays 60 m before, second gear, 20 km/h or less, foot over the brake. Look right into Route de Penthalaz first, then further right and back to Rue de la Dîme, then left and ahead. Stop before the junction area if anything is coming from the right and let it go. If the right is clear, do not stop: roll through, follow the road half-left and expect pedestrians on the zebra just after the junction.",
   "why": "route-3 complex junction: text written from the OSM geometry and the Street View labels of routes 1, 3 and 6"
  },
  {
-  "route": "R-A1-S", "lon": 6.524856, "lat": 46.630436, "conf": 0.9, "complex": true, "title": "Lussery-Villars centre (junction by the inn)",
+  "route": "R-A1-S",
+  "lon": 6.524856,
+  "lat": 46.630436,
+  "conf": 0.9,
+  "complex": true,
+  "title": "Lussery-Villars centre (junction by the inn)",
   "short": "Lussery-Villars centre: 5 roads, NO signs. 20 km/h. Give way to Route de Penthalaz (front right) and Rue de la Dîme (behind right); your road bends left.",
   "order": "Order at Lussery: 1) anyone from your right (Rte de Penthalaz at 1–2 o'clock, Rue de la Dîme at 4 o'clock)  2) you  3) the lane on the left and oncoming cars turning across you. Then the zebra.",
   "why": "same approach as route 3"
  },
  {
-  "route": "L-A1-N", "lon": 6.524856, "lat": 46.630436, "complex": true, "title": "Lussery-Villars centre (from Eclépens)",
+  "route": "L-A1-N",
+  "lon": 6.524856,
+  "lat": 46.630436,
+  "complex": true,
+  "title": "Lussery-Villars centre (from Eclépens)",
   "short": "Lussery-Villars centre: no signs. Only the small lane on your RIGHT goes before you; Route de Penthalaz and Rue de la Dîme (left) must wait for you. 20 km/h, zebra first.",
   "order": "Order at Lussery from this side: 1) the small lane on your right  2) you  3) Route de Penthalaz / Rue de la Dîme on your left. Keep rolling if the right is clear.",
   "why": "same junction from the Eclépens side"
  },
  {
-  "route": "L-DAILLENS", "lon": 6.524856, "lat": 46.630436, "complex": true, "title": "Lussery-Villars centre (from Penthalaz)",
+  "route": "L-DAILLENS",
+  "lon": 6.524856,
+  "lat": 46.630436,
+  "complex": true,
+  "title": "Lussery-Villars centre (from Penthalaz)",
   "short": "Lussery-Villars centre: no signs, stone wall hides the right. Walking pace. Give way to the lane at 1 o'clock and to Route de Cossonay from Eclépens (right); oncoming turns after you.",
   "why": "same junction from Route de Penthalaz (a scripted scenario also runs here)"
+ },
+ {
+  "node": 316395645,
+  "name": "Route d'Eclagnens",
+  "passes": [
+   "L-E-GOUMOENS@26088"
+  ],
+  "status": "main",
+  "conf": 0.88,
+  "hint": "You have priority here: the cul-de-sac on the right comes out over the pavement (lowered kerb). Keep going, glance right.",
+  "why": "Oulens: the north pavement of Route d'Eclagnens runs straight through the mouth of the cul-de-sac on the right (kerb / sett line continuous, footway surface continues, lowered kerb): it comes out over a pavement and gives way (art. 15 al. 3 OCR)",
+  "reviewer": "pr0 2026-12-15 (conf 0.88)",
+  "evidence": [
+   "pr0/a_316395645.png",
+   "pr0/sv_316395645_0.jpg"
+  ]
+ },
+ {
+  "node": 278221506,
+  "name": "Route de la Gare / Rue Jean-Jacques Porchat",
+  "passes": [
+   "L-E-GOUMOENS@33024"
+  ],
+  "status": "main",
+  "conf": 0.85,
+  "hint": "You have priority here: Rue Jean-Jacques Porchat on the left comes out over the pavement, the street on the right is one-way in. Keep going, glance left.",
+  "why": "Rue Jean-Jacques Porchat (left) joins over the continuous east pavement with its kerb stones; Rue de l'Ancienne-Poste (right) is one-way away from the junction",
+  "reviewer": "pr0 2026-12-15 (conf 0.85)",
+  "evidence": [
+   "pr0/a_278221506.png",
+   "pr0/sv_278221506_0.jpg"
+  ]
+ },
+ {
+  "node": 12395568489,
+  "name": "Route de la Gare / Chemin de Beau-Site",
+  "passes": [
+   "L-E-GOUMOENS@33578"
+  ],
+  "status": "main",
+  "conf": 0.8,
+  "hint": "You have priority here: Chemin de Beau-Site on the right comes out over the pavement. Keep going, glance right.",
+  "why": "Chemin de Beau-Site (right) comes out across the continuous west pavement and kerb line of Route de la Gare",
+  "reviewer": "pr0 2026-12-15 (conf 0.8)",
+  "evidence": [
+   "pr0/a_12395568489.png",
+   "pr0/sv_12395568489_0.jpg"
+  ]
+ },
+ {
+  "node": 2314086937,
+  "name": "Rue de Lausanne / Chemin de Vuichardaz",
+  "passes": [
+   "L-S-CRISSIER@15388"
+  ],
+  "status": "main",
+  "conf": 0.97,
+  "why": "Chemin de Vuichardaz (right) has a STOP sign, STOP painted and a stop line",
+  "reviewer": "pr0 2026-12-15 (conf 0.97)",
+  "evidence": [
+   "pr0/a_2314086937.png",
+   "pr0/sv_2314086937_0.jpg"
+  ]
+ },
+ {
+  "node": 2321628701,
+  "name": "Route de Condémine",
+  "passes": [
+   "L-S-CRISSIER@16732"
+  ],
+  "status": "main",
+  "conf": 0.85,
+  "why": "no road joins here: a 2.5 m concrete path / house access behind the continuous south pavement (kerb unbroken, no carriageway mouth)",
+  "reviewer": "pr0 2026-12-15 (conf 0.85)",
+  "evidence": [
+   "pr0/a_2321628701.png",
+   "pr0/sv_2321628701_0.jpg"
+  ]
+ },
+ {
+  "node": 1183087716,
+  "name": "Route de la Plantaz",
+  "passes": [
+   "L-E-BOURNENS@8170"
+  ],
+  "status": "main",
+  "conf": 0.97,
+  "hint": "You have priority here: Chemin des Plantanes on the left has give-way teeth. Keep going, glance left.",
+  "why": "Chemin des Plantanes (left) has a give-way sign (3.02) and a row of white teeth",
+  "reviewer": "pr0 2026-12-15 (conf 0.97)",
+  "evidence": [
+   "pr0/a_1183087716.png",
+   "pr0/sv_1183087716_0.jpg"
+  ]
+ },
+ {
+  "node": 2653693691,
+  "name": "Chemin de Praz",
+  "passes": [
+   "L-S-CRISSIER@12516"
+  ],
+  "status": "main",
+  "conf": 0.85,
+  "why": "not a junction for cars: a 3 m path closed by a bollard, white line across its mouth",
+  "reviewer": "pr0 2026-12-15 (conf 0.85)",
+  "evidence": [
+   "pr0/a_2653693691.png",
+   "pr0/sv_2653693691_0.jpg"
+  ]
+ },
+ {
+  "node": 271330470,
+  "name": "Route de Lausanne / Route de Daillens",
+  "passes": [
+   "L-S-CRISSIER@23350"
+  ],
+  "status": "main",
+  "conf": 0.85,
+  "hint": "You are on the priority road here: the road you turn into has the give-way teeth. Before turning left, let oncoming traffic from Route de Daillens pass.",
+  "why": "signed junction: Route de Daillens is the continuation of your road (centre dashes and red surface carry on); the west branch you turn into has the give-way sign and teeth. Turning LEFT off the through road you give way to ONCOMING traffic (left-turn rule), not to the right",
+  "reviewer": "pr0 2026-12-15 (conf 0.85)",
+  "evidence": [
+   "pr0/a_271330470.png",
+   "pr0/sv_271330470_0.jpg"
+  ]
+ },
+ {
+  "node": 305747509,
+  "name": "Route de Penthéréaz / Chemin des Oches",
+  "passes": [
+   "L-E-GOUMOENS@23298"
+  ],
+  "status": "main",
+  "conf": 0.7,
+  "hint": "You have priority here: Chemin des Oches on the left comes out over a lowered kerb. Keep going, glance left.",
+  "why": "Chemin des Oches (left) joins over a line of kerb setts with a ramp behind it: access over a lowered kerb",
+  "reviewer": "pr0 2026-12-15 (conf 0.7)",
+  "evidence": [
+   "pr0/a_305747509.png",
+   "pr0/sv_305747509_0.jpg"
+  ]
+ },
+ {
+  "node": 335560545,
+  "name": "Rue de Lausanne / Chemin du Cèdre",
+  "passes": [
+   "L-S-CRISSIER@14942"
+  ],
+  "status": "main",
+  "conf": 0.95,
+  "hint": "You have priority here: Chemin du Cèdre on the right has a STOP. Keep going, glance right.",
+  "why": "Chemin du Cèdre (right) has STOP painted and a stop line, then crosses the pavement and the red cycle band",
+  "reviewer": "pr0 2026-12-15 (conf 0.95)",
+  "evidence": [
+   "pr0/a_335560545.png",
+   "pr0/sv_335560545_0.jpg"
+  ]
+ },
+ {
+  "node": 278988206,
+  "name": "Route de Lausanne / Route de Sullens",
+  "passes": [
+   "L-S-CRISSIER@23248"
+  ],
+  "status": "main",
+  "conf": 0.93,
+  "hint": "You have priority here: Route de Sullens on the right has give-way teeth. Keep going, glance right.",
+  "why": "Route de Sullens (right) has a give-way sign (3.02) and a row of white teeth",
+  "reviewer": "pr0 2026-12-15 (conf 0.93)",
+  "evidence": [
+   "pr0/a_278988206.png",
+   "pr0/sv_278988206_0.jpg"
+  ]
+ },
+ {
+  "node": 278988206,
+  "name": "Route de Lausanne / Route de Sullens",
+  "passes": [
+   "L-E-BOURNENS@4914"
+  ],
+  "status": "main",
+  "conf": 0.93,
+  "why": "Route de Sullens (left) has a give-way sign (3.02) and a row of white teeth",
+  "reviewer": "pr0 2026-12-15 (conf 0.93)",
+  "evidence": [
+   "pr0/a_278988206.png",
+   "pr0/sv_278988206_0.jpg"
+  ]
+ },
+ {
+  "node": 319065210,
+  "name": "Rue Château-Dessus",
+  "passes": [
+   "L-E-GOUMOENS@23488"
+  ],
+  "status": "main",
+  "conf": 0.7,
+  "hint": "You have priority here: the side street on the right comes out over the pavement. Keep going, glance right.",
+  "why": "Goumoens-la-Ville: the footway of Rue Château-Dessus (kerb line, then the sett-paved forecourt of the épicerie) runs unbroken across the mouth of the side street on the right: it gives way (art. 15 al. 3 OCR)",
+  "reviewer": "pr1 2026-12-15 (conf 0.7)",
+  "evidence": [
+   "pr1/a13.png",
+   "pr1/a13z.png",
+   "pr1/s13-0.jpg",
+   "pr1/z3.jpg",
+   "pr1/z5.jpg"
+  ]
+ },
+ {
+  "node": 1204829086,
+  "name": "Route d'Eclagnens",
+  "passes": [
+   "L-E-GOUMOENS@24096"
+  ],
+  "status": "main",
+  "conf": 0.75,
+  "why": "gravel access that loops round one farmhouse on an 80 km/h road: a house / farm access, not a through road (art. 15 al. 3 OCR)",
+  "reviewer": "pr1 2026-12-15 (conf 0.75)",
+  "evidence": [
+   "pr1/a15.png",
+   "pr1/s15-0.jpg"
+  ]
+ },
+ {
+  "node": 309734865,
+  "name": "Route d'Eclagnens / Chemin de la Riaz",
+  "passes": [
+   "L-E-GOUMOENS@26198"
+  ],
+  "status": "main",
+  "conf": 0.95,
+  "hint": "You have priority here: Chemin de la Riaz on the right has give-way teeth. Keep going, glance right.",
+  "why": "Chemin de la Riaz (right) has a row of give-way teeth and a give-way sign",
+  "reviewer": "pr1 2026-12-15 (conf 0.95)",
+  "evidence": [
+   "pr1/a17.png",
+   "pr1/s17-0.jpg"
+  ]
+ },
+ {
+  "node": 3956250445,
+  "name": "Chemin de Praz",
+  "passes": [
+   "L-S-CRISSIER@12544"
+  ],
+  "status": "main",
+  "conf": 0.85,
+  "hint": "You have priority here: the access to nos 4-14 on the right comes out over the pavement. Keep going, glance right.",
+  "why": "the \"Chemin de Praz 4 à 14\" branch (right) is an access drive to apartment blocks; the pavement and its granite kerb run unbroken across the mouth (lowered kerb)",
+  "reviewer": "pr1 2026-12-15 (conf 0.85)",
+  "evidence": [
+   "pr1/a22.png",
+   "pr1/s22-0.jpg",
+   "pr1/z1.jpg",
+   "pr1/z2.jpg"
+  ]
+ },
+ {
+  "node": 2315556876,
+  "name": "Rue de Lausanne / Chemin de Primerose",
+  "passes": [
+   "L-S-CRISSIER@15426"
+  ],
+  "status": "main",
+  "conf": 0.9,
+  "hint": "You have priority here: Chemin de Primerose on the right has a STOP. Keep going, glance right.",
+  "why": "Chemin de Primerose (right) has STOP painted and a stop line",
+  "reviewer": "pr1 2026-12-15 (conf 0.9)",
+  "evidence": [
+   "pr1/a25.png",
+   "pr1/s25-0.jpg"
+  ]
+ },
+ {
+  "node": 278221507,
+  "name": "Route de la Gare / Route Dessous-la-Ville",
+  "passes": [
+   "L-E-GOUMOENS@33100"
+  ],
+  "status": "main",
+  "conf": 0.85,
+  "hint": "You have priority here: Route Dessous-la-Ville on the right comes out over the pavement. Keep going, glance right.",
+  "zone30": false,
+  "why": "Route Dessous-la-Ville (right) comes out across the continuous footway of Route de la Gare (granite kerb unbroken, lowered kerb); the Zone 30 sign stands at ITS entrance, Route de la Gare is not in the zone",
+  "reviewer": "pr1 2026-12-15 (conf 0.85)",
+  "evidence": [
+   "pr1/a20.png",
+   "pr1/s20-0.jpg",
+   "pr1/z1.jpg"
+  ]
+ },
+ {
+  "node": 331233312,
+  "name": "Rue de Lausanne",
+  "passes": [
+   "L-S-CRISSIER@15226"
+  ],
+  "status": "main",
+  "conf": 0.95,
+  "hint": "You have priority here: the dead-end street on the right has a STOP. Keep going, glance right.",
+  "why": "the dead-end branch of Rue de Lausanne (right) has a STOP sign, STOP painted and a thick stop line",
+  "reviewer": "pr1 2026-12-15 (conf 0.95)",
+  "evidence": [
+   "pr1/a24.png",
+   "pr1/s24-0.jpg",
+   "pr1/z2.jpg"
+  ]
+ },
+ {
+  "node": 271330471,
+  "name": "Route de Lausanne / Chemin de la Passade",
+  "passes": [
+   "L-S-CRISSIER@23288"
+  ],
+  "status": "main",
+  "conf": 0.9,
+  "hint": "You have priority here: Rue du Four on the right has give-way teeth. Keep going, glance right.",
+  "why": "every arm on the right has teeth: Rue du Four (give-way sign + teeth) and the bus bay exit; Chemin de la Passade is on the left",
+  "reviewer": "pr1 2026-12-15 (conf 0.9)",
+  "evidence": [
+   "pr1/a31.png",
+   "pr1/s31-0.jpg",
+   "pr1/s31-1.jpg"
+  ]
+ },
+ {
+  "node": 245441823,
+  "name": "Route de Chavornay / En Baudette",
+  "passes": [
+   "L-E-GOUMOENS@17910"
+  ],
+  "status": "main",
+  "conf": 0.95,
+  "hint": "You have priority here: En Baudette on the right has give-way teeth. Keep going, glance right.",
+  "why": "En Baudette (right) has shark teeth across its mouth",
+  "reviewer": "pr2 2026-12-15 (conf 0.95)",
+  "evidence": [
+   "pr2/a-245441823.png",
+   "pr2/s-245441823.jpg"
+  ]
+ },
+ {
+  "node": 279097003,
+  "name": "Route de Penthéréaz",
+  "passes": [
+   "L-E-GOUMOENS@19740"
+  ],
+  "status": "main",
+  "conf": 0.8,
+  "why": "the side road is on the left AND has shark teeth (open country, 80 km/h)",
+  "reviewer": "pr2 2026-12-15 (conf 0.8)",
+  "evidence": [
+   "pr2/a-279097003.png",
+   "pr2/s-279097003.jpg"
+  ]
+ },
+ {
+  "node": 6341771879,
+  "name": "Route du Centre",
+  "passes": [
+   "L-E-GOUMOENS@26456"
+  ],
+  "status": "main",
+  "conf": 0.7,
+  "why": "Oulens: the only side arm is on the left and reaches the street across the paved forecourt / pavement (no carriageway mouth)",
+  "reviewer": "pr2 2026-12-15 (conf 0.7)",
+  "evidence": [
+   "pr2/a-6341771879.png",
+   "pr2/s-6341771879.jpg",
+   "pr2/z-6341771879.png"
+  ]
+ },
+ {
+  "node": 2269527944,
+  "name": "Rue de Lausanne / Chemin des Fleurettes",
+  "passes": [
+   "L-S-CRISSIER@15310"
+  ],
+  "status": "main",
+  "conf": 0.95,
+  "hint": "You have priority here: Chemin des Fleurettes on the right has a STOP. Keep going, glance right.",
+  "why": "Chemin des Fleurettes (right) has a STOP sign, STOP painted and a stop line",
+  "reviewer": "pr2 2026-12-15 (conf 0.95)",
+  "evidence": [
+   "pr2/a-2269527944.png",
+   "pr2/s-2269527944.jpg"
+  ]
+ },
+ {
+  "node": 10103659200,
+  "name": "Rue de Lausanne / Chemin du Parc",
+  "passes": [
+   "L-S-CRISSIER@15520"
+  ],
+  "status": "main",
+  "conf": 0.85,
+  "hint": "You have priority here: Chemin du Parc on the right has a STOP. Keep going, glance right.",
+  "why": "Chemin du Parc north arm (right) has STOP painted and a stop line; the south arm is on the left",
+  "reviewer": "pr2 2026-12-15 (conf 0.85)",
+  "evidence": [
+   "pr2/a-10103659200.png",
+   "pr2/s-10103659200.jpg",
+   "pr2/z-10103659200.png"
+  ]
+ },
+ {
+  "node": 274222526,
+  "name": "Route de la Gare / Rue Jean-Jacques Porchat",
+  "passes": [
+   "L-E-GOUMOENS@32914"
+  ],
+  "status": "main",
+  "conf": 0.9,
+  "hint": "You have priority here: Rue Jean-Jacques Porchat on the left has a STOP. Keep going, glance left.",
+  "why": "Rue Jean-Jacques Porchat (left) has a STOP sign and a stop line; on the right there is only the paved forecourt of the Maison de Ville",
+  "reviewer": "pr2 2026-12-15 (conf 0.9)",
+  "evidence": [
+   "pr2/a-274222526.png",
+   "pr2/s-274222526.jpg"
+  ]
+ },
+ {
+  "node": 332062487,
+  "name": "Route de Lausanne / Route de la Gravière",
+  "passes": [
+   "L-E-BOURNENS@5044"
+  ],
+  "status": "main",
+  "conf": 0.95,
+  "hint": "You have priority here: Route de la Gravière on the right has give-way teeth. Keep going, glance right.",
+  "why": "Route de la Gravière (right) has shark teeth across its whole mouth",
+  "reviewer": "pr2 2026-12-15 (conf 0.95)",
+  "evidence": [
+   "pr2/a-332062487.png",
+   "pr2/s-332062487.jpg"
+  ]
+ },
+ {
+  "node": 332062487,
+  "name": "Route de Lausanne / Route de la Gravière",
+  "passes": [
+   "L-S-CRISSIER@23116"
+  ],
+  "status": "main",
+  "conf": 0.95,
+  "why": "Route de la Gravière (left) has shark teeth across its whole mouth",
+  "reviewer": "pr2 2026-12-15 (conf 0.95)",
+  "evidence": [
+   "pr2/a-332062487.png",
+   "pr2/s-332062487.jpg"
+  ]
+ },
+ {
+  "node": 1946267117,
+  "name": "Route de Lausanne / Chemin de la Veivy",
+  "passes": [
+   "L-E-BOURNENS@4818"
+  ],
+  "status": "main",
+  "conf": 0.8,
+  "why": "Chemin de la Veivy (right) has a give-way sign (3.02) and a mirror, and comes out over the footway. (Your own give-way teeth are 8 m before, at node 271330470: see that entry)",
+  "reviewer": "pr2 2026-12-15 (conf 0.8)",
+  "evidence": [
+   "pr2/a-1946267117.png",
+   "pr2/s-1946267117.jpg",
+   "pr2/z-1946267117.png",
+   "pr2/f-2.jpg"
+  ]
+ },
+ {
+  "node": 1946267117,
+  "name": "Route de Lausanne / Chemin de la Veivy",
+  "passes": [
+   "L-S-CRISSIER@23342"
+  ],
+  "status": "main",
+  "conf": 0.8,
+  "why": "Chemin de la Veivy (left) has a give-way sign (3.02)",
+  "reviewer": "pr2 2026-12-15 (conf 0.8)",
+  "evidence": [
+   "pr2/a-1946267117.png",
+   "pr2/s-1946267117.jpg",
+   "pr2/z-1946267117.png",
+   "pr2/f-2.jpg"
+  ]
+ },
+ {
+  "node": 10181510472,
+  "name": "Route de Lausanne / Rue du Four",
+  "passes": [
+   "L-E-BOURNENS@4870"
+  ],
+  "status": "main",
+  "conf": 0.8,
+  "hint": "You have priority here: Rue du Four on the left has give-way teeth and the lane on the right comes out over the pavement. Keep going, glance right.",
+  "why": "Rue du Four (left) has teeth and a give-way sign; Chemin de la Passade (right) comes out over the continuous beige footway",
+  "reviewer": "pr2 2026-12-15 (conf 0.8)",
+  "evidence": [
+   "pr2/a-10181510472.png",
+   "pr2/s-10181510472.jpg"
+  ]
+ },
+ {
+  "node": 307515161,
+  "name": "Route d'Eclagnens / Place de l'Eglise",
+  "passes": [
+   "L-E-GOUMOENS@23670"
+  ],
+  "status": "pr",
+  "conf": 0.8,
+  "why": "unsigned village square: you turn left and Place de l'Eglise is on your right (wide public street, open mouth, no sign facing its drivers)",
+  "reviewer": "pr0 2026-12-15 (conf 0.8)",
+  "evidence": [
+   "pr0/a_307515161.png",
+   "pr0/sv_307515161_0.jpg"
+  ]
+ },
+ {
+  "node": 279096956,
+  "name": "Route de Goumoens / Chemin des Grands Champs",
+  "passes": [
+   "L-E-GOUMOENS@24764"
+  ],
+  "status": "pr",
+  "conf": 0.7,
+  "why": "both mouths are bare (aerial + Street View from the approach and from both side roads): firm priority to the right for Chemin du Talent",
+  "reviewer": "pr2 2026-12-15 (conf 0.7)",
+  "evidence": [
+   "pr2/a-279096956.png",
+   "pr2/s-279096956.jpg",
+   "pr2/f-1.jpg"
+  ]
+ },
+ {
+  "node": 286033014,
+  "name": "En Coulaye / L'Hôpital",
+  "passes": [
+   "L-S-CRISSIER@18496"
+  ],
+  "status": "pr",
+  "conf": 0.75,
+  "why": "bare mouth and a painted 30 on L'Hôpital: priority to the right (the 'outside a built-up area' guess does not fit the ground)",
+  "reviewer": "pr2 2026-12-15 (conf 0.75)",
+  "evidence": [
+   "pr2/a-286033014.png",
+   "pr2/s-286033014.jpg"
+  ]
+ },
+ {
+  "node": 6428646573,
+  "name": "Route de Cossonay / Chemin de Sauffaz",
+  "passes": [
+   "L-E-BOURNENS@4634"
+  ],
+  "status": "pr",
+  "conf": 0.7,
+  "why": "Chemin de Sauffaz is an unsigned public residential road on your RIGHT in this direction (bare bell mouth, no give-way sign facing its drivers, no footway on that side)",
+  "reviewer": "pr1 2026-12-15 (conf 0.7)",
+  "evidence": [
+   "pr1/a32.png",
+   "pr1/s32-0.jpg",
+   "pr1/z7.jpg"
+  ]
+ },
+ {
+  "node": 6428646573,
+  "name": "Route de Cossonay / Chemin de Sauffaz",
+  "passes": [
+   "L-S-CRISSIER@23528"
+  ],
+  "status": "pr_left",
+  "conf": 0.7,
+  "why": "Chemin de Sauffaz is on your left in this direction",
+  "reviewer": "pr1 2026-12-15 (conf 0.7)",
+  "evidence": [
+   "pr1/a32.png",
+   "pr1/s32-0.jpg",
+   "pr1/z7.jpg"
+  ]
+ },
+ {
+  "node": 307781248,
+  "name": "Route d'Oulens / Ruelle de la Laiterie",
+  "passes": [
+   "L-E-GOUMOENS@24964"
+  ],
+  "status": "pr_left",
+  "conf": 0.8,
+  "why": "the only public side road (Ruelle de la Laiterie) is on the left; on the right there are only marked parking bays",
+  "reviewer": "pr1 2026-12-15 (conf 0.8)",
+  "evidence": [
+   "pr1/a16.png",
+   "pr1/s16-0.jpg"
+  ]
+ },
+ {
+  "node": 1680936804,
+  "name": "Chemin du Mare / Rue du Village",
+  "passes": [
+   "R-A1-S@2130"
+  ],
+  "status": "pr_left",
+  "conf": 0.7,
+  "why": "Dizy, zone 30, all arms bare: you turn right and the only other arm is on your LEFT. Blind exit between buildings: creep, but nobody comes from the right",
+  "reviewer": "pr1 2026-12-15 (conf 0.7)",
+  "evidence": [
+   "pr1/a02.png",
+   "pr1/s02-0.jpg",
+   "pr1/z8.jpg"
+  ]
+ },
+ {
+  "node": 274222525,
+  "name": "Route de Daillens / Route de la Gare",
+  "passes": [
+   "L-DAILLENS@9000",
+   "L-E-BOURNENS@17374"
+  ],
+  "status": "pr_left",
+  "conf": 0.75,
+  "why": "you turn RIGHT into Route de Lussery: no arm is on your right (the others are ahead and left). Audit #174 called this pass PR because \"the road the learner turns into is on the right\"; mind the zebra on Route de Lussery",
+  "reviewer": "pr2 2026-12-15 (conf 0.75)",
+  "evidence": [
+   "pr2/a-274222525.png",
+   "pr2/s-274222525.jpg",
+   "pr2/z-274222525.png"
+  ]
+ },
+ {
+  "node": 1274772547,
+  "name": "Route de Cossonay / Chemin de la Fusion",
+  "passes": [
+   "R-A1-S@6400",
+   "L-N-A1-S@2494",
+   "L-N-CHAVORNAY@2494",
+   "L-E-GOUMOENS@2494"
+  ],
+  "status": "unclear",
+  "conf": 0.6,
+  "short": "Chemin de la Fusion on the right: only the yellow painted strip crosses its mouth, so who goes first is not settled",
+  "why": "Lussery-Villars, Chemin de la Fusion on the right: a continuous YELLOW painted pedestrian strip (marking 6.19) runs across the whole mouth; no sign, no teeth. Strict reading: the strip is carriageway, priority to the right stands; the user reads it as a pavement crossing (art. 15 al. 3 OCR). To be confirmed on site. Neutral: no give-way is expected, nothing is faulted, no side car.",
+  "reviewer": "pr0 2026-12-15 (conf 0.6)",
+  "evidence": [
+   "pr0/a_1274772547.png",
+   "pr0/a_1274772547_z.png",
+   "pr0/sv_1274772547_0.jpg",
+   "pr0/sv_1274772547_south.jpg",
+   "pr0/sv_1274772547_x.jpg"
+  ]
+ },
+ {
+  "node": 332062526,
+  "name": "Route de Lausanne / Chemin de la Boquette",
+  "passes": [
+   "L-S-CRISSIER@22932"
+  ],
+  "status": "unclear",
+  "conf": 0.55,
+  "short": "Chemin de la Boquette on the right: only a flush kerb band crosses its mouth, so who goes first is not settled",
+  "why": "Chemin de la Boquette on the right: unsigned public residential road, but a flush granite band continues the kerb line across its mouth (the footway itself is interrupted). Same question as Chemin de la Fusion. Neutral: no give-way is expected, nothing is faulted, no side car.",
+  "reviewer": "pr1 2026-12-15 (conf 0.55)",
+  "evidence": [
+   "pr1/a30.png",
+   "pr1/s30-0.jpg",
+   "pr1/z3.jpg",
+   "pr1/z4.jpg",
+   "pr1/z7.jpg"
+  ]
+ },
+ {
+  "node": 307521565,
+  "name": "Route d'Eclagnens / Ruelle du Pré de la Caille",
+  "passes": [
+   "L-E-GOUMOENS@23740"
+  ],
+  "status": "unclear",
+  "conf": 0.55,
+  "short": "Chemin Pré Baillif on the right: only a flush kerb band crosses its mouth, so who goes first is not settled",
+  "why": "Chemin Pré Baillif on the right (zone 30): no sign, no teeth; the footway ends at the mouth and only a flush kerb band crosses it. Same question as Chemin de la Fusion. Neutral: no give-way is expected, nothing is faulted, no side car.",
+  "reviewer": "pr1 2026-12-15 (conf 0.55)",
+  "evidence": [
+   "pr1/a14.png",
+   "pr1/s14-0.jpg",
+   "pr1/s14-1.jpg",
+   "pr1/z3.jpg",
+   "pr1/z5.jpg"
+  ]
+ },
+ {
+  "node": 314971804,
+  "name": "Rue du Verdet / Ruelle de la Pendule",
+  "passes": [
+   "L-E-GOUMOENS@20696"
+  ],
+  "status": "unclear",
+  "conf": 0.4,
+  "short": "Ruelle de la Pendule on the right: the pictures do not show whether a kerb crosses its mouth",
+  "why": "Penthéréaz, Ruelle de la Pendule on the right: no Street View, aerial in deep shadow; the kerb line of Rue du Verdet seems to continue across the mouth. Low confidence (0.4). Neutral: no give-way is expected, nothing is faulted, no side car.",
+  "reviewer": "pr0 2026-12-15 (conf 0.4)",
+  "evidence": [
+   "pr0/a_314971804.png",
+   "pr0/a_314971804_z.png",
+   "pr0/sv_314971804_0.jpg",
+   "pr0/sv_x1.jpg"
+  ]
+ },
+ {
+  "node": 1018475726,
+  "name": "En Coulaye",
+  "passes": [
+   "L-S-CRISSIER@18838"
+  ],
+  "status": "unclear",
+  "conf": 0.55,
+  "short": "you join En Coulaye from an access road: most likely YOU give way to both directions here (not confirmed)",
+  "why": "you come OUT of a service access onto En Coulaye (centre dashes run past the mouth, a thin kerb line seems to cross it): the reviewer thinks you give way to both directions (art. 15 al. 3 OCR) but had no Street View. Low confidence (0.55). Neutral: no give-way is expected, nothing is faulted, no side car.",
+  "reviewer": "pr0 2026-12-15 (conf 0.55)",
+  "evidence": [
+   "pr0/a_1018475726.png",
+   "pr0/a_1018475726_z.png",
+   "pr0/sv_1018475726_0.jpg",
+   "pr0/sv_x2.jpg"
+  ]
+ },
+ {
+  "node": 5354448466,
+  "name": "Route de Chevilly",
+  "passes": [
+   "R-COUNTRY@2652"
+  ],
+  "status": "unclear",
+  "conf": 0.5,
+  "short": "the lane on the right looks like a farm road (it would give way), but that is not confirmed",
+  "why": "Route de Chevilly: the lane on the right is a 3 m unmarked lane between fields (looks like a farm road, which would give way); the dashed edge line runs across its mouth. Low confidence (0.5). Neutral: no give-way is expected, nothing is faulted, no side car.",
+  "reviewer": "pr0 2026-12-15 (conf 0.5)",
+  "evidence": [
+   "pr0/a_5354448466.png",
+   "pr0/sv_5354448466_0.jpg"
+  ]
+ },
+ {
+  "node": 4657488584,
+  "name": "Rue de Mussel / Impasse des Pruniers",
+  "passes": [
+   "L-TOWN@6278"
+  ],
+  "status": "unclear",
+  "conf": 0.5,
+  "short": "Impasse des Pruniers on the right: only a flush edge strip crosses its mouth, so who goes first is not settled",
+  "why": "Impasse des Pruniers on the right: a 3 m dead-end lane; the pale flush edge strip of the street appears to carry on across its mouth (access over a flush strip?). Low confidence (0.5). Neutral: no give-way is expected, nothing is faulted, no side car.",
+  "reviewer": "pr2 2026-12-15 (conf 0.5)",
+  "evidence": [
+   "pr2/a-4657488584.png",
+   "pr2/s-4657488584.jpg",
+   "pr2/z-4657488584.png",
+   "pr2/f-1.jpg"
+  ]
+ },
+ {
+  "node": 286327677,
+  "name": "Place du Collège / Route de la Plantaz",
+  "passes": [
+   "L-E-BOURNENS@8500"
+  ],
+  "status": "unclear",
+  "conf": 0.5,
+  "short": "Chemin du Flon on the right crosses a paved forecourt: who goes first is not settled",
+  "why": "Bournens, raised square: Route de la Plantaz is on the left, but Chemin du Flon (3 m lane) is on the RIGHT and reaches the junction across the beige paved forecourt; not seen at ground level. Low confidence (0.5). Neutral: no give-way is expected, nothing is faulted, no side car.",
+  "reviewer": "pr2 2026-12-15 (conf 0.5)",
+  "evidence": [
+   "pr2/a-286327677.png",
+   "pr2/s-286327677.jpg",
+   "pr2/z-286327677.png",
+   "pr2/f-3.jpg"
+  ]
+ },
+ {
+  "node": 2331743176,
+  "name": "Chemin de Villars",
+  "passes": [
+   "L-S-CRISSIER@16258"
+  ],
+  "status": "unclear",
+  "conf": 0.6,
+  "short": "the lane on the right: flush kerb stones and the yellow strip cross its mouth, so who goes first is not settled",
+  "why": "Chemin de Villars: the lane on the right leads to parking behind the houses; a band of flush kerb stones and the yellow pedestrian strip run across its mouth, prohibition sign on the shed. Probably an access that gives way, but conf 0.6. Neutral: no give-way is expected, nothing is faulted, no side car.",
+  "reviewer": "pr2 2026-12-15 (conf 0.6)",
+  "evidence": [
+   "pr2/a-2331743176.png",
+   "pr2/s-2331743176.jpg",
+   "pr2/z-2331743176.png",
+   "pr2/f-2.jpg"
+  ]
+ },
+ {
+  "node": 259611517,
+  "name": "Rue de la Gare / Route de Chavornay",
+  "passes": [
+   "L-N-CHAVORNAY@13376"
+  ],
+  "status": "yield",
+  "conf": 0.8,
+  "own": "stop",
+  "why": "Bavois: a solid white stop line crosses your lane on Rue de la Gare just after the zebra (near edge at about 13367 m, 0.1 m aerial) and the arm facing you has STOP painted on the road: treated as a STOP (owner's decision 2026-12-15 after seeing the photo; the sign itself was not seen, the street has no Street View): full stop, give way to both directions of Route de Chavornay, then turn left",
+  "reviewer": "pr0 2026-12-15 (conf 0.7)",
+  "evidence": [
+   "pr0/a_259611517.png",
+   "pr0/a_259611517_z.png",
+   "pr0/sv_259611517_0.jpg",
+   "pr0/sv_x1.jpg",
+   "pr0/sv_x2.jpg"
+  ]
+ },
+ {
+  "node": 305489651,
+  "name": "Route de Condémine / Route de Sullens",
+  "passes": [
+   "L-S-CRISSIER@16840"
+  ],
+  "status": "yield",
+  "conf": 0.95,
+  "own": "give_way",
+  "why": "Route de Condémine ends at Route de Sullens with YOUR give-way sign (3.02, on the splitter island) and a row of teeth across your lane: give way to both directions before turning left",
+  "reviewer": "pr1 2026-12-15 (conf 0.95)",
+  "evidence": [
+   "pr1/a29.png",
+   "pr1/s29-0.jpg"
+  ]
+ },
+ {
+  "node": 294678362,
+  "name": "Route du Mont / Place du Collège",
+  "passes": [
+   "L-E-BOURNENS@8446"
+  ],
+  "status": "yield",
+  "conf": 0.9,
+  "own": "give_way",
+  "why": "Bournens: your arm has a row of six give-way teeth across its lane and a solid centre line: give way to both directions of Route du Mont before turning left (0.1 m aerial; the sign itself was not seen)",
+  "reviewer": "pr1 2026-12-15 (conf 0.9)",
+  "evidence": [
+   "pr1/a33.png",
+   "pr1/a33z.png",
+   "pr1/s33-0.jpg"
+  ]
+ },
+ {
+  "node": 1281992135,
+  "name": "Praz-Gérémoz / Route de la Gare",
+  "passes": [
+   "L-E-GOUMOENS@33480"
+  ],
+  "status": "yield",
+  "conf": 0.9,
+  "own": "stop",
+  "why": "Penthalaz: Praz-Gérémoz ends at Route de la Gare with STOP painted on the road and a stop line across your lane (near edge at 33475 m, 0.1 m aerial): full stop, give way to both directions, then left to the roundabout. STOP step added to routes.js through data/step-overrides.json",
+  "reviewer": "pr2 2026-12-15 (conf 0.9)",
+  "evidence": [
+   "pr2/a-1281992135.png",
+   "pr2/s-1281992135.jpg",
+   "pr2/z-1281992135.png",
+   "pr2/f-3.jpg"
+  ]
+ },
+ {
+  "node": 271330470,
+  "name": "Route de Cossonay / Route de Daillens",
+  "passes": [
+   "L-E-BOURNENS@4811"
+  ],
+  "status": "yield",
+  "conf": 0.8,
+  "own": "give_way",
+  "why": "Penthaz: your west arm (Route de Cossonay) meets the red-surfaced through road Route de Daillens - Route de Lausanne at a row of six shark teeth (OSM give_way node 5 m before the junction, 0.1 m aerial): give way to traffic from Route de Daillens on your left and to oncoming traffic",
+  "reviewer": "pr2 2026-12-15 (conf 0.8, reported under node 1946267117)",
+  "evidence": [
+   "pr2/a-1946267117.png",
+   "pr2/z-1946267117.png",
+   "pr2/f-2.jpg"
+  ]
+ },
+ {
+  "node": 253090197,
+  "name": "Route de Crissier / Route de Pont-Bleu",
+  "passes": [
+   "L-S-CRISSIER@12352"
+  ],
+  "status": "skip",
+  "conf": 0.95,
+  "why": "signal-controlled crossroads (traffic lights on every arm, lane arrows, stop lines): removed from the inventory",
+  "reviewer": "pr1 2026-12-15 (conf 0.95)",
+  "evidence": [
+   "pr1/a21.png",
+   "pr1/s21-0.jpg"
+  ]
  }
 ]

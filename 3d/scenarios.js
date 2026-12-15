@@ -195,26 +195,28 @@
 
   // Motorway on-ramp. o: nodeD (where the acceleration lane meets the carriageway), path
   function MergeScenario(o) { return ctx => {
-    const P = PATHS[o.path], mergeD = o.nodeD - 12, vT = 85 * KMH; let T = null, A = null, looked = false, merged = false, autoLookT = 0;
+    // The right lane carries real motorway traffic: three vehicles from behind, each at its own 100-120 km/h (it used to be a truck and a car at 85, far too easy to merge in front of).
+    const P = PATHS[o.path], mergeD = o.nodeD - 12, vOf = () => (100 + Math.random() * 20) * KMH, kOf = () => Math.random() < 0.25 ? 'van' : 'car'; let T = null, A = null, B = null, W = [], looked = false, merged = false, autoLookT = 0;
     const remL = () => o.nodeD - SIM.d, gap = w => w.rem() - remL();   // >0: actor is behind the learner
     return { tick(dt) {
       const d = SIM.d, v = SIM.v; if (!P) return true;
-      if (!T) { const lead = Math.min(P.cs - 80, remL() + 10); T = ctx.through(o.path, { kind: 'truck', speed: vT, lead, lane: 1.6, after: 560 }); A = ctx.through(o.path, { kind: 'car', speed: vT, lead: lead + 62, lane: 1.6, after: 560 }); }
+      if (!T) { const lead = Math.min(P.cs - 80, remL() + 10); const gB = 62 + 55 + Math.random() * 45; T = ctx.through(o.path, { kind: kOf(), speed: vOf(), lead, lane: 1.6, after: 560 }); A = ctx.through(o.path, { kind: kOf(), speed: vOf(), lead: lead + 62, lane: 1.6, after: 560 }); B = ctx.through(o.path, { kind: kOf(), speed: vOf(), lead: lead + gB, lane: 1.6, after: 560 });
+        W = [T, A, B]; for (const w of W) w.vT = vOf(); B.gB = gB; }
       if (!merged) {
-        if (remL() > 170) { const want = remL() + 10, sp = Math.max(7, Math.min(36, v + (T.rem() - want) * 0.8)); T.setSpeed(sp); A.setSpeed(Math.max(7, Math.min(36, sp + (A.rem() - T.rem() - 62) * 0.8))); }
-        else { T.setSpeed(vT); A.setSpeed(vT); }
+        if (remL() > 170) { const want = remL() + 10, sp = Math.max(7, Math.min(36, v + (T.rem() - want) * 0.8)); T.setSpeed(sp); A.setSpeed(Math.max(7, Math.min(36, sp + (A.rem() - T.rem() - 62) * 0.8))); B.setSpeed(Math.max(7, Math.min(36, sp + (B.rem() - T.rem() - B.gB) * 0.8))); }
+        else for (const w of W) w.setSpeed(w.vT);   // released 170 m before the end of the lane: from here each drives its own speed and closes in from behind
         if (remL() < 300 && SIM.look <= -60) looked = true;
         if (S.auto && remL() < 260) { ctx.auto = true; if (remL() < 150 && autoLookT < 1.2) { autoLookT += dt; S.look = -90; } else if (S.look === -90) S.look = 0;
           if (remL() < 230 && gap(T) < 34) SIM.v = Math.min(31, SIM.v + 1.6 * dt); }   // accelerate briskly to get clear ahead of the truck
         if (d >= mergeD) { merged = true; if (S.auto) S.look = 0; let bad = false;
-          for (const w of [T, A]) { const g = gap(w), L = w.kind === 'truck' ? 11 : 7;
+          for (const w of W) { const g = gap(w), L = w.kind === 'truck' ? 11 : 7;
             if (Math.abs(g) < L) { bad = true; ctx.fault(`Merged straight into the ${w.name} in the right lane: there was no gap`); }
             else if (g > 0 && g < Math.max(14, w.v * 1.0) && w.v > v - 1) { bad = true; ctx.fault(`Cut in ${Math.round(g)} m in front of the ${w.name}: it had to brake. Merge only into a gap of about 2 seconds`); }
             else if (g < 0 && -g < Math.max(12, v * 0.8) && v > w.v + 1) { bad = true; ctx.fault(`Merged ${Math.round(-g)} m behind the ${w.name} while still faster: keep a 2-second gap`); } }
-          if (v * 3.6 < 68) ctx.fault(`Joined the A1 at only ${kmh(v)} km/h: use the acceleration lane to reach traffic speed (80–100)`); else ctx.good(`matched traffic speed (${kmh(v)} km/h)`);
+          if (v * 3.6 < 68) ctx.fault(`Joined the A1 at only ${kmh(v)} km/h: use the acceleration lane to reach traffic speed (90–110)`); else ctx.good(`matched traffic speed (${kmh(v)} km/h)`);
           if (!looked) ctx.fault('No shoulder check to the left (mouse) before moving into the lane'); else ctx.good('shoulder check done');
           if (!bad) ctx.good('picked a safe gap'); }
-      } else for (const w of [T, A]) { const g = gap(w); w.setSpeed(g > 0 && g < 28 ? Math.min(vT, Math.max(8, v - (g < 14 ? 2 : 0))) : vT); }   // traffic behind keeps its distance
+      } else for (const w of W) { const g = gap(w); w.setSpeed(g > 0 && g < 28 ? Math.min(w.vT, Math.max(8, v - (g < 14 ? 2 : 0))) : w.vT); }   // traffic behind keeps its distance
       return d > o.nodeD + 220;
     }, rule: 'Motorway entry: traffic on the A1 has priority. Accelerate on the lane to traffic speed, mirror – indicator – shoulder check, then slide into a gap without making anyone brake; never stop at the end of the lane unless you must.' };
   }; }
@@ -271,9 +273,9 @@
         brief: 'STOP ahead, turn ' + turn + '. Fast cross traffic, the hedge blocks the view.',
         make: StopScenario({ stopD: sd, boxD: b, turn, cross: [
           { path: 'tcs_L', from: 'left', kind: 'car', kmh: 76, t: 3.2 }, { path: 'tcs_R', from: 'right', kind: 'van', kmh: 70, t: 6.4 }, { path: 'tcs_L', from: 'left', kind: 'car', kmh: 80, t: 9.8 }] }) }; } },
-    { id: 'sarrazStop', path: 'sarraz_L', rel: -63, tol: 35, make: (b, x) => ({ title: 'STOP: end of the A1 exit ramp La Sarraz', at: x.stopD ?? b - 12, trig: b - 185, end: b + 40,
+    { id: 'sarrazStop', path: 'sarraz_L', rel: -63, tol: 35, make: (b, x) => ({ title: 'STOP: end of the A1 exit ramp La Sarraz', at: x.stopD ?? b - 3.5, trig: b - 185, end: b + 40,   // the painted STOP line is at 11909 m of route 1 in the app's metres (anchor 11912.5); the route step was moved there (data/step-overrides.json), so x.stopD normally gives it. The old b - 12 judged the stop 8 m before the line
         brief: 'STOP at the end of the ramp, turn left. 80 km/h traffic hidden by bushes.',
-        make: StopScenario({ stopD: x.stopD ?? b - 12, boxD: b + 15, turn: 'left', cross: [
+        make: StopScenario({ stopD: x.stopD ?? b - 3.5, boxD: b + 10.5, turn: 'left', cross: [
           { path: 'sarraz_L', from: 'left', kind: 'car', kmh: 80, t: 3.4, lane: 0 }, { path: 'sarraz_R', from: 'right', kind: 'truck', kmh: 72, t: 7, lane: 0 }, { path: 'sarraz_L', from: 'left', kind: 'van', kmh: 78, t: 10.5, lane: 0 }] }) }) },
     { id: 'dizy1', path: 'dizy1_R', rel: 83, tol: 35, make: b => ({ title: 'Dizy: priority to the right at Chemin du Mare', at: b, trig: b - 145, end: b + 26, brief: 'Unmarked junction in Dizy: a car may come out of the lane on the right.',
         make: YieldScenario({ boxD: b, hold: 7, path: 'dizy1_R', kind: 'car', kmh: 24, lead: 6, maxKmh: 27, look: 45, rule: PR_RULE, faultMsg: 'Priority to the right ignored', okMsg: 'let the car from the right go first' }) }) },
@@ -290,8 +292,8 @@
     { id: 'crissier', path: 'crissier_L', rel: -169, tol: 25, ramp: true, make: b => ({ title: 'Crissier: give way at the end of the A1 exit', at: b, trig: b - 190, end: b + 25, brief: 'End of the exit ramp: give way to Route de Crissier (traffic from the left).',
         make: YieldScenario({ boxD: b, hold: 14, path: 'crissier_L', kind: 'van', kmh: 52, lane: 0, lead: 6, nearS: 3.2, look: -45, after: 200, rule: GW_RULE,
           faultMsg: 'Give-way ignored: you pulled onto Route de Crissier in front of traffic', okMsg: 'gave way and joined behind the van' }) }) },
-    { id: 'mergeCoss', path: 'mergeCoss', rel: 180, tol: 25, ramp: true, make: b => ({ title: 'A1 on-ramp Cossonay: merge', at: b - 12, trig: b - 400, end: b + 220, brief: 'Acceleration lane: truck in the right lane. Find your gap, indicate left (Q), shoulder check (mouse).', make: MergeScenario({ nodeD: b, path: 'mergeCoss' }) }) },
-    { id: 'mergeSarraz', path: 'mergeSarraz', rel: 180, tol: 25, ramp: true, make: b => ({ title: 'A1 on-ramp La Sarraz: merge', at: b - 12, trig: b - 380, end: b + 220, brief: 'Tight ramp, then a short acceleration lane: truck in the right lane. Indicate left (Q), shoulder check (mouse).', make: MergeScenario({ nodeD: b, path: 'mergeSarraz' }) }) },
+    { id: 'mergeCoss', path: 'mergeCoss', rel: 180, tol: 25, ramp: true, make: b => ({ title: 'A1 on-ramp Cossonay: merge', at: b - 12, trig: b - 400, end: b + 220, brief: 'Acceleration lane: traffic comes up from behind at 100–120 km/h. Find your gap, indicate left (Q), shoulder check (mouse).', make: MergeScenario({ nodeD: b, path: 'mergeCoss' }) }) },
+    { id: 'mergeSarraz', path: 'mergeSarraz', rel: 180, tol: 25, ramp: true, make: b => ({ title: 'A1 on-ramp La Sarraz: merge', at: b - 12, trig: b - 380, end: b + 220, brief: 'Tight ramp, then a short acceleration lane: traffic comes up from behind at 100–120 km/h. Indicate left (Q), shoulder check (mouse).', make: MergeScenario({ nodeD: b, path: 'mergeSarraz' }) }) },
   ];
   const zebra = (zd, o = {}) => ({ id: 'zebra' + Math.round(zd), title: o.title || 'Zebra: pedestrian', at: zd, trig: zd - (o.trig || 95), end: zd + 15, brief: o.brief || 'Zebra ahead.', make: ZebraScenario({ zd, ...o }) });
   // label-anchored scenarios (text of the route's own labels)
@@ -410,7 +412,7 @@
 #scen .scDb{margin-top:6px;padding:6px 8px;border-left:3px solid #2ecc71;background:rgba(255,255,255,.05);border-radius:6px}#scen .scDb span{color:#c9d1dc;font-size:11px}#scen .scDb em{color:#ffc861;font-size:11px}
 #scen .scKeys{margin-top:6px;color:#9aa3b2;font-size:11px}#scen kbd{background:#1f232c;border:1px solid #2a2f3a;border-bottom-width:2px;border-radius:4px;padding:0 4px;font:600 11px ui-monospace,monospace;color:#e8eaed}
 body.fly #scen{display:none}`;
-    document.head.appendChild(css); el = document.createElement('div'); el.id = 'scen'; document.body.appendChild(el);
+    document.head.appendChild(css); el = document.createElement('div'); el.id = 'scen'; el.style.setProperty('display', 'none', 'important');   /* hidden: the scenarios still run and are judged, the list is just not on screen */ document.body.appendChild(el);
     el.addEventListener('click', e => { const row = e.target.closest('.scRow'); if (row && enabled) jumpTo(list[+row.dataset.i]); });
   }
   function onKey(e) {

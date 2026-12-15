@@ -1,0 +1,160 @@
+{
+ "about": "Corrections to what the simulator believes about a road, from the top-down audit (data/road-audit-findings.json). Each is a stretch of ONE route; tools/road-facts.mjs carries it to every route that uses the same road (notNarrow: either direction; lanesFwd: same direction only).",
+ "fixes": [
+  {
+   "kind": "notNarrow",
+   "route": "L-A1-LSN",
+   "d0": 6250,
+   "d1": 6273,
+   "why": "Route du Grand-Pré at the motorway junction is a divided road; the route is on its one-way carriageway and then takes the on-ramp."
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-A1-LSN",
+   "d0": 13938,
+   "d1": 14243,
+   "why": "Approach and exit of the roundabout at ~14070-14100 are separate one-way carriageways: split by a splitter island before the ring and by a wide grass/kerbed med"
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-A1-LSN",
+   "d0": 15050,
+   "d1": 15883,
+   "why": "Open-country road with a clearly painted dashed centre line and two lanes; asphalt measured ~6.2 m at 15500-15560 (centre dashes visible through 15250-15830)."
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-A1-LSN",
+   "d0": 19100,
+   "d1": 20096,
+   "why": "Route de Crausaz / Route de Gollion along the railway and through the industrial area: a normal two-way road, asphalt ~6 m or more (measured ~6.5 m at 19120-191"
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-A1-LSN",
+   "d0": 20096,
+   "d1": 20223,
+   "why": "Urban street into the roundabout: two-way, parked cars alongside, yellow zebra crossings at ~20158 and ~20232, carriageway at least 5.6 m."
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-A1-N",
+   "d0": 24,
+   "d1": 95,
+   "why": "Chemin de Grand-Verney has a dashed white centre line and ~6 m of asphalt between the kerb and the yellow parking line."
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-A1-N",
+   "d0": 330,
+   "d1": 453,
+   "why": "Route de Dizy approaching the roundabout is ~7.5 m wide with a yellow dashed cycle strip on each side and no centre line (core carriageway). The cyan outline is"
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-A1-N",
+   "d0": 5993,
+   "d1": 6298,
+   "why": "Dual carriageway with a grass median between the Grand-Pré roundabout and the motorway junction; the route uses the south-west carriageway, a single one-way lan"
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-A1-N",
+   "d0": 20898,
+   "d1": 21000,
+   "why": "Route de Dizy leaving the roundabout: the exit has a splitter island (one-way exit carriageway up to about 20966 per the facts) and looks like a normal industri"
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-DAILLENS",
+   "d0": 5223,
+   "d1": 6698,
+   "why": "Route de Daillens (Bellefan roundabout to Daillens village): straight open road about 6 m wide with a painted dashed centre line and edge lines throughout (visi"
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-E-BOURNENS",
+   "d0": 11263,
+   "d1": 11442,
+   "why": "Road ~7 m wide with white edge lines; cars fit side by side in their own lanes (a car at ~11440 keeps well right of the centre)."
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-E-BOURNENS",
+   "d0": 11750,
+   "d1": 12098,
+   "why": "Normal two-lane road with a painted dashed centre line all along (clear at 11750-11990); asphalt ~7 m wide at 11900-11950."
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-E-GOUMOENS",
+   "d0": 28553,
+   "d1": 28760,
+   "why": "Route de Daillens west of the village is ~6.5 m of asphalt (no centre line), clearly wider than the outline on both sides."
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-E-GOUMOENS",
+   "d0": 29888,
+   "d1": 30240,
+   "why": "Route de Bettens ~6 m wide, no centre line, constant width before and after 29888; white transverse bars on the learner's lane at ~30130-30150 (village-approach"
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-E-GOUMOENS",
+   "d0": 33050,
+   "d1": 33250,
+   "why": "Same stretch: 7-9 m wide road with lane markings, central island and turning pocket."
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-E-GOUMOENS",
+   "d0": 33563,
+   "d1": 33818,
+   "why": "Route de la Gare south of the roundabout is ~8 m of asphalt, with a dashed yellow line (cycle lane) on the east side ~2 m east of the route line; splitter islan"
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-N-CHAVORNAY",
+   "d0": 7518,
+   "d1": 7650,
+   "why": "Route de La Sarraz entering the village past the nursery: the carriageway keeps the same width as the 7 m two-lane section before it (about 6.5-7 m), centre-lin"
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-S-CRISSIER",
+   "d0": 12403,
+   "d1": 12648,
+   "why": "Chemin de Praz: ~5 m street with cars parked along one side."
+  },
+  {
+   "kind": "notNarrow",
+   "route": "L-S-CRISSIER",
+   "d0": 18228,
+   "d1": 18395,
+   "why": "18228-18390 is the northbound carriageway of a divided road (median, separate southbound carriageway to the west) leading into a roundabout at ~18365-18395."
+  },
+  {
+   "kind": "notNarrow",
+   "route": "R-A1-S",
+   "d0": 18708,
+   "d1": 18750,
+   "why": "Route du Grand-Pré here is a divided road: the route joins a one-way carriageway (the facts agree: secondary ONE-WAY lanes=1) separated from the opposite carria"
+  },
+  {
+   "kind": "notNarrow",
+   "route": "R-COUNTRY",
+   "d0": 13850,
+   "d1": 15050,
+   "why": "Route de Crausaz outside the village: painted dashed centre line and edge lines visible at 13950-14010, 14300-14360 and continuously 14550-14900; carriageway ab"
+  },
+  {
+   "kind": "lanesFwd",
+   "lanes": 2,
+   "route": "L-A1-N",
+   "d0": 4130,
+   "d1": 4680,
+   "why": "Route du Grand-Pré: three-lane road, 2 lanes in the route direction + 1 oncoming (merge arrows, continuous line)"
+  }
+ ]
+}

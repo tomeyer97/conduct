@@ -3,6 +3,7 @@
 // Lines: ../data/examiner-lines.json (loaded at start). U toggles the examiner (directions stay on K).
 (() => {
   const RULES = [   // fault text (English, from the modules) -> line category
+    [/wrong lane/i, 'lane_wrong'], [/crossed a solid line/i, 'lane_solid'], [/hatched area|traffic island/i, 'lane_hatch'],   // lanes.js
     [/narrow road.*(blind bend|half of)/i, 'nroad_fast'], [/narrow road|route étroite/i, 'nroad_meet'],   // narrow: roads too narrow for two cars (narrow.js) — first, their texts also contain 'oncoming', 'km/h', 'keep'
     [/narrowing|rétrécissement/i, 'narrow_fault'],   // calming: village-entry narrowing (calming.js) — first, its texts also contain 'oncoming car', 'priority'
     // lights: traffic lights (lights.js) — first, their texts also contain 'stop line', 'merge'…
@@ -40,7 +41,8 @@
   const fromBag = cat => { const arr = L && L[cat]; if (!arr) return null; if (!bag[cat] || !bag[cat].length) bag[cat] = [...arr].sort(() => Math.random() - 0.5); return bag[cat].pop(); };
   try { on = JSON.parse(localStorage.getItem('3d:examiner') ?? 'true'); } catch {}
   const pick = cat => { const arr = L && L[cat]; if (!arr || !arr.length) return null; let i, n = 0; do { i = Math.floor(Math.random() * arr.length); } while (arr.length > 1 && i === last[cat] && ++n < 5); last[cat] = i; return arr[i]; };
-  function say(cat, urgent = true, isWarn = false) {
+  const voiceSet = () => (window.SETTINGS && SETTINGS.get('examiner')) || 'on';   // settings panel: 'on' | 'directions' | 'off'
+  function say(cat, urgent = true, isWarn = false) { if (voiceSet() !== 'on') return;
     if (!on || !window.VOICE_FR) return; const now = performance.now();
     if (now - lastAny < 2500 && cat !== 'collision') return;       // never a wall of shouting
     const line = pick(cat); if (!line) return; lastAny = now;
@@ -67,6 +69,9 @@
     [/why are you signalling/i, 'why_signal'],
     [/signal earlier|indicator|signal/i, 'signal'],
     [/pedestrian/i, 'ped_fast'],
+    [/lane choice|lanes split ahead/i, 'lane_ahead'],   // lanes.js
+    [/unclear priority in/i, 'pr_unclear'],   // prtraffic: neutral junctions (painted strip / flush band across the side road)
+    [/give way in \d|teeth are on your road/i, 'yield_ahead'],   // prtraffic: the learner's own give-way
     [/keep right|left of the centre/i, 'keepright'],
     [/bend/i, 'bend'],
     [/brakes for a parking|car ahead brakes/i, 'lead_brake'],
@@ -106,7 +111,7 @@
         const r = SIM.route, nt = r && r.turns.find(t => t.d > SIM.d + 2), calm = !nt || nt.d - SIM.d > 250;
         const scenarioActive = !!document.querySelector('#scen .scRow b[style*="ffb020"]');
         // awkward small talk after a long silence, only when nothing demanding is coming
-        if (on && !S.auto && SIM.v > 4 && calm && !scenarioActive && now - lastVoice > talkAfter && now - lastAny > 20000) {
+        if (on && voiceSet() === 'on' && !S.auto && SIM.v > 4 && calm && !scenarioActive && now - lastVoice > talkAfter && now - lastAny > 20000) {
           const line = fromBag('smalltalk'); if (line && window.VOICE_FR) { VOICE_FR.say(line, false); lastVoice = now; lastAny = now; talkAfter = 40000 + Math.random() * 50000; }
         }
         // harsh braking (> 6.5 m/s²), not when an emergency was the right call (fault toasts handle those)

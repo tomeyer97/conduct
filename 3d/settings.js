@@ -7,6 +7,7 @@
 //   SETTINGS.get(name)            'traffic' -> 'light' | 'normal' | 'heavy' | 'rush'
 //                                 'peds'    -> 'few' | 'normal' | 'busy'
 //                                 'weather' -> 'sunny' | 'overcast' | 'rain' | 'heavy' | 'dusk'
+//                                 'examiner' -> 'on' | 'directions' (no reactions / small talk) | 'off' (silent)
 //   SETTINGS.set(name, value)     saves + notifies listeners (unknown values are ignored)
 //   SETTINGS.on(name, fn)         fn(value, name) whenever that setting changes ('*' = any setting)
 //   SETTINGS.trafficK             spawn-rate multiplier of the traffic level: 0.5 / 1 / 2 / 3.5
@@ -16,6 +17,7 @@
   const DEF = {
     traffic: { label: 'Traffic', def: 'normal', opts: [['light', 'Light'], ['normal', 'Normal'], ['heavy', 'Heavy'], ['rush', 'Rush hour']] },
     peds: { label: 'Pedestrians', def: 'normal', opts: [['few', 'Few'], ['normal', 'Normal'], ['busy', 'Busy']] },
+    examiner: { label: 'Examiner voice', def: 'on', opts: [['on', 'On'], ['directions', 'Directions only'], ['off', 'Off']] },   // on = directions + reactions; read by examiner.js and ../voice-fr.js
     weather: { label: 'Weather', def: 'sunny', opts: [['sunny', 'Sunny'], ['overcast', 'Overcast'], ['rain', 'Light rain'], ['heavy', 'Heavy rain + fog'], ['dusk', 'Dusk + rain']] },
   };
   const ALIAS = { 'rush hour': 'rush', rushhour: 'rush', 'light rain': 'rain', lightrain: 'rain', 'heavy rain': 'heavy', heavyrain: 'heavy', fog: 'heavy', sun: 'sunny', clear: 'sunny', low: 'light', high: 'heavy', many: 'busy' };

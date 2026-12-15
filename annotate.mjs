@@ -3,6 +3,7 @@
 //            (OpenStreetMap via Overpass), data/visual-*.json (labels from Street View review, optional)
 //   output:  routes.js  ->  window.ROUTES = [{ ..., speed: [{d, v}], labels: [{d, kind, text, sev, src}] }]
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { applyRouteFixes } from './tools/route-fixes.mjs';   // hand-verified corrections to the finished route (data/step-overrides.json entries with a "fix" key)
 
 const here = new URL('.', import.meta.url).pathname;
 const read = f => JSON.parse(readFileSync(here + f, 'utf8'));
@@ -246,7 +247,7 @@ for (const r of routes) {
   }
   r.labels = out.filter(l => l.kind !== 'speed');   // speed is shown by the roundel, not as a label
   // per-turn corrections from the Street View reviews
-  for (const o of stepOverrides.filter(o => o.route === r.id)) {
+  for (const o of stepOverrides.filter(o => o.route === r.id && !o.fix)) {
     const st = r.steps.filter(x => (!o.type || x.type.startsWith(o.type)) && Math.abs(x.d - o.d) <= (o.tol || 100)).sort((a, b) => Math.abs(a.d - o.d) - Math.abs(b.d - o.d))[0];
     if (st) Object.assign(st, o.set); else console.error('step override not matched', o);
   }
@@ -281,6 +282,9 @@ for (const r of routes) {
   // ---- clean up maneuvers: unnamed turns into the TCS at the end
   const arrive = r.steps[r.steps.length - 1];
   for (const s of r.steps) if (!s.name && !s.ref && s !== arrive && len - (s.d ?? 0) < 250) s.name = 'the TCS entrance';
+  // road-audit corrections last, on the finished steps / labels / limits (so the snapping and de-duplication above cannot undo them);
+  // the same function patches an existing routes.js: node tools/route-fixes.mjs --write
+  applyRouteFixes(r, stepOverrides);
   const c = {}; out.forEach(l => c[l.kind] = (c[l.kind] || 0) + 1);
   console.log(r.id.padEnd(10), 'speed', r.speed.map(s => s.v).join('→'), '|', JSON.stringify(c));
 }

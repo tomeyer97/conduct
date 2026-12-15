@@ -60,8 +60,8 @@ const ll = p => [p[1], p[0]];
 function combosOf(v) { const out = []; for (const a of v.gates) { if (a.oneway === 'out') continue; for (const b of v.gates) { if (b === a || b.oneway === 'in') continue; out.push({ a: a.i, b: b.i }); } } return out; }   // = 3d/village-drill.js
 const gname = g => `${g.towards || g.compass} (${g.compass})`;
 // calming: village-entry narrowings / islands (3d/calming.json, tools/calming.mjs) with a 3D drill link each
-const CALM_TXT = { R: 'your lane is blocked: pass left of it, <b>give way to oncoming traffic</b>', L: 'the oncoming lane is blocked: <b>you have priority</b>', C: 'central island: keep right of it' };
-function calmItems(CM, slug) { if (!CM) return []; const out = []; CM.sites.forEach(s => { if (slug && s.slug !== slug) return; for (const u of s.uses) out.push({ s, u }); }); return out; }
+const CALM_TXT = { R: 'your lane is blocked: pass left of it, <b>give way to oncoming traffic</b>', L: 'the oncoming lane is blocked: <b>you have priority</b>', C: 'central island: keep right of it', B: 'one lane (pinched from both sides / one-lane bridge): <b>the sign decides; unsigned, whoever is second waits</b>' };
+function calmItems(CM, slug) { if (!CM) return []; const out = []; CM.sites.forEach(s => { if (s.quiet) return;   /* islands that are just road furniture (refuges, junction islands), not village-entry drills */ if (slug && s.slug !== slug) return; for (const u of s.uses) out.push({ s, u }); }); return out; }
 const calmLi = ({ s, u }) => `<li><a href="3d/?calming=${u.route}:${u.d}">▶ Drive it</a> ${esc(s.name)} — route ${u.n} at ${(u.d / 1000).toFixed(2)} km: ${CALM_TXT[u.side]}${s.sign ? ' (sign ' + s.sign + ')' : s.kind === 'island' ? '' : ' (no sign: the blocked side gives way)'} <span class="sg">· ${s.conf >= 0.8 ? 'verified' : 'likely'}: ${esc(s.source)}</span></li>`;
 // narrow: roads too narrow for two cars (3d/narrow.json, tools/narrow-roads.mjs), one 3D drill link per road
 fetch('3d/narrow.json', { cache: 'no-cache' }).then(r => r.json()).then(N => {
@@ -74,8 +74,8 @@ fetch('3d/narrow.json', { cache: 'no-cache' }).then(r => r.json()).then(N => {
     <p class="sg">Rule (OCR art. 4 al. 2): on a road too narrow for two vehicles you must be able to stop within <b>half</b> the distance you can see. When two cars meet: both slow right down and move to the right edge; on a single track one stops — usually the one nearer a passing place / field entrance, on a steep road the one going downhill (art. 9); heavy vehicles have precedence. Usually no sign: it is your judgement. Source: swisstopo swissTLM3D road classes + Street View notes.</p></details>`; }).catch(() => {});
 Promise.all([fetch('3d/villages.json', { cache: 'no-cache' }).then(r => r.json()), fetch('3d/calming.json', { cache: 'no-cache' }).then(r => r.json()).catch(() => null)]).then(([J, CM]) => {
   { const all = calmItems(CM), el = document.getElementById('calm');
-    if (el && all.length) el.innerHTML = `<details open><summary><b>Narrowings and islands at village entries (${CM.sites.length} places, ${all.length} passes on the routes)</b> — <a href="3d/?calming=all">▶ drill them all in 3D</a></summary><ul class="combos">${all.map(calmLi).join('')}</ul>
-      <p class="sg">Rule (signs 3.08 / 3.09 when present): where the road is narrowed on one side, the driver whose lane is obstructed gives way to oncoming traffic, unless a sign says otherwise.</p></details>`; }
+    if (el && all.length) el.innerHTML = `<details open><summary><b>Narrowings and islands at village entries (${CM.sites.filter(s => !s.quiet).length} places, ${all.length} passes on the routes)</b> — <a href="3d/?calming=all">▶ drill them all in 3D</a></summary><ul class="combos">${all.map(calmLi).join('')}</ul>
+      <p class="sg">Rule (signs 3.09 / 3.10 when present): where the road is narrowed on one side, the driver whose lane is obstructed gives way to oncoming traffic, unless a sign says otherwise.</p></details>`; }
   const over = L.map('over', { scrollWheelZoom: false }); tiles().addTo(over);
   const names = { }; for (const r of window.ROUTES || []) names[r.id] = (window.ROUTES.indexOf(r) + 1) + ' · ' + r.name;
   (window.ROUTES || []).forEach((r, k) => L.polyline(r.line.map(ll), { color: k < 7 ? '#64748b' : '#ea580c', weight: 2, opacity: .55 }).addTo(over).bindTooltip(names[r.id]));

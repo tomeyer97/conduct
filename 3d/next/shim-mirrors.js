@@ -2,7 +2,14 @@
 // A port of ../cockpit.js (which needs a second Cesium widget and is therefore not loaded on next.html). Same DOM, CSS, keys, modes and
 // window.COCKPIT API; only the "mirror world" is new:
 //
-// HOW THE MIRRORS WORK HERE
+// HOW THE MIRRORS WORK HERE (live mode, since 2026-12: every mirror, every frame)
+//   Each visible mirror is rendered EVERY frame with its own camera into a small off-screen target (no post-processing, the main frame's shadow
+//   map, far tree cells hidden) and drawn straight into the main canvas at the place where the mirror's DOM frame sits: tone-mapped, flipped
+//   left-right, cut to the frame's rounded corners. Nothing is read back to the CPU, so the picture is as fresh as the windscreen view. The DOM
+//   element keeps the frame, the gloss and our own car's flank / rear window (a transparent 2D canvas over the picture). When frames get long
+//   the side mirrors take turns (and below ~25 fps the rear one every second frame); a skipped mirror shows its previous picture.
+//   The text below describes the older budgeted read-back design; of it only the 2D sketch fallback (?mirrors=2d, or a failed pass) is still used.
+// HOW THE MIRRORS WORKED BEFORE
 //   The mirrors show the SAME scene as the main view (same traffic, pedestrians, weather, fog, lamps), rendered with one extra camera per
 //   pass into a small off-screen target: no post-processing (no AO, bloom, weather pass), no shadow-map update (the main frame's shadow map
 //   is reused), far tree cells hidden. A tiny full-screen pass tone-maps the picture and flips it left-right (a mirror swaps sides); the
@@ -44,9 +51,9 @@ export function install(api) {
   // cam: fwd/right/up offset of the mirror camera from the driver's eye (m), turn = degrees towards that side when facing backwards,
   // fov = horizontal field of view, pitch = downward tilt. w/h: size in CSS px at a 1280 px wide window.
   const M = {
-    rear:  { w: 330, h: 100, yaw: 9,   fov: 40, turn: 0,   pitch: -2.2, cam: [-2.0, 0.37, 0.05] },
-    left:  { w: 214, h: 128, yaw: -66, fov: 30, turn: 13,  pitch: -4,   cam: [-0.3, -0.95, -0.12] },
-    right: { w: 184, h: 112, yaw: 66,  fov: 34, turn: -15, pitch: -4,   cam: [-0.3, 1.55, -0.12] },
+    rear:  { w: 330, h: 100, yaw: 9,   fov: 40, turn: 0,   pitch: -2.2, cam: [-2.0, 0.37, 0.05], rr: [[11, 17], [11, 17], [11, 17], [11, 17]] },   // rr: corner radii of the glass in CSS px (tl, tr, br, bl), from the CSS below minus the 5 px frame
+    left:  { w: 214, h: 128, yaw: -66, fov: 30, turn: 13,  pitch: -4,   cam: [-0.3, -0.95, -0.12], rr: [[13, 13], [7, 7], [9, 9], [29, 39]] },
+    right: { w: 184, h: 112, yaw: 66,  fov: 34, turn: -15, pitch: -4,   cam: [-0.3, 1.55, -0.12], rr: [[7, 7], [13, 13], [29, 39], [9, 9]] },
   };
 
   // ------------------------------------------------------------------ DOM (as cockpit.js)
@@ -68,6 +75,7 @@ body.ck-mirrors #ck .ckFrame{display:none}
 #ckSill{top:auto!important;bottom:0;width:100%;height:17vh;background:linear-gradient(180deg,#2b3039,#14171c 30%,#0a0c0f);border-top:2px solid #454c58}
 .ckM{z-index:2;box-sizing:border-box;background:#0d0f13;border:5px solid #15181d;box-shadow:0 0 0 1px #343a45,0 8px 22px rgba(0,0,0,.55);overflow:visible;transition:opacity .12s}
 .ckM canvas{display:block;width:100%;height:100%;border-radius:inherit;background:#59636e}
+.ckM.gl{background:transparent}.ckM.gl canvas{background:transparent}
 #ckMir .ckM canvas{filter:none}
 body[data-wx=heavy] #ckMir .ckM canvas{filter:blur(.5px)}
 .ckM::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(160deg,rgba(255,255,255,.14),transparent 30%,transparent 70%,rgba(0,10,30,.22));box-shadow:inset 0 0 14px rgba(0,0,0,.5)}
@@ -119,7 +127,7 @@ body[data-wx=heavy] #ckMir .ckM canvas{filter:blur(.5px)}
     const q = s => root.querySelector(s) || mroot.querySelector(s);
     dash = q('#ckDash'); wheel = q('#ckWheel'); sill = q('#ckSill');
     pillars = { L: q('#ckPL'), R: q('#ckPR'), BL: q('#ckPBL'), BR: q('#ckPBR') };
-    for (const k in M) { const m = M[k]; m.el = q('#ckM' + k); m.cv = m.el.firstChild; m.ctx = m.cv.getContext('2d', { alpha: false }); m.key = k; m.drawn = false; }
+    for (const k in M) { const m = M[k]; m.el = q('#ckM' + k); m.cv = m.el.firstChild; m.ctx = m.cv.getContext('2d'); m.key = k; m.drawn = false; }
   }
   function applyMode() { for (const m of MODES) document.body.classList.toggle('ck-' + m, mode === m); }
 
@@ -129,9 +137,11 @@ body[data-wx=heavy] #ckMir .ckM canvas{filter:blur(.5px)}
   // tone-map (ACES like the main view) + grade + flip: linear HDR target -> 8-bit, row 0 = top of the picture, left and right swapped
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quadScene = new THREE.Scene();
   const quadMat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false,
-    uniforms: { tMap: { value: null }, uExp: { value: 1 }, uSat: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = vec2(1. - uv.x, 1. - uv.y); gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader: `uniform sampler2D tMap; uniform float uExp, uSat; uniform vec3 uTint; varying vec2 vUv;
+    transparent: true,
+    uniforms: { tMap: { value: null }, uExp: { value: 1 }, uSat: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uSize: { value: new THREE.Vector2(100, 100) }, uRx: { value: new THREE.Vector4() }, uRy: { value: new THREE.Vector4() }, uA: { value: 1 } },
+    vertexShader: 'varying vec2 vUv, vP; void main(){ vUv = vec2(1. - uv.x, uv.y); vP = uv; gl_Position = vec4(position.xy, 0., 1.); }',   // left and right swapped (a mirror); vP = position on the glass, y up
+    fragmentShader: `uniform sampler2D tMap; uniform float uExp, uSat, uA; uniform vec3 uTint; uniform vec2 uSize; uniform vec4 uRx, uRy; varying vec2 vUv, vP;
+      float corner(vec2 q, float rx, float ry){ if (q.x >= rx || q.y >= ry) return 1.; vec2 e = (vec2(rx, ry) - q) / vec2(rx, ry); return clamp((1. - length(e)) * min(rx, ry) + .5, 0., 1.); }   // q = px from that corner; elliptical corner, 1 px soft edge
       vec3 fit(vec3 v){ vec3 a = v * (v + .0245786) - .000090537, b = v * (.983729 * v + .4329510) + .238081; return a / b; }
       void main(){ vec3 c = max(texture2D(tMap, vUv).rgb, 0.) * uExp / .6;
         c = mat3(.59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777) * c; c = fit(c);
@@ -139,25 +149,16 @@ body[data-wx=heavy] #ckMir .ckM canvas{filter:blur(.5px)}
         c = pow(c, vec3(1. / 2.2)); float l = dot(c, vec3(.2126, .7152, .0722));
         c = mix(vec3(l), c, 1.1 * uSat) * uTint; c = c * c * (3. - 2. * c) * .35 + c * .65;
         vec2 d = vUv - .5; c *= (1. - dot(d, d) * .35) * vec3(.93, .95, .97);   // mirror glass: a touch darker and cooler than the windscreen view
-        gl_FragColor = vec4(c, 1.); }` });
+        vec2 p = vec2(vP.x, 1. - vP.y) * uSize, o = uSize - p;   // px from the top-left / bottom-right corner of the glass
+        float m = corner(p, uRx.x, uRy.x) * corner(vec2(o.x, p.y), uRx.y, uRy.y) * corner(o, uRx.z, uRy.z) * corner(vec2(p.x, o.y), uRx.w, uRy.w);
+        gl_FragColor = vec4(c, m * uA); }` });
   quadScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), quadMat));
   let trees = null; const hidden = [], tv = new THREE.Vector3();
-  function target(m) {   // render targets the size of the mirror's canvas
+  function target(m) {   // off-screen target the size of the mirror's canvas
     const w = m.cv.width, h = m.cv.height, ms = api.quality >= 2 ? 4 : 0;
     if (m.rt && m.rt.w === w && m.rt.h === h && m.rt.ms === ms) return m.rt;
-    if (m.rt) { m.rt.hdr.dispose(); m.rt.ldr.dispose(); if (m.rt.busy) m.rt.dead = true; else if (m.rt.pbo) renderer.getContext().deleteBuffer(m.rt.pbo); }
-    const buf = new Uint8Array(w * h * 4);
-    return m.rt = { w, h, ms, hdr: new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: ms }), ldr: new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }),
-      buf, img: new ImageData(new Uint8ClampedArray(buf.buffer), w, h), busy: false };
-  }
-  const pending = [];
-  function poll() {   // finished read-backs -> the mirror's canvas (+ our own car drawn over it)
-    if (!pending.length) return; const gl = renderer.getContext();
-    for (let i = pending.length - 1; i >= 0; i--) { const rt = pending[i], st = gl.clientWaitSync(rt.sync, 0, 0); if (st === gl.TIMEOUT_EXPIRED) continue;
-      pending.splice(i, 1); gl.deleteSync(rt.sync); rt.sync = null; rt.busy = false; const m = rt.m;
-      if (st === gl.WAIT_FAILED || rt.dead) { if (rt.dead) gl.deleteBuffer(rt.pbo); continue; }
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, rt.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, rt.buf); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-      if (m.rt !== rt || m.cv.width !== rt.w || m.cv.height !== rt.h) continue; m.ctx.putImageData(rt.img, 0, 0); ownCar(m); m.drawn = true; CK.stats.reads = (CK.stats.reads | 0) + 1; }
+    if (m.rt) m.rt.hdr.dispose();
+    return m.rt = { w, h, ms, hdr: new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: ms }), has: false };
   }
   function localDirs(pose) {   // unit vectors of true east / north in the local world (x east, z south)
     const sh = api.shim, a = sh.toLocal(pose.lon, pose.lat), e = sh.toLocal(pose.lon + 1e-4, pose.lat), n = sh.toLocal(pose.lon, pose.lat + 1e-4);
@@ -173,28 +174,29 @@ body[data-wx=heavy] #ckMir .ckM canvas{filter:blur(.5px)}
     mcam.rotation.set((m.pitch + backPitch * 0.9) * rad, Math.atan2(-fx, -fz), 0);
     mcam.aspect = m.w / m.h; mcam.fov = 2 * Math.atan(Math.tan(m.fov * rad / 2) / mcam.aspect) / rad; mcam.updateProjectionMatrix(); mcam.updateMatrixWorld(true);
   }
-  function pass(m, pose) {
-    const t0 = performance.now(), rt = target(m); if (rt.busy) return false;
+  function pass(m, pose) {   // the scene as this mirror sees it -> its off-screen target
+    const t0 = performance.now(), rt = target(m);
     placeCam(m, pose);
-    // culling: tree cells further than a few hundred metres are not drawn in the mirrors (everything else is merged geometry: one draw each)
+    // culling: tree cells further than a couple of hundred metres are not drawn in the mirrors (everything else is merged geometry: one draw each)
     if (!trees) { trees = []; scene.traverse(o => { if (o.isInstancedMesh && o.geometry) { if (!o.boundingSphere) o.computeBoundingSphere(); trees.push(o); } }); }
-    const far = [200, 240, 330, 450][api.quality] || 300; hidden.length = 0;
+    const far = [140, 180, 260, 360][api.quality] || 220; hidden.length = 0;
     for (const o of trees) { if (!o.visible) continue; const bs = o.boundingSphere; if (bs && tv.copy(bs.center).applyMatrix4(o.matrixWorld).distanceTo(mcam.position) - bs.radius > far) { o.visible = false; hidden.push(o); } }
     const sm = renderer.shadowMap, au = sm.autoUpdate, prev = renderer.getRenderTarget();
     sm.autoUpdate = false;   // reuse the shadow map of the main frame
-    try {
-      renderer.setRenderTarget(rt.hdr); renderer.clear(); renderer.render(scene, mcam);
-      const wx = window.WXN && window.WXN.vis;
-      quadMat.uniforms.tMap.value = rt.hdr.texture; quadMat.uniforms.uExp.value = renderer.toneMappingExposure; quadMat.uniforms.uSat.value = wx ? 0.3 + 0.7 * wx.sat : 1;
-      quadMat.uniforms.uTint.value.set(1 - 0.1 * (wx ? wx.dusk : 0), 1 - 0.04 * (wx ? wx.dusk : 0), 1 + 0.06 * (wx ? wx.dusk : 0));
-      renderer.setRenderTarget(rt.ldr); renderer.render(quadScene, quadCam);
-      // read-back without a stall: the pixels go into a pixel-pack buffer now and are fetched in a later frame, once the GPU has finished (poll())
-      const gl = renderer.getContext(); if (!rt.pbo) { rt.pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, rt.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, rt.buf.byteLength, gl.STREAM_READ); } else gl.bindBuffer(gl.PIXEL_PACK_BUFFER, rt.pbo);
-      gl.readPixels(0, 0, rt.w, rt.h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-      rt.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); rt.busy = true; rt.m = m; pending.push(rt);
-    } finally { renderer.setRenderTarget(prev); sm.autoUpdate = au; for (const o of hidden) o.visible = true; }
+    try { renderer.setRenderTarget(rt.hdr); renderer.clear(); renderer.render(scene, mcam); rt.has = true; }
+    finally { renderer.setRenderTarget(prev); sm.autoUpdate = au; for (const o of hidden) o.visible = true; }
     const ms = performance.now() - t0; CK.stats.passes++; CK.stats.passMs += (ms - CK.stats.passMs) * (CK.stats.passes < 5 ? 0.5 : 0.08);
-    return true;
+  }
+  // the mirror's picture -> the main canvas, exactly where the glass of its DOM frame is (m.gx, m.gy, m.gw, m.gh in CSS px, set by layout())
+  const vp0 = new THREE.Vector4(), sc0 = new THREE.Vector4();
+  function show(m) {
+    const rt = m.rt; if (!rt || !rt.has || !(m.ga > 0.01)) return; const Hd = innerHeight, U = quadMat.uniforms, wx = window.WXN && window.WXN.vis, k = m.gk || 1;
+    U.tMap.value = rt.hdr.texture; U.uExp.value = renderer.toneMappingExposure; U.uSat.value = wx ? 0.3 + 0.7 * wx.sat : 1;
+    U.uTint.value.set(1 - 0.1 * (wx ? wx.dusk : 0), 1 - 0.04 * (wx ? wx.dusk : 0), 1 + 0.06 * (wx ? wx.dusk : 0));
+    U.uSize.value.set(m.gw, m.gh); U.uRx.value.set(m.rr[0][0] * k, m.rr[1][0] * k, m.rr[2][0] * k, m.rr[3][0] * k); U.uRy.value.set(m.rr[0][1] * k, m.rr[1][1] * k, m.rr[2][1] * k, m.rr[3][1] * k); U.uA.value = m.ga;
+    const ac = renderer.autoClear, st = renderer.getScissorTest(); renderer.getViewport(vp0); renderer.getScissor(sc0);
+    try { renderer.setRenderTarget(null); renderer.autoClear = false; renderer.setViewport(m.gx, Hd - m.gy - m.gh, m.gw, m.gh); renderer.setScissor(m.gx, Hd - m.gy - m.gh, m.gw, m.gh); renderer.setScissorTest(true); renderer.render(quadScene, quadCam); }
+    finally { renderer.autoClear = ac; renderer.setScissorTest(st); renderer.setViewport(vp0); renderer.setScissor(sc0); }
   }
 
   let backPitch = 0;
@@ -207,7 +209,9 @@ body[data-wx=heavy] #ckMir .ckM canvas{filter:blur(.5px)}
     if (!isFinite(g1)) g1 = gEye;
     const t = clamp(Math.atan2(g1 - gEye, B) / rad, -9, 9); backPitch += (t - backPitch) * Math.min(1, dt * 3);
   }
-  function sizeCanvas(m, w, h) { const s = api.quality >= 2 ? Math.min(devicePixelRatio || 1, 1.5) : 0.75, cw = Math.max(8, Math.round(w * s)), chh = Math.max(8, Math.round(h * s)); if (m.cv.width !== cw || m.cv.height !== chh) { m.cv.width = cw; m.cv.height = chh; m.drawn = false; m.ctx.fillStyle = '#59636e'; m.ctx.fillRect(0, 0, cw, chh); ownCar(m); } }   // neutral glass until the first picture arrives
+  function sizeCanvas(m, w, h) { const s = api.quality >= 2 ? Math.min(devicePixelRatio || 1, 1.5) : 0.75, cw = Math.max(8, Math.round(w * s)), chh = Math.max(8, Math.round(h * s)); if (m.cv.width !== cw || m.cv.height !== chh) { m.cv.width = cw; m.cv.height = chh; m.drawn = false; m.glass = null; } }
+  // what the DOM canvas of a mirror holds: live = nothing but our own car (the picture is drawn in the main canvas behind it); sketch = everything
+  function glass(m, live) { if (m.glass === live) return; m.glass = live; m.el.classList.toggle('gl', live); const x = m.ctx, w = m.cv.width, h = m.cv.height; x.clearRect(0, 0, w, h); if (!live) { x.fillStyle = '#59636e'; x.fillRect(0, 0, w, h); } ownCar(m); }
   // our own car in the mirror: the flank in the side mirrors, the rear window frame in the centre mirror
   function ownCar(m) {
     const x = m.ctx, w = m.cv.width, h = m.cv.height;
@@ -286,7 +290,8 @@ body[data-wx=heavy] #ckMir .ckM canvas{filter:blur(.5px)}
       else { y = Hd - h - Math.round(150 * Math.min(1, Hd / 720)) + clamp(dy, -60, 200);
         let off = 0; if (k === 'right') for (const r of blockers) if (r.bottom > y && r.top < y + h) off = Math.max(off, Wd - r.left + 12);
         const lo = 12, hi = Wd - w - 12 - off; x = clamp(px(m.yaw) - w / 2, lo, Math.max(lo, hi)); }
-      T(m.el, x, y, ex); m.el.style.opacity = o.toFixed(2); m.el.style.zIndex = big && k === 'rear' ? 3 : ''; m.vis = o > 0.02; }
+      T(m.el, x, y, ex); m.el.style.opacity = o.toFixed(2); m.el.style.zIndex = big && k === 'rear' ? 3 : ''; m.vis = o > 0.02;
+      const gs = ex ? 1.75 : 1, bw = 5 * gs; m.gk = gs; m.gw = w * gs - 2 * bw; m.gh = h * gs - 2 * bw; m.gx = x + w / 2 - w * gs / 2 + bw; m.gy = y + bw; m.ga = o; }   // the glass inside the 5 px frame (the enlarged rear mirror grows from its top centre)
     if (mode !== 'full') return;
     // dashboard + bonnet: slides away as the head turns
     const dx = -kx * Math.tan(clamp(look, -70, 70) * rad), away = Math.abs(look), fade = 1 - smooth((away - 35) / 40);
@@ -307,32 +312,26 @@ body[data-wx=heavy] #ckMir .ckM canvas{filter:blur(.5px)}
   }
 
   // ------------------------------------------------------------------ frame loop (after the main frame is drawn)
-  let frame = 0, lastT = 0, zoneT = 0, lastPassT = 0, lastPassF = -99, turn = 0;
-  const ORDER = ['rear', 'left', 'rear', 'right'];
+  let frame = 0, lastT = 0, zoneT = 0, avgDt = 0.016;
   function after() {
     const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000 || 0.016); lastT = now;
     const pose = SIM.cameraPose(); if (!pose || !S) return;
-    glances(pose); try { poll(); } catch (e) { console.warn('cockpit: mirror read-back failed, switching to 2D mirrors', e); failed = true; pending.length = 0; }
+    glances(pose);
     if (mode === 'off' || S.mode !== 'drive') return;
     layout(pose, dt); backSlope(pose, dt);
     zoneT -= dt; if (zoneT <= 0) { zoneT = 0.12; zones(pose); }
     if ((S.loading && !SIM.warming) || document.hidden) return;
-    frame++;
-    const q = api.quality, live = !failed, big = now < rearUntil; CK.stats.live = live;
-    if (!live) { if (frame % 3 === 0) for (const k in M) if (M[k].vis) sketch(M[k], pose); return; }
-    if (q <= 0) { if (frame % 6 === 1) { if (M.left.vis) sketch(M.left, pose); if (M.right.vis) sketch(M.right, pose); } }
-    // mirror passes on a time budget (~15/s at quality 3, ~8/s at 2, ~5/s below) instead of one per frame
-    // ... and never more than one pass every 4th frame (quality 3; 6th at 2, 8th below), so a slow machine (or a software renderer, where the
-    // pass is as dear as the main view) spends at most a fraction of a frame on mirrors; a pass that is slow to submit also delays the next one
-    const gapMs = Math.max((q >= 3 ? 66 : q === 2 ? 125 : 200) * (big ? 0.5 : 1), Math.min(4000, CK.stats.passMs * 4)), gapF = (q >= 3 ? 4 : q === 2 ? 6 : 8) >> (big ? 1 : 0);
-    if (now - lastPassT < gapMs || frame - lastPassF < gapF) return;
-    // pick the mirror for this pass: round-robin, skipping mirrors that are out of view; never-drawn ones first.
-    // Under the loading screen (SIM.warming) each mirror gets exactly one pass: first picture + shaders ready when the view opens.
-    let pick = null; const seq = q <= 0 ? ['rear'] : ORDER, boot = S.loading;
-    for (let i = 0; i < seq.length && !pick; i++) { const m = M[seq[(turn + i) % seq.length]]; if ((boot ? !m.started : m.vis || !m.drawn) && !(m.rt && m.rt.busy)) { pick = m; turn = (turn + i + 1) % seq.length; } }
-    if (big && frame % 2 && !(M.rear.rt && M.rear.rt.busy)) pick = M.rear;
-    if (!pick || !pick.cv.width) return;
-    try { if (pass(pick, pose)) { lastPassT = performance.now(); lastPassF = frame; pick.started = true; } } catch (e) { console.warn('cockpit: mirror pass failed, switching to 2D mirrors', e); failed = true; CK.stats.live = false; }
+    frame++; avgDt += (dt - avgDt) * 0.05;
+    const live = !failed; CK.stats.live = live;
+    if (!live) { for (const k in M) glass(M[k], false); if (frame % 3 === 0) for (const k in M) if (M[k].vis) sketch(M[k], pose); return; }
+    // every visible mirror every frame; when frames get long the side mirrors take turns, below ~25 fps the rear one too (every second frame)
+    const slow = avgDt > 0.024, crawl = avgDt > 0.04;
+    try {
+      for (const k of ['rear', 'left', 'right']) { const m = M[k]; if (!m.cv.width) continue; glass(m, true); if (!m.vis && m.rt && m.rt.has) continue;
+        const due = !(m.rt && m.rt.has) || (k === 'rear' ? !crawl || frame % 2 === 0 : !slow || (frame + (k === 'left' ? 0 : 1)) % 2 === 0);
+        if (due) { pass(m, pose); m.started = true; m.drawn = true; } }
+      for (const k in M) if (M[k].vis) show(M[k]);
+    } catch (e) { console.warn('cockpit: mirror pass failed, switching to 2D mirrors', e); failed = true; CK.stats.live = false; }
   }
 
   function onKey(e) {

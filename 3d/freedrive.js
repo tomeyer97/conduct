@@ -68,14 +68,16 @@
     if (window.TRAFFIC) guard0 = window.TRAFFIC.guard;
     const b = $('#bend'); if (b) b.style.display = 'none';
     SIM.setPoseProvider(pose); expD = S.d;
-    document.body.classList.add('free'); SIM.toast('Free steering: A / D steer · W gas · S brake · Backspace = back to the lane · V = on rails', '', 3500); render();
+    document.body.classList.add('free'); SIM.toast('A / D steer · W gas · S brake · Backspace = back to the lane', '', 3500); render();
   }
   function leave() {
     if (!active) return; active = false; SIM.setPoseProvider(null); S.v = Math.abs(car.v); car.steer = 0; car.delta = 0;
     if (window.TRAFFIC) { window.TRAFFIC.guard = guard0; window.TRAFFIC.coachOnly = false; }
     document.body.classList.remove('free'); SIM.toast('On rails: the car follows the route · V = free steering', '', 2200); render();
   }
-  function reset() { if (!active) return; snapToRails(S.d, 0); S.auto = false; SIM.toast('Back in the lane', '', 1200); }
+  function reset() { if (!active) return; snapToRails(S.d, 0); S.auto = false; SIM.toast('Back in the lane', '', 1200);
+    // the lane may be occupied: being put back ON a passing car counted as a crash. Passing traffic within 16 m of the spot is taken away.
+    try { const T = window.TRAFFIC, p = SIM.pointAt(S.d); if (T && T.near) for (const a of T.near(p[0], p[1], 16)) if (a.tag === 'ambient' && !a.static && a.kind !== 'ped') a.remove(); } catch (e) { console.error(e); } }
 
   // ---------------- input ----------------
   function gamepad() { let gp = null; try { for (const g of navigator.getGamepads ? navigator.getGamepads() : []) if (g && g.connected && g.axes.length >= 2) { gp = g; break; } } catch {}
@@ -174,7 +176,7 @@
       if (Math.abs(f) > P.halfL + c * hl + s * hw - 0.25 || Math.abs(l) > P.halfW + s * hl + c * hw - 0.2) continue;
       if (a === crashA) { still = true; continue; }          // still touching the one we already hit: let the learner drive away
       if (Math.abs(car.v) < 0.3 && (a._v || 0) < 0.3) continue;
-      crashA = a; still = true; car.v = 0; crashT = 1.2; S.auto = false; F.crashes = (F.crashes || 0) + 1;
+      crashA = a; still = true; car.v = 0; crashT = 1.2; S.auto = false; F.crashes = (F.crashes || 0) + 1; F.lastCrash = { a, t: performance.now() };   // life.js: this contact is already reported
       SIM.toast(`💥 Crash: you hit the ${a.kind === 'ped' ? 'pedestrian' : a.kind === 'bike' ? 'cyclist' : a.kind || 'vehicle'}. Steer away or press Backspace`, 's3', 3500); break; }
     const CM = window.CALMING;   // calming: the kerbs / islands of the village-entry narrowings are solid too
     if (!still && CM && CM.hit) { const m = CM.hit(car, P); if (m) { still = true;
@@ -188,7 +190,7 @@
     if (T) { T.guard = guard0 && Math.abs(car.side - (lane + P.eyeLeft)) < 2; T.coachOnly = true; }   // user: no auto-slowing behind cars/cyclists in free steering
     const twoWay = lane > 1.3 && (SIM.limitAt(d) || 50) < 100, junction = r.turns.some(t => t.d > d - 20 && t.d < d + 30);
     warnCool -= dt;
-    if (twoWay && !junction && car.gear === 'D' && v > 15 / 3.6 && car.side - (SIM.centreFix ? SIM.centreFix(d) : 0) < 0.5 && car.off < 12 && !(window.BIKES && BIKES.overtaking) /* bikes: overtaking a cyclist is a reason to be on the left */ && !(window.CALMING && CALMING.excuse(d)) /* calming: swerving round a narrowing */ && !(window.NARROW && NARROW.excuse(d)) /* narrow: no centre line, centre-right is right (narrow.js judges the clearly-left case) */) leftT += dt; else leftT = Math.max(0, leftT - dt * 2);
+    if (twoWay && !(window.LANES && LANES.judges && LANES.judges(d)) /* surveyed lanes: lanes.js knows where the real centre line is and judges the side itself */ && !(SIM.oneWayAt && SIM.oneWayAt(d)) /* one-way carriageway: no centre line to keep right of */ && !junction && car.gear === 'D' && v > 15 / 3.6 && car.side - (SIM.centreFix ? SIM.centreFix(d) : 0) < 0.5 && car.off < 12 && !(window.BIKES && BIKES.overtaking) /* bikes: overtaking a cyclist is a reason to be on the left */ && !(window.CALMING && CALMING.excuse(d)) /* calming: swerving round a narrowing */ && !(window.NARROW && NARROW.excuse(d)) /* narrow: no centre line, centre-right is right (narrow.js judges the clearly-left case) */) leftT = Math.min(3, leftT + dt) /* capped: it used to grow without limit, so after a long spell on the left the fault kept firing for seconds after the car was back on the right */; else leftT = Math.max(0, leftT - dt * 2);
     F.keepRight = leftT > 2;
     if (F.keepRight && warnCool <= 0 && !S.auto) { warnCool = 6; F.keepRightCount = (F.keepRightCount || 0) + 1; SIM.toast('Keep right: you are left of the centre line', 's3', 2200); }
     F.offRoute = car.off > 12 ? car.off : 0; }
@@ -217,6 +219,7 @@
     const css = document.createElement('style');
     css.textContent = `#free{position:absolute;left:12px;top:232px;z-index:10;padding:6px 10px;display:flex;gap:10px;align-items:center;font-size:12px;color:#9aa3b2;background:rgba(15,17,21,.9);border:1px solid #2a2f3a;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none}
 #free b{color:#e8eaed}#free.on{border-color:#2ecc71}#free.warn{border-color:#ff4d4f}
+#free:not(.warn){display:none}   /* the chip only appears with a warning (off route, keep right, crash) */
 #free svg{width:34px;height:34px;display:none;flex:none}#free.on svg{display:block}
 #fdLane{display:none;position:relative;width:120px;height:14px;border-radius:4px;background:#2b3038;overflow:hidden}#free.on #fdLane{display:block}
 #fdLane i{position:absolute;top:0;bottom:0}#fdMid{left:50%;width:0;border-left:2px dashed #e8eaed;margin-left:-1px;opacity:.8}
@@ -235,7 +238,7 @@ body.fly #free{display:none}`;
   const pct = m => clamp(50 + m / 6 * 50, 0, 100) + '%';   // lane bar: ±6 m around the centre line
   function render() { if (!el) return;
     el.classList.toggle('on', active);
-    const txt = active ? `<b>Free steering</b> · ${S.auto ? 'autopilot' : car.gear === 'R' ? '<b>R</b> reverse' : 'D'} · <kbd>V</kbd> rails` : 'On rails · <kbd>V</kbd> = free steering';
+    const txt = active ? (S.auto ? 'autopilot' : car.gear === 'R' ? '<b>R</b> reverse' : '') : '';
     if (txt !== lastTxt) { txtEl.innerHTML = txt; lastTxt = txt; }
     if (!active) { el.classList.remove('warn'); if (warnEl.textContent) warnEl.textContent = ''; return; }
     wheelEl.setAttribute('transform', `rotate(${(car.delta * P.ratio).toFixed(1)})`);
@@ -261,7 +264,7 @@ body.fly #free{display:none}`;
     // capture phase on window: runs before core's key handlers, so A / D can be taken over while free steering is on
     addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = (e.key || '').toLowerCase();
       if (k === 'shift') F._shift = true;
-      if (k === 'v' && !e.repeat) { if (!S.loading) { F.toggle(); try { localStorage.setItem('3d:freeMode', JSON.stringify(!!F.active)); } catch {} } return; }
+      // (the V key used to switch to "on rails": free steering is now the only way to drive; ?rails still forces rails for tests)
       if (active && (k === 'backspace' || k === 'z') && !e.repeat) { e.preventDefault(); reset(); return; }
       onKey(e, true); }, true);
     addEventListener('keyup', e => { if ((e.key || '').toLowerCase() === 'shift') F._shift = false; onKey(e, false); }, true);
@@ -272,7 +275,6 @@ body.fly #free{display:none}`;
     SIM.onTick(() => { if (active && S.mode !== 'drive') render(); });
     // free steering is the DEFAULT (user preference); ?rails forces rails, ?free forces free; V remembers the last choice
     const Qs = new URLSearchParams(location.search); let pref = true;
-    try { const v = localStorage.getItem('3d:freeMode'); if (v != null) pref = JSON.parse(v); } catch {}
     if (Qs.has('rails')) pref = false; if (Qs.has('free')) pref = true;
     if (pref) { const iv = setInterval(() => { if (!S.loading && S.r && S.mode === 'drive') { clearInterval(iv); enter(); } }, 300); }
   };

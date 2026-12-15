@@ -402,5 +402,29 @@
  ],
  "nroad_go": [
   "Il vous attend. Avancez doucement, bien à droite."
+ ],
+ "pr_unclear": [
+  "Priorité pas évidente ici : ralentissez et regardez.",
+  "Ici la priorité n'est pas claire. Regardez bien."
+ ],
+ "yield_ahead": [
+  "Attention, vous devez céder le passage.",
+  "Vous n'avez pas la priorité ici : cédez le passage."
+ ],
+ "lane_wrong": [
+  "Présélection ! Vous êtes dans la mauvaise voie.",
+  "Mauvaise voie. Il fallait choisir avant la ligne continue."
+ ],
+ "lane_solid": [
+  "Ligne continue ! On ne la franchit pas.",
+  "Vous avez franchi une ligne continue."
+ ],
+ "lane_hatch": [
+  "Pas sur la surface interdite !",
+  "On ne roule pas sur les hachures."
+ ],
+ "lane_ahead": [
+  "Pensez à la présélection.",
+  "Choisissez votre voie à temps."
  ]
 }

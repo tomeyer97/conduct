@@ -11,7 +11,8 @@
 import { writeFileSync, readFileSync, mkdirSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { ROOT, loadRoutes, lv95, lonlat, loadAlti, loadFar, loadOsm } from './next-bake-src.mjs';
-import { TILE, HSTEP, HMARGIN, HN, prepRoad, decodeTile, buildTile, tri } from '../3d/next/build.js';
+import { TILE, HSTEP, HMARGIN, HN, prepRoad, decodeTile, buildTile, tri, roadY } from '../3d/next/build.js';
+import { loadTlm, alignRoads } from './next-road-align.mjs';
 
 const OX = 2528837, ON = 1163111;   // the world origin (LV95). Never change it: everything already built is in these local metres
 const CORR = 250, MID = 100, DEMO = 'L-TOWN', OUT = ROOT + '3d/next/';
@@ -58,6 +59,13 @@ log('heights ready');
 // ---- OpenStreetMap -------------------------------------------------------------------------------------------------------
 const c0 = lonlat(OX + AX0 - 80, ON - AZ1 - 80), c1 = lonlat(OX + AX1 + 80, ON - AZ0 + 80), OSM = await loadOsm(c0[0], c0[1], c1[0], c1[1], 4);
 log('osm elements', OSM.length);
+// ---- the Centre TCS, surveyed on the aerial photo (data/tcs-centre.json, tools/tcs-centre.mjs): OSM has its roads but not what they are (the 30 road is a
+// "parking aisle", the exit road is tagged 80), none of the asphalt (the grounds were drawn as a meadow with ribbons) and not all the buildings. The survey is
+// merged into the OSM input as OSM-shaped elements, so everything below treats it like mapped data. NO_TCS=1 bakes without it.
+if (!process.env.NO_TCS) try { const X = (await import('./tcs-centre.mjs')).tcsOsm(); let nd = 0, ns = 0, nt = 0;
+  for (let i = OSM.length - 1; i >= 0; i--) { const e = OSM[i]; if (e.type === 'node' && e.tags && e.tags.natural === 'tree' && X.noTree(e.lon, e.lat)) { OSM.splice(i, 1); nt++; continue; } if (e.type !== 'way') continue; if (X.drop.has(e.id)) { OSM.splice(i, 1); nd++; continue; }
+    const st = X.set.get(e.id); if (st) { e.tags = { ...e.tags }; for (const [k, v] of Object.entries(st)) if (v == null) delete e.tags[k]; else e.tags[k] = v; ns++; } }
+  OSM.push(...X.add); log(`Centre TCS survey: ${X.add.length} elements added, ${ns} ways retagged, ${nd} replaced, ${nt} mapped trees that are not there removed`); } catch (e) { console.warn('Centre TCS survey skipped:', e.message); }
 if (process.env.FETCH_ONLY) process.exit(0);   // only fill tools/.cache/
 const TAGS = /^(maxspeed|zone:maxspeed|zone:traffic|source:maxspeed|oneway|lanes|turn:lanes|turn:lanes:forward|turn:lanes:backward|access|motor_vehicle|vehicle|noexit|incline|lit|priority_road|bicycle|foot|junction|ref|service|living_street|traffic_calming|overtaking|width|maxheight|maxweight|sidewalk|bus|psv|crossing|crossing:island|crossing:markings|crossing:signals|direction|traffic_sign|traffic_signals|traffic_signals:direction|stop|highway|railway|barrier|amenity|name|bench|shelter|kerb|tactile_paving|supervised|button_operated|parking|capacity|fee|construction|smoothness|lane_markings|shoulder|bridge|tunnel|layer|destination|motorroad)$|^cycleway/;
 const pick = t => Object.fromEntries(Object.entries(t).filter(([k]) => TAGS.test(k)));
@@ -118,6 +126,17 @@ for (const e of OSM) { const t = e.tags || {};
 }
 { const ids = new Set(G.roads.map(r => r.id)); G.restrictions = G.restrictions.filter(x => ids.has(x.from) || ids.has(x.to)); }
 log('roads', G.roads.length, 'nodes', G.nodes.length, 'buildings', G.blds.length / 2, 'areas', allAreas.length);
+
+// ---- road alignment: displaced OSM stretches are moved onto the swisstopo road axis (tools/next-road-align.mjs; NO_ALIGN=1 bakes the raw OSM geometry) ----
+// Must come before everything below: tile road lists, TLM widths, decks and profiles are all derived from r.p / r.n. The traffic nodes (crossings, signs,
+// mini-roundabouts: the same [x, z] arrays sit in G.nodes and in the tiles' cr / mr lists) move with their way node.
+let ALIGN = null;
+if (!process.env.NO_ALIGN) try { const A = alignRoads(G.roads, loadTlm(ROOT + 'data/tlm-roads.json', loc)); ALIGN = A.stats; let nn = 0;
+  for (const n of G.nodes) { const q = A.moved.get(n.id); if (q) { n.p[0] = q[0]; n.p[1] = q[1]; nn++; } }
+  for (const td of TD.values()) td.r.length = 0; G.roads.forEach((r, i) => { for (const k of tilesNear(r.p, 42)) TD.get(k).r.push(i); });   // a moved way can come near another tile
+  log(`road alignment: ${A.stats.kmMoved} km of drivable ways moved onto the TLM axis (max ${A.stats.maxMove} m; ${A.stats.movedBins}: ${A.stats.movedKm.join(' | ')}), ${A.stats.waysMoved} ways touched, ${A.stats.nodesAdded} nodes added, ${nn} traffic nodes moved along`);
+  log(`  ${A.stats.bins}: before ${A.stats.before.km.join(' | ')}, after ${A.stats.after.km.join(' | ')} (no single axis within 8 m: ${A.stats.before.noAxisKm} -> ${A.stats.after.noAxisKm} of ${A.stats.before.totalKm} km; ${A.stats.ambiguousSamples} samples left alone because another road is as close to that axis)`);
+} catch (e) { console.warn('road alignment skipped:', e.stack); }
 
 // ---- real road widths: the swisstopo swissTLM3D width class along every way (data/tlm-roads.json, the same cache tools/narrow-roads.mjs reads) ----
 // objektart: 8 = 10 m road, 20 = 8 m, 9 = 6 m, 10 = 4 m (4.2-6.2 m), 11 = 3 m (2.8-4.2 m), 15 = 2 m track. A way gets the class that most of its
@@ -248,10 +267,19 @@ const graph = { v: 1, origin: { E: OX, N: ON }, tile: TILE, tiles: tiles.map(([a
 // ---- road height under every route vertex (the tile builder itself answers, so the numbers are what will be drawn) -----------
 { const cache = new Map(), tileAt = (x, z) => { const k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE); if (!cache.has(k)) { if (cache.size > 12) cache.delete(cache.keys().next().value); const b = bufs.get(k); cache.set(k, b ? buildTile(decodeTile(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), i => G.roads[i], { meshes: false }) : null); } return cache.get(k); };
   const H = {}; let worst = 0;
-  ROUTES.forEach((r, k) => { const L = RL[k], h = [], br = [];
+  const under = L => { const h = [], br = [];
     for (let i = 0; i < L.length; i++) { const p = L[i], a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l, t = tileAt(p[0], p[1]); if (!t) { h.push(Math.round(hRaw(p[0], p[1]) * 100)); continue; }
       let best = null, bd = 9; for (const rd of t.roads) { if (!rd.drive) continue; for (const q of rd.s) { const d0 = Math.hypot(q.x - p[0], q.z - p[1]); if (d0 > 9) continue; const d = d0 + (1 - Math.abs(q.tx * tx + q.tz * tz)) * 12; if (d < bd) { bd = d; best = [rd, q]; } } }
-      const y = best ? (best[1].ab === undefined ? t.fn.hS(p[0], p[1]) + best[1].yo : best[1].ab) + .07 : t.fn.surface(p[0], p[1]); h.push(Math.round(y * 100)); if (best && best[0].struct === 1) br.push(i); }
-    H[r.id] = { n: L.length, h, br }; });
+      const y = best ? (best[1].ab === undefined ? roadY(t.fn.hS, best[1], p[0], p[1]) + best[1].yo : best[1].ab) + .07 : t.fn.surface(p[0], p[1]); h.push(Math.round(y * 100)); if (best && best[0].struct === 1) br.push(i); }
+    return { n: L.length, h, br }; };
+  ROUTES.forEach((r, k) => { H[r.id] = under(RL[k]); });
+  // The drive core moves the route line onto the real road centre at run time (3d/core.js shiftLine, from 3d/centre-fix.json; for this renderer once
+  // window.NEXT_ROADS_ALIGNED is set) and adds vertices where it moves, so "h" (per ORIGINAL vertex) no longer fits that line: "ns" / "hs" / "brs" are the
+  // same answers for the moved line, worked out with the core's own shiftLine (tools/centre-shift-check.mjs runs it from the source). It reads
+  // 3d/road-facts.json (one-way stretches stay unmoved), which is made from graph.json: after a bake that moves roads run tools/road-facts.mjs and, if its
+  // one-way stretches changed, bake once more.
+  if (ALIGN) try { const { shifted } = await import('./centre-shift-check.mjs'); let ns = 0, mx = 0;
+    for (const r of ROUTES) { const o = shifted(r.id).o; if (!o) continue; const u = under(o.line.map(q => { const p = lv95(q[0], q[1]); return [p[0] - OX, -(p[1] - ON)]; })); H[r.id].ns = u.n; H[r.id].hs = u.h; H[r.id].brs = u.br; ns++; mx = Math.max(mx, u.n - H[r.id].n); }
+    log(`routes-h.json: heights under the centre-shifted line too for ${ns} routes (up to ${mx} extra vertices)`); } catch (e) { console.warn('no heights for the shifted route lines (tools/centre-shift-check.mjs):', e.message); }
   writeFileSync(OUT + 'routes-h.json', JSON.stringify(H)); log('routes-h.json written'); }
 log('done');

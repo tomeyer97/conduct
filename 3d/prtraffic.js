@@ -2,7 +2,12 @@
 //
 // Data: pr-junctions.json (tools/pr-junctions.mjs: OSM side roads + STOP / give-way nodes + the Street View labels and coach
 // texts, then overridden by the Street View audit data/junction-audit.json; nothing is fetched at runtime). Per junction: status 'pr' (give way to the right), 'pr_left' (unsigned, the only
-// side road is on the LEFT: it gives way to you), 'likely' (no sign known, not confirmed: treat it as priority to the right).
+// side road is on the LEFT: it gives way to you), 'likely' (no sign known, not confirmed: treat it as priority to the right),
+// 'unclear' (NEUTRAL: only a painted yellow pedestrian strip / a flush kerb band crosses the side road's mouth, or the review could not
+// settle it: one calm heads-up, NO side car, NO fault, NO tip, no praise: slowing and looking is fine, so is driving on) and
+// 'yield' (the LEARNER has the give-way teeth / STOP on his own arm, J.own = 'give_way' | 'stop': he gives way to BOTH directions of the
+// road he joins: vehicles come from the left and from the right arm and all of them have priority; never "you have priority" here;
+// a STOP with a routes.js STOP step is judged by the STOP scenario of scenarios.js, this module then only keeps quiet).
 // 1. Heads-up: a calm ⚠ toast ~140 m before each of them (examiner.js speaks its 'pr_ahead' / 'pr_unsigned' lines), a second
 //    short "who goes first" toast ~70 m before the complex ones, small orange dots on the minimap.
 // 2. Traffic: on PRT.cfg.p[traffic level] of the approaches (light 25 %, normal 50 %, heavy / rush 80 %) a vehicle comes
@@ -97,11 +102,12 @@
   function build() {
     clearActors(); cur = null; sites = []; for (const m of marks) try { m.remove(); } catch {} marks = [];
     const r = SIM.route, js = (DATA && DATA.routes && DATA.routes[r.id]) || [];
-    for (const J of js) { if (!/^(pr|pr_left|likely)$/.test(J.status) || J.conf < cfg.minConf || J.d < 60 || J.d > r._len - 40) continue;
+    for (const J of js) { if (!/^(pr|pr_left|likely|unclear|yield)$/.test(J.status) || J.conf < cfg.minConf || J.d < 60 || J.d > r._len - 40) continue;
       if (pd(SIM.pointAt(J.d), [J.lon, J.lat]) > 12) continue;   // routes.js was rebuilt since the inventory: run tools/pr-junctions.mjs again
-      const right = J.arms.filter(a => !a.yields && a.inbound && (a.side === 'right' || (a.side === 'ahead' && J.turn === 'left'))), left = J.arms.filter(a => !a.yields && a.inbound && a.side === 'left');
+      // 'yield': s.right = every arm with priority over the learner = both sides of the road he joins (incl. the arm he leaves by, exit: true), nobody waits for him
+      const Y = J.status === 'yield', right = J.arms.filter(a => !a.yields && a.inbound && (Y ? a.side === 'right' || a.side === 'left' : !a.exit && (a.side === 'right' || (a.side === 'ahead' && J.turn === 'left')))), left = Y ? [] : J.arms.filter(a => !a.yields && a.inbound && !a.exit && a.side === 'left');
       sites.push({ J, d: J.d, right, left, st: 'idle', warned: 0, res: null }); }
-    try { const L = window.L, mini = SIM.mini; if (L && mini) for (const s of sites) marks.push(L.circleMarker([s.J.lat, s.J.lon], { radius: s.J.status === 'pr' ? 5 : 3.5, color: '#7a4a00', weight: 1, fillColor: s.J.status === 'likely' ? '#ffe08a' : '#ffa51f', fillOpacity: 0.95, interactive: false }).addTo(mini)); } catch (e) { console.warn('pr: minimap marks', e); }
+    try { const L = window.L, mini = SIM.mini; if (L && mini) for (const s of sites) marks.push(L.circleMarker([s.J.lat, s.J.lon], { radius: s.J.status === 'pr' ? 5 : 3.5, color: '#7a4a00', weight: 1, fillColor: s.J.status === 'likely' ? '#ffe08a' : s.J.status === 'unclear' ? '#d9dde2' : s.J.status === 'yield' ? '#ff6b5e' : '#ffa51f', fillOpacity: 0.95, interactive: false }).addTo(mini)); } catch (e) { console.warn('pr: minimap marks', e); }
     // junctions verified on Street View where the learner HAS priority but it is not obvious (side road looks equal): one calm ✓ toast, no traffic drama
     mains = js.filter(J => J.status === 'main' && J.hint && J.d >= 60 && J.d < r._len - 40 && pd(SIM.pointAt(J.d), [J.lon, J.lat]) <= 12).map(J => ({ J, d: J.d, shown: false }));
     say('route', r.id, sites.length, 'sites', mains.length, 'priority hints');
@@ -109,9 +115,14 @@
   const names = arms => [...new Set(arms.map(a => a.name).filter(Boolean))].slice(0, 2).join(' + ');
   function headsUp(s, m) {
     const J = s.J, n = names(s.right), mm = Math.max(10, Math.round(m / 10) * 10);
+    // neutral: the wording must not tell him to give way, nor that he has priority ("Unclear priority in" is not turned into "And again, …" by tick())
+    if (J.status === 'unclear') return `⚠ Unclear priority in ${mm} m — ${J.short || 'who goes first is not settled at the side road' + (n ? ' (' + n + ')' : '')}. Lift off and look; nothing is marked down here.`;
+    if (J.status === 'yield') return J.own === 'stop' ? `⚠ STOP in ${mm} m: full stop at the line, then give way to BOTH directions${n ? ' of ' + n : ''}.`
+      : `⚠ Give way in ${mm} m: the teeth are on YOUR road. ${n || 'The road you join'} has priority from BOTH sides: slow down, look left and right, wait for a gap.`;
     if (J.short) return `⚠ Priorité de droite in ${mm} m — ${J.short}`;
     if (J.status === 'pr') return `⚠ Priorité de droite in ${mm} m: no signs here. Slow down, look right${n ? ' (' + n + ')' : ''}, be ready to stop.`;
-    if (J.status === 'pr_left') return `⚠ Unsigned junction in ${mm} m: the side road is on your LEFT, it must give way to you. Lift off, look, keep rolling.`;
+    if (J.status === 'pr_left') return s.left.length ? `⚠ Unsigned junction in ${mm} m: the side road is on your LEFT, it must give way to you. Lift off, look, keep rolling.`
+      : `⚠ Unsigned junction in ${mm} m: nothing joins from your right on your way through. Lift off, look, keep rolling.`;   // e.g. turning right into the only side road
     return `⚠ Side road on the right in ${mm} m, no sign seen: unless it has give-way teeth it is priorité de droite. Lift off and look right.`;
   }
   function order(s) { const J = s.J; if (J.order) return '⚠ ' + J.order;
@@ -136,7 +147,7 @@
     s.st = 'armed'; s.rw = s.lw = null; s.spawned = false; s.lgo = false; s.lost = false; s.auto = false; s.res = null; s.entered = false; s.t0 = tNow; s.waitT = 0; s.hinted = false; s.dC = s.d; s.Pr = s.Pl = null; s.variant = 'none'; s.yielded = false;
     const sc = scripted(s.d); s.scripted = sc ? sc.id : null;
     s.d0 = Math.round(s.d - 30); s.LL = routeLine(s.d0, s.d0 + 60, d => lane(d), 1); s.CL = routeLine(s.d0, s.d0 + 60, 0, 1);
-    if (sc || !T || !T.spawn || (window.SCENARIOS && SCENARIOS.enabled === false)) return;
+    if (sc || s.J.status === 'unclear' || !T || !T.spawn || (window.SCENARIOS && SCENARIOS.enabled === false)) return;   // unclear = neutral: never a vehicle that claims (or concedes) priority
     const f = PRT.force; let v = 'none';
     if (f ? f !== 'none' : RND() < (cfg.p[level()] ?? 0.5)) { const x = RND(), m = cfg.mix; v = f || (x < m.right ? 'right' : x < m.right + m.left ? 'left' : 'both'); }
     if (v === 'none') return;
@@ -151,11 +162,11 @@
   const tip = (s, m, ms = 5200) => { stats.tips++; s.res = s.res || 'tip'; say('tip', s.J.id, m); SIM.toast('⚠ ' + m, '', ms); };
 
   function run(s, dt) {
-    const d = SIM.d, v = SIM.v, J = s.J, soft = J.status === 'likely', enterD = s.dC - cfg.hold, left = enterD - d, auto = !!S.auto;
+    const d = SIM.d, v = SIM.v, J = s.J, soft = J.status === 'likely', Y = J.status === 'yield', enterD = s.dC - cfg.hold, left = enterD - d, auto = !!S.auto;
     // --- spawn, timed so that the vehicle and the learner reach the conflict point together
     if (s.variant !== 'none' && !s.spawned && left <= Math.max(v, 4.5) * cfg.Ta + 2 && left > 4) { s.spawned = true;
       if (s.Pr) { const x = RND(), kind = x < cfg.bike && s.Pr.exit.route !== 'fwd' ? 'bike' : x < cfg.bike + cfg.van ? 'van' : 'car', va = kind === 'bike' ? 5.2 : (/tertiary|secondary/.test(s.Pr.a.hw) ? 30 : 24) * KMH;
-        s.rw = spawn(s.Pr, { kind, va, s0: s.Pr.cs - va * cfg.Ta, from: 'right' }); }
+        s.rw = spawn(s.Pr, { kind, va, s0: s.Pr.cs - va * cfg.Ta, from: s.Pr.a.side === 'left' ? 'left' : 'right' }); }
       if (s.Pl) { const va = 26 * KMH, stopS = Math.max(2, s.Pl.edge - 2.2);
         s.lw = spawn(s.Pl, { kind: RND() < 0.2 ? 'van' : 'car', va, s0: stopS - va * (cfg.Ta - (s.Pr ? 0.5 : 1.8)), from: 'left', stopAt: [{ at: stopS }] }); if (s.lw) s.lw.stopS = stopS; }
       if (!s.rw && !s.lw) s.variant = 'none'; }
@@ -164,7 +175,7 @@
     if (rw && !pending && !s.entered && left > -1) s.yielded = true;
     // --- autopilot: shows the correct behaviour
     if (auto && !s.entered && left < 60) {
-      if (pending) { capV(left < 1.2 ? 0 : brakeCap(left - 1)); if (left < 40) S.look = 60; s.auto = true; }
+      if (pending) { capV(left < 1.2 ? 0 : brakeCap(left - 1)); if (left < 40) S.look = rw.from === 'left' ? -60 : 60; s.auto = true; }
       else if (!s.scripted) { capV(Math.max(cfg.maxKmh * KMH - 1.5, brakeCap(left, 2) + cfg.maxKmh * KMH - 1.5)); if (left < 35 && left > 1) S.look = s.right.length ? 55 : -45; else if (S.look) S.look = 0; s.auto = true; }
     } else if (auto && s.auto && s.entered && S.look) S.look = 0;
     // --- the car from the left waits for the learner; never a deadlock
@@ -175,17 +186,18 @@
         if (s.waitT > 7) { s.lgo = true; s.lost = true; try { lw.a.go(); } catch {} } }
       else if (waiting && tNow - lw.born > 22) { s.lgo = true; try { lw.a.go(); } catch {} } }
     // --- the learner enters the junction: judge
-    if (!s.entered && d >= enterD) { s.entered = true; const turnRight = J.turn === 'right', thr = rw ? (turnRight ? rw.va * 1.2 : Math.max(9, rw.va * cfg.nearS)) : 0;
-      const src = rw ? (rw.P.a.name ? ` from ${rw.P.a.name}` : ' from the right') : '';
+    if (!s.entered && d >= enterD) { s.entered = true; const turnRight = J.turn === 'right' && !Y /* own give-way: turning right he joins the lane of the vehicle from the left: full gap */, thr = rw ? (turnRight ? rw.va * 1.2 : Math.max(9, rw.va * cfg.nearS)) : 0;
+      const src = rw ? (Y ? ` from the ${rw.from}${rw.P.a.name ? ' (' + rw.P.a.name + ')' : ''}` : rw.P.a.name ? ` from ${rw.P.a.name}` : ' from the right') : '';
       if (auto || s.auto) { s.res = 'auto'; }
       else if (pending && rem < thr) {
         if (soft) tip(s, `A ${rw.name} came out of the unsigned side road on the right (${Math.max(0, Math.round(rem))} m away) and you drove on. Without give-way teeth on its road it has priority to the right: when unsure, slow down and let it go.`, 6500);
+        else if (Y) { stats.faults++; s.res = 'fault'; say('fault', J.id, 'yield', rem.toFixed(1)); SIM.toast(`✗ Priority ignored: you had to give way here (${J.own === 'stop' ? 'STOP' : 'teeth'} on your road) and the ${rw.name}${src} was ${Math.max(0, Math.round(rem))} m from the junction`, 's3', 6500); }
         else { stats.faults++; s.res = 'fault'; say('fault', J.id, rem.toFixed(1)); SIM.toast(`✗ Priority to the right ignored: the ${rw.name}${src} was ${Math.max(0, Math.round(rem))} m from the junction${turnRight ? ' and had to brake for you' : ''}`, 's3', 6500); }
         if (rem > 8) { try { rw.a.setSpeed(Math.min(rw.va, 2)); } catch {} rw.slow = true; } }
       else if (rw) { stats.ok++; s.res = 'ok'; say('ok', J.id, s.yielded ? 'yielded' : 'far ' + rem.toFixed(0));
-        SIM.toast(s.yielded ? `✓ Priorité de droite: you let the ${rw.name}${src} go first` : turnRight ? `✓ Priorité de droite: turning right you did not hinder the ${rw.name} (still ${Math.round(rem)} m away)` : `✓ Priorité de droite: the ${rw.name}${src} was still far enough away (${Math.round(rem)} m)`, 'ok', 4200); }
+        SIM.toast(Y ? (s.yielded ? `✓ Give way: you let the ${rw.name}${src} go first` : `✓ Give way: the ${rw.name}${src} was still far enough away (${Math.round(rem)} m)`) : s.yielded ? `✓ Priorité de droite: you let the ${rw.name}${src} go first` : turnRight ? `✓ Priorité de droite: turning right you did not hinder the ${rw.name} (still ${Math.round(rem)} m away)` : `✓ Priorité de droite: the ${rw.name}${src} was still far enough away (${Math.round(rem)} m)`, 'ok', 4200); }
       else if (lw && !s.hinted && !s.lost && s.Pl.cs != null) { stats.ok++; s.res = 'ok'; say('ok', J.id, 'left waited'); SIM.toast(`✓ Unsigned junction: the ${lw.name} on your left gave way to you and you kept going. Correct.`, 'ok', 3800); }
-      if (!auto && !s.auto && !s.scripted && s.res !== 'fault' && v * 3.6 > cfg.maxKmh + 4 && (J.status !== 'pr_left'))
+      if (!auto && !s.auto && !s.scripted && s.res !== 'fault' && v * 3.6 > cfg.maxKmh + 4 && /^(pr|likely)$/.test(J.status))   // not at pr_left; not at 'unclear' (neutral) or 'yield' (not a priorité de droite junction)
         tip(s, `Priorité de droite junction entered at ${kmh(v)} km/h: too fast to stop for a vehicle from the right (aim for ${cfg.maxKmh} or less, foot over the brake).`); }
     if (rw && rw.slow && d > s.dC + 8) { rw.slow = false; try { rw.a.setSpeed(rw.va); } catch {} }
     // --- watchdog
@@ -202,7 +214,7 @@
       if (s.st === 'armed') {
         const prScript = s.scripted && /dizy|daillens|lussery/.test(s.scripted);
         const behind = sites.some(x => x !== s && x.d > d + 4 && x.d < s.d && x.st === 'armed');   // one junction at a time: the next heads-up comes once the one before is passed
-        if (!prScript && !behind && s.warned < 1 && m <= cfg.warnAt && m > 18 && SIM.v > 1) { s.warned = 1; stats.warned++; say('warn', s.J.id); SIM.toast(headsUp(s, m).replace(/^⚠ (Priorité de droite|Unsigned junction|Side road on the right) in/, m < 95 ? '⚠ And again, $1 in' : '⚠ $1 in'), '', s.J.complex ? 6500 : 4200); }
+        if (!prScript && !behind && s.warned < 1 && m <= cfg.warnAt && m > 18 && SIM.v > 1 && !(s.J.status === 'yield' && s.scripted) /* own STOP with a STOP scenario: scenarios.js briefs and judges it */) { s.warned = 1; stats.warned++; say('warn', s.J.id); SIM.toast(headsUp(s, m).replace(/^⚠ (Priorité de droite|Unsigned junction|Side road on the right) in/, m < 95 ? '⚠ And again, $1 in' : '⚠ $1 in'), '', s.J.complex ? 6500 : 4200); }
         if (!prScript && !behind && s.warned < 2 && (s.J.complex || s.J.order) && s.J.status === 'pr' && m <= cfg.warn2At && m > 25 && SIM.v > 1) { s.warned = 2; SIM.toast(order(s), '', 6000); }
         if (cur == null) cur = s; if (cur === s || (cur && cur.entered)) { try { run(s, dt); } catch (e) { console.error('pr', s.J.id, e); finish(s, 'error'); } }
         if (m > cfg.armAt + 60 || m < -260) finish(s, 'left the area'); }

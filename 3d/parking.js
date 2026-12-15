@@ -35,7 +35,7 @@
   const KERB = 5.7, PCY = 4.6, STRIP = 3.5;   // parallel spot, metres right of the route centreline: kerb line, parked cars' centre, left edge of the parking strip
   const BW = 2.5, BD = 5;                     // bay width / depth
   const BAY_DEF = { name: 'TCS Cossonay car park', lon: 6.507418, lat: 46.621453, hdg: 17.1, n: 8 };   // fallback when parking-spots.json is missing
-  const P = window.PARKING = { results: [], spots: { parallel: null, bay: null }, aid: false };
+  const P = window.PARKING = { results: [], spots: { parallel: null, bay: null }, aid: true };   // aid: the top-down view is on by default during an exercise (Shift+T hides it)
   let CAND = null, par = null, bay = null, ex = null, PK = null, prevD = 0, bayDone = false, lastAutoT = -1e9, spotT = 0;
   const look = { back: -1e9, shL: -1e9, shR: -1e9, mL: -1e9, mR: -1e9 };
 
@@ -334,13 +334,16 @@
   let hudEl, aidEl, ctx, lastHud = '';
   function makeHud() { const css = document.createElement('style');
     css.textContent = `#park{position:absolute;left:50%;transform:translateX(-50%);bottom:64px;z-index:10;padding:6px 12px;display:none;gap:12px;align-items:center;font-size:12px;color:#9aa3b2;background:rgba(15,17,21,.9);border:1px solid #2a2f3a;border-left:4px solid #4f8cff;border-radius:12px;pointer-events:none;white-space:nowrap}
+#pkSkip{pointer-events:auto;cursor:pointer;font:700 13px system-ui;color:#e8eaed;background:#2b3038;border:1px solid #4f8cff;border-radius:8px;padding:7px 12px}#pkSkip:hover{background:#4f8cff}
 #park b{color:#e8eaed}#park .pkBar{position:relative;width:150px;height:12px;border-radius:6px;background:#2b3038}#park .pkBar i{position:absolute;top:-3px;bottom:-3px;width:2px;left:50%;margin-left:-1px;background:#9aa3b2}
 #park .pkBar u{position:absolute;top:1px;bottom:1px;width:10px;margin-left:-5px;border-radius:4px;background:#ffb020}#park .pkBar.lock u{background:#ff4d4f}#park .pkBar.zero u{background:#2ecc71}
 #park .pkAng{min-width:150px;text-align:center;font-variant-numeric:tabular-nums}body.fly #park,body.fly #parkAid{display:none!important}
 #parkAid{position:absolute;right:12px;top:52px;z-index:10;display:none;background:rgba(15,17,21,.92);border:1px solid #2a2f3a;border-radius:12px;padding:6px;pointer-events:none;color:#9aa3b2;font:600 11px system-ui;text-align:center}
 #parkAid canvas{display:block;width:230px;height:230px}#setPanel .seg button[data-park]{flex:1 1 auto}`;
     document.head.appendChild(css);
-    hudEl = document.createElement('div'); hudEl.id = 'park'; hudEl.innerHTML = '<div id="pkTxt"></div><div><div class="pkBar" id="pkBar"><i></i><u id="pkDot"></u></div><div class="pkAng" id="pkAng"></div></div><div id="pkR"></div>'; document.body.appendChild(hudEl);
+    hudEl = document.createElement('div'); hudEl.id = 'park'; hudEl.innerHTML = '<div id="pkTxt"></div><div><div class="pkBar" id="pkBar"><i></i><u id="pkDot"></u></div><div class="pkAng" id="pkAng"></div></div><div id="pkR"></div><button id="pkSkip" type="button">Skip ▸</button>'; document.body.appendChild(hudEl);
+    // a visible way out: the exercise is optional (the keyboard way is Shift+P / Shift+B again)
+    hudEl.querySelector('#pkSkip').addEventListener('click', ev => { ev.stopPropagation(); ev.currentTarget.blur(); abort(); });
     aidEl = document.createElement('div'); aidEl.id = 'parkAid'; aidEl.innerHTML = '<canvas width="460" height="460"></canvas><div id="pkAidTxt"></div>aide (pas à l\'examen) · <kbd>Shift</kbd>+<kbd>T</kbd>'; document.body.appendChild(aidEl); ctx = aidEl.querySelector('canvas').getContext('2d');
     const help = $('#help'); if (help) help.insertAdjacentHTML('beforeend', '<br><kbd>Shift</kbd>+<kbd>P</kbd> créneau · <kbd>Shift</kbd>+<kbd>B</kbd> parking bay · <kbd>Shift</kbd>+<kbd>T</kbd> top-down aid'); }
   const PH = { approach: ['Approach', 'stop beside the car in front of the gap', 'drive along the row and stop just past the free bay'], manoeuvre: ['Manoeuvre', 'reverse in: look back, full lock, straighten', 'reverse in: look back, straight between the lines'],
@@ -351,7 +354,8 @@
     $('#pkTxt').innerHTML = `<b>🅿 ${e.type === 'bay' ? 'Bay' : 'Créneau'}</b> · ${ph[0]}${e.auto ? ' (demo)' : ''}<br>${ph[e.type === 'bay' ? 2 : 1]}`;
     $('#pkDot').style.left = (50 + st * 46) + '%'; $('#pkBar').className = 'pkBar' + (Math.abs(st) > 0.97 ? ' lock' : Math.abs(st) < 0.03 ? ' zero' : '');
     $('#pkAng').innerHTML = Math.abs(st) < 0.03 ? '<b>wheels straight</b>' : `<b>${st < 0 ? '⟲ left' : 'right ⟳'}</b> ${ang}° · ${(ang / 360).toFixed(1)} turn${Math.abs(st) > 0.97 ? ' · <b>full lock</b>' : ''}`;
-    $('#pkR').innerHTML = `<b>${car.gear === 'R' ? 'R' : 'D'}</b> · corrections <b style="color:${e.corr > 3 ? '#ff4d4f' : '#e8eaed'}">${e.corr}</b>/3${e.faults.length ? ` · <b style="color:#ff4d4f">✗ ${e.faults.length}</b>` : ''}<br><kbd>Space</kbd> demo · <kbd>Backspace</kbd> again`; }
+    $('#pkR').innerHTML = `<b>${car.gear === 'R' ? 'R' : 'D'}</b> · corrections <b style="color:${e.corr > 3 ? '#ff4d4f' : '#e8eaed'}">${e.corr}</b>/3${e.faults.length ? ` · <b style="color:#ff4d4f">✗ ${e.faults.length}</b>` : ''}<br><kbd>Space</kbd> demo · <kbd>Backspace</kbd> again`;
+    const sk = $('#pkSkip'); if (sk) sk.title = `Skip this parking exercise (Shift+${e.type === 'bay' ? 'B' : 'P'})`; }
   function drawAid() { if (!aidEl) return; const on = P.aid && !!ex; if ((aidEl.style.display === 'block') !== on) aidEl.style.display = on ? 'block' : 'none'; if (!on) return;
     const e = ex, sp = e.sp, L = e.L || poseOf(sp, carOf()), k = 30, cx = sp.type === 'bay' ? sp.xb : 0, cy = sp.type === 'bay' ? 0.5 : 3.4, X = y => 230 + (y - cy) * k, Y = x => 230 - (x - cx) * k;
     ctx.fillStyle = '#3a3d42'; ctx.fillRect(0, 0, 460, 460);
@@ -377,7 +381,7 @@
     const prev = () => desc.get ? desc.get.call(SC) : plain, mine = () => { let h = ''; try { const f = prev(); h = typeof f === 'function' ? f() : ''; } catch (e) {} return h + panelHtml(); };
     try { Object.defineProperty(SC, 'extra', { configurable: true, get: () => mine, set: f => { if (f === mine) return; if (desc.set) desc.set.call(SC, f); else plain = f; } }); } catch (e) { console.warn('parking: panel', e); } }
   function settingsRow() { const el = $('#setPanel'); if (!el || el.querySelector('[data-park]')) return; const row = document.createElement('div'); row.className = 'row';
-    row.innerHTML = '<b>Practice parking</b><div class="seg"><button data-park="parallel">Parallel (créneau)</button><button data-park="bay">Reverse into a bay</button><button data-park="aid">Top-down aid</button></div>'; el.insertBefore(row, el.querySelector('#setInfo'));
+    row.innerHTML = '<b>Practice parking</b><div class="seg"><button data-park="parallel">Parallel (créneau)</button><button data-park="bay">Reverse into a bay</button><button data-park="aid" class="on">Top-down aid</button></div>'; el.insertBefore(row, el.querySelector('#setInfo'));
     row.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('button[data-park]'); if (!b) return; b.blur(); const k = b.dataset.park;
       if (k === 'aid') { P.aid = !P.aid; b.classList.toggle('on', P.aid); return; } if (window.SETTINGS) SETTINGS.close(); start(k, { jump: true }); }); }
 

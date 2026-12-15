@@ -1,1 +1,263 @@
-[{"route":"L-A1-N","d":16500,"tol":200,"type":"roundabout","set":{"mod":"left"},"why":"fable part 2: Eclépens roundabout, route leaves south towards Lussery = exit on the left"}]
+[
+  {
+    "route": "L-A1-N",
+    "d": 16500,
+    "tol": 200,
+    "type": "roundabout",
+    "set": {
+      "mod": "left"
+    },
+    "why": "fable part 2: Eclépens roundabout, route leaves south towards Lussery = exit on the left"
+  },
+  {
+    "fix": "step",
+    "route": "L-A1-LSN",
+    "d": 12903,
+    "tol": 20,
+    "type": "roundabout",
+    "set": {
+      "exit": 2
+    },
+    "why": "road audit: 4-arm roundabout, the route enters from the south-west, passes the Route de Sorge arm (east, own splitter island) and leaves by Route de Sullens = 2nd exit (0.1 m aerial photo; 3d/roundabouts.json ring 893426670 has both arms as exits)"
+  },
+  {
+    "fix": "step",
+    "route": "L-S-CRISSIER",
+    "d": 17192,
+    "tol": 20,
+    "type": "roundabout",
+    "set": {
+      "exit": 2
+    },
+    "why": "same roundabout and same direction as L-A1-LSN 12903"
+  },
+  {
+    "fix": "step",
+    "route": "L-E-BOURNENS",
+    "d": 9820,
+    "tol": 20,
+    "type": "roundabout",
+    "set": {
+      "mod": "left"
+    },
+    "why": "road audit: enters from the west, passes the south and east arms, leaves north = 3rd exit, three quarters of the ring: a left turn, not 'slight right' (aerial photo)"
+  },
+  {
+    "fix": "step",
+    "route": "L-E-GOUMOENS",
+    "d": 16418,
+    "tol": 20,
+    "type": "turn",
+    "set": {
+      "type": "roundabout",
+      "mod": "right",
+      "exit": 1,
+      "d": 16411
+    },
+    "why": "road audit: the A1 exit ramp Chavornay ends at a signed roundabout (give-way + blue roundabout sign in Street View at 16375 m, oval island with red/white kerb on the aerial photo); teeth at 16406 m, first exit = Route de Corcelles. Not a roundabout in OSM (one-way ways round the island), so the router called it 'turn slight right'. d = teeth + 5 like the other roundabout steps; loc stays (3d/signs.js places its signs from loc)"
+  },
+  {
+    "fix": "add-step",
+    "route": "L-E-GOUMOENS",
+    "d": 23520,
+    "step": {
+      "type": "turn",
+      "mod": "right",
+      "name": "Route d'Eclagnens",
+      "ref": "",
+      "dest": "",
+      "exit": null,
+      "loc": [
+        6.604826,
+        46.657956
+      ]
+    },
+    "why": "road audit: Goumoens-la-Ville centre, the route leaves Rue Château-Dessus with a ~75 degree right turn into Route d'Eclagnens (signposted Oulens / Goumoëns-le-Jux) while the marked road carries on ahead; the router announced nothing because the road class stays the same (aerial photo + Street View 23500/23512 m)"
+  },
+  {
+    "fix": "label",
+    "route": "L-E-GOUMOENS",
+    "d": 26598,
+    "label": {
+      "kind": "give_way",
+      "text": "Give way (Cédez le passage) at the teeth: Route de Bettens has priority",
+      "sev": 3,
+      "src": "road-audit"
+    },
+    "why": "road audit: Oulens, end of Route du Centre: row of shark teeth across the mouth at 26598 m beside the small paved island (0.1 m aerial photo + Street View 26592 m). No give-way node in OSM, so no label and 3d/pr-junctions.json takes it for priority to the right"
+  },
+  {
+    "fix": "move-label",
+    "route": "L-A1-N",
+    "d": 20468,
+    "match": "End of Beauregard: give way",
+    "to": 20546,
+    "why": "road audit: the teeth are at 20547 m (aerial photo, Street View 20545 m; OSM give_way node 12301025743); the label stood 78 m before them, where 3d/traffic.js lets the queue wait and bikes/life expect the halt"
+  },
+  {
+    "fix": "move-label",
+    "route": "L-DAILLENS",
+    "d": 13006,
+    "match": "End of Beauregard: give way",
+    "to": 13084,
+    "why": "same junction, same approach as L-A1-N 20546"
+  },
+  {
+    "fix": "move-label",
+    "route": "L-E-BOURNENS",
+    "d": 21381,
+    "match": "End of Beauregard: give way",
+    "to": 21459,
+    "why": "same junction, same approach as L-A1-N 20546"
+  },
+  {
+    "fix": "move-label",
+    "route": "L-A1-N",
+    "d": 11899,
+    "match": "STOP at end of exit ramp: full stop",
+    "to": 11907,
+    "why": "road audit: La Sarraz exit ramp, the near edge of the painted stop line is at 11909 m (0.1 m aerial photo with 2 m ticks; the word STOP covers 11900-11904). Label = line - 2, like the generator's snap"
+  },
+  {
+    "fix": "step",
+    "route": "L-A1-N",
+    "d": 11901,
+    "tol": 15,
+    "type": "turn",
+    "set": {
+      "d": 11909
+    },
+    "why": "the STOP step counts down to the painted line (11909 m), not to the word STOP; loc stays on the junction node (3d/signs.js and the sarrazStop anchor of 3d/scenarios.js use it)"
+  },
+  {
+    "fix": "speed",
+    "route": "L-S-CRISSIER",
+    "d0": 12351,
+    "d1": 13098,
+    "set": [
+      {
+        "d": 12397,
+        "v": 50,
+        "src": "Crissier village streets (Chemin de Praz, Rue d'Yverdon, Rue de la Blancherie, Chemin de la Forge): built-up, general 50; untagged in OSM"
+      }
+    ],
+    "why": "road audit: 80 was assumed from 12351 to 13097 because the only tagged way is the 30 m link 'Rue du Timonet' (OSM way 365201646, maxspeed=80) and the generator carries the last limit across untagged ways. The streets are residential and inside the built-up area (Street View 12420-12945 m; Route de Cossonay next to them is tagged maxspeed 50, CH:zone50). A 30 zone could not be confirmed (no sign visible), so 50"
+  },
+  {
+    "fix": "step",
+    "route": "L-E-GOUMOENS",
+    "d": 33479,
+    "tol": 10,
+    "type": "turn",
+    "set": {
+      "stop": true,
+      "d": 33475
+    },
+    "why": "right-of-way review (pr2, node 1281992135): Penthalaz, Praz-Gérémoz ends at Route de la Gare with STOP painted on the road and an L-shaped stop line across the learner's lane; near edge of the line at 33475 m (0.1 m aerial photo with 10 m ticks, tools/calming-crop.mjs L-E-GOUMOENS 33455 33492; the word STOP covers 33470-33473). The router had a plain 'turn left' at the junction node (33479): no STOP was judged. The step now counts down to the line; loc stays on the junction node"
+  },
+  {
+    "fix": "label",
+    "route": "L-E-GOUMOENS",
+    "d": 33473,
+    "label": {
+      "kind": "stop",
+      "text": "STOP at end of Praz-Gérémoz: full stop, look both ways, turn left (Route de la Gare)",
+      "sev": 3,
+      "src": "road-audit"
+    },
+    "why": "same STOP: label = line - 2 like the other STOP labels (3d/signs.js paints the line from it, 3d/traffic.js queues at it, 3d/core.js halts the autopilot)"
+  },
+  {
+    "fix": "relabel",
+    "route": "L-DAILLENS",
+    "d": 8789,
+    "match": "Chicane-like island at village entry",
+    "text": "Planted bed on the right at the village entry: give way to oncoming traffic, then signal left and pass LEFT of the beacon",
+    "to": 8738,
+    "why": "narrowing review 2026-12-15: the planted kerbed bed with beacon is on the RIGHT at the village entry (4.4-4.5 m left, no priority sign): the learner gives way and passes LEFT of the beacon; the old text sat 50 m further on at a harmless edge bed and said \"keep right\""
+  },
+  {
+    "fix": "relabel",
+    "route": "L-E-GOUMOENS",
+    "d": 32668,
+    "match": "Chicane-like island at village entry",
+    "text": "Planted bed on the right at the village entry: give way to oncoming traffic, then signal left and pass LEFT of the beacon",
+    "to": 32617,
+    "why": "narrowing review 2026-12-15: the planted kerbed bed with beacon is on the RIGHT at the village entry (4.4-4.5 m left, no priority sign): the learner gives way and passes LEFT of the beacon; the old text sat 50 m further on at a harmless edge bed and said \"keep right\""
+  },
+  {
+    "fix": "relabel",
+    "route": "L-E-BOURNENS",
+    "d": 17164,
+    "match": "Chicane-like island at village entry",
+    "text": "Planted bed on the right at the village entry: give way to oncoming traffic, then signal left and pass LEFT of the beacon",
+    "to": 17112,
+    "why": "narrowing review 2026-12-15: the planted kerbed bed with beacon is on the RIGHT at the village entry (4.4-4.5 m left, no priority sign): the learner gives way and passes LEFT of the beacon; the old text sat 50 m further on at a harmless edge bed and said \"keep right\""
+  },
+  {
+    "fix": "relabel",
+    "route": "L-DAILLENS",
+    "d": 8679,
+    "match": "bend with traffic island",
+    "text": "Entering Penthalaz village: 50 km/h, narrowing ahead (planted bed on your side)",
+    "why": "same place: there is no traffic island in the bend, the narrowing is the bed 60 m on"
+  },
+  {
+    "fix": "relabel",
+    "route": "L-E-GOUMOENS",
+    "d": 32558,
+    "match": "bend with traffic island",
+    "text": "Entering Penthalaz village: 50 km/h, narrowing ahead (planted bed on your side)",
+    "why": "same place: there is no traffic island in the bend, the narrowing is the bed 60 m on"
+  },
+  {
+    "fix": "relabel",
+    "route": "L-E-BOURNENS",
+    "d": 17054,
+    "match": "bend with traffic island",
+    "text": "Entering Penthalaz village: 50 km/h, narrowing ahead (planted bed on your side)",
+    "why": "same place: there is no traffic island in the bend, the narrowing is the bed 60 m on"
+  },
+  {
+    "fix": "relabel",
+    "route": "L-E-GOUMOENS",
+    "d": 22993,
+    "tol": 3,
+    "match": "Chicane: give way to oncoming traffic as signed",
+    "text": "Chicane, first narrowing on your side (no sign): give way to oncoming traffic, signal left, pass",
+    "why": "narrowing review: no priority sign at Goumoens; the obstacle is on the learner's side at 22993"
+  },
+  {
+    "fix": "relabel",
+    "route": "L-E-GOUMOENS",
+    "d": 23036,
+    "tol": 3,
+    "match": "Chicane: give way to oncoming traffic as signed",
+    "text": "Chicane, second narrowing on the oncoming side: you have priority here",
+    "why": "narrowing review: at 23036 the obstacle is on the oncoming side, so the learner has priority (no sign)"
+  },
+  {
+    "fix": "step",
+    "route": "L-N-CHAVORNAY",
+    "d": 13375,
+    "tol": 10,
+    "type": "turn",
+    "set": {
+      "stop": true,
+      "d": 13367
+    },
+    "why": "Bavois, Rue de la Gare onto Route de Chavornay: solid stop line across the learner's lane, near edge at about 13367 m (0.1 m aerial with 10 m ticks, tools/calming-crop.mjs L-N-CHAVORNAY 13352 13384); the facing arm has STOP painted. Owner's decision 2026-12-15: judge it as a STOP"
+  },
+  {
+    "fix": "label",
+    "route": "L-N-CHAVORNAY",
+    "d": 13365,
+    "label": {
+      "kind": "stop",
+      "text": "STOP at the end of Rue de la Gare: full stop at the line, look both ways, turn left (Route de Chavornay)",
+      "sev": 3,
+      "src": "road-audit"
+    },
+    "why": "same STOP: label = line - 2 like the other STOP labels"
+  }
+]

@@ -40,7 +40,8 @@
   const prepList = L => L.map((s, i) => ({ ...s, i, L: cfg.lane[s.cls] || cfg.lane.tight, a: s.d0 - cfg.blend, b: s.d1 + cfg.blend, len: s.d1 - s.d0 }));
   function prepRoute(r) {
     if (r._nar) return r._nar; const L = DATA && DATA.routes && DATA.routes[r.id];
-    if (L) { r._nar = prepList(L); return r._nar; }
+    if (L) { const ow = SIM && SIM.oneWayZones ? SIM.oneWayZones(r) : [], inOw = s => { let c = 0; for (const z of ow) c += Math.max(0, Math.min(s.d1, z[1]) - Math.max(s.d0, z[0])); return c > 0.5 * (s.d1 - s.d0); };
+      r._nar = prepList(L.filter(s => !inOw(s))); return r._nar; }   // a one-way carriageway is never a "narrow two-way road" (its own half of a divided road is just one lane wide)
     r._nar = []; if (r.line && r.line.length > 1) areaFor(r);   /* drawn scenario / village drill / anything not in narrow.json: classify in the browser */
     return r._nar; }
   // ---------------- any line: classification against the area index (narrow-area.json, tools/narrow-roads.mjs), same rules as the tool ----------------
@@ -130,6 +131,8 @@
       run(); }); }
   let hitW = 0;   // weight of the last stretchAt hit (1 inside, 0..1 in the blend zones)
   function stretchAt(r, d) { const L = r._nar || (DATA ? prepRoute(r) : null); if (!L) return null;
+    if (SIM && SIM.notNarrowAt && SIM.notNarrowAt(d, r)) return null;
+    if (r === (SIM && SIM.route) && window.LANES && LANES.judges && LANES.judges(d)) return null;   // surveyed multi-lane stretch: never a narrow road   // road audit: this part is a normal two-lane road
     for (let i = 0; i < L.length; i++) { const q = L[i]; if (d < q.a || d > q.b) continue; hitW = sstep(Math.min((d - q.a) / cfg.blend, (q.b - d) / cfg.blend)); return q; } return null; }
   const inside = (r, d) => { const q = stretchAt(r, d); return q && d >= q.d0 && d <= q.d1 ? q : null; };
   const idx = (q, d) => Math.max(0, Math.min(q.v.length - 1, Math.round((d - q.d0) / (DATA.step || 10))));

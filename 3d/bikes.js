@@ -128,6 +128,8 @@
     for (let x = d; x <= end + 20; x += 10) if (!suit(x)) { res.why = 'zone'; return res; }
     if (R.junc.some(j => j > d - 5 && j < end + 50)) { res.why = 'junction'; return res; }
     if (zebras().some(z => z > d - 5 && z < end + 15)) { res.why = 'zebra'; return res; }
+    // two or more lanes in our own direction for the whole manoeuvre (road-facts.json): passing uses our second lane, nobody comes towards us in it
+    if (SIM.lanesAt) { let own = true; for (let x = d; x <= end && own; x += 20) own = Math.max(SIM.lanesAt(x, r), window.LANES && LANES.mineAt ? LANES.mineAt(x, r) : 0) >= 2;   /* lanes.js: surveyed lanes in my direction (a three-lane road has two only one way) */ if (own) return null; }
     // sight: far enough to see an oncoming car that would arrive during the manoeuvre
     const sight = Math.min(350, dist + lim(end) / 3.6 * t + 30), a = xy(d, r), b = xy(d + sight, r), cx = b[0] - a[0], cy = b[1] - a[1], cl = Math.hypot(cx, cy) || 1, W = l <= 50 ? 7 : 14;
     for (let x = 10; x < sight; x += 10) { const p = xy(d + x, r); if (Math.abs((p[0] - a[0]) * cy - (p[1] - a[1]) * cx) / cl > W) { res.why = 'bend'; return res; } }   // the line of sight leaves the road corridor: hedges, houses, crops

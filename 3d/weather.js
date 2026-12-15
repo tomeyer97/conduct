@@ -241,7 +241,7 @@ body[data-wx=heavy] .ckM canvas{filter:saturate(.4) brightness(.62) contrast(.75
     try { light0 = viewer.scene.light.intensity || 2; } catch {}
     try { layer0 = viewer.imageryLayers.get(0); } catch {}
     makeStage(); makeGlass(); makeLamps();
-    badgeEl = document.createElement('div'); badgeEl.id = 'wxBadge'; document.body.appendChild(badgeEl);
+    badgeEl = document.createElement('div'); badgeEl.id = 'wxBadge'; badgeEl.style.display = 'none';   /* the visibility / braking-distance badge is no longer shown */ document.body.appendChild(badgeEl);
     if (window.SETTINGS) SETTINGS.on('weather', n => { apply(n); SIM.toast(`${p.ic} ${W.summary()}`, '', 2600); });
     addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || !e.key || e.key.toLowerCase() !== 'x') return;
       const tg = e.target && e.target.tagName; if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT') return;

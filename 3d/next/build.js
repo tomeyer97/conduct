@@ -90,6 +90,14 @@ export function prepRoad(r) { if (r.s || r.skip) return r;
 const sAt = (r, d) => { const S = r.s; d = clamp(d, 0, r.len); let i = Math.min(S.length - 2, Math.floor(d / 2.5)); while (i > 0 && S[i].d > d) i--; while (i < S.length - 2 && S[i + 1].d < d) i++;
   const a = S[i], b = S[i + 1], f = clamp((d - a.d) / ((b.d - a.d) || 1), 0, 1); let nx = a.nx + (b.nx - a.nx) * f, nz = a.nz + (b.nz - a.nz) * f; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
   return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, nx, nz, tx: nz, tz: -nx, q: f < .5 ? a : b, d }; };
+// Height of a road surface on the smoothed ground hS at (x, z), beside the centreline sample (sx, sz) with tangent (tx, tz).
+// A road is LEVEL across: every point of a cross-section takes the height of the centre line (hS is asked at the point's projection onto the
+// centre line, so it also runs smoothly between two samples). Sampling hS at each edge instead made a road on a hillside lean with the hill.
+// At a junction the roads that join take the surface of the through road there, weight jw (jd = its change per metre along the road):
+// (jx, jz) + u * (jtx, jtz) is the through road's centre line; jtx = jtz = 0 means "the smoothed ground itself" (roundabouts).
+export const levelY = (hS, sx, sz, tx, tz, jw, jd, jx, jz, jtx, jtz, x, z) => { const t = (x - sx) * tx + (z - sz) * tz, w = clamp(jw + jd * t, 0, 1), own = w < 1 ? hS(sx + tx * t, sz + tz * t) : 0; if (w <= 0) return own;
+  let dom; if (!jtx && !jtz) dom = hS(x, z); else { const u = (x - jx) * jtx + (z - jz) * jtz; dom = hS(jx + jtx * u, jz + jtz * u); } return w >= 1 ? dom : lerp(own, dom, w); };
+export const roadY = (hS, q, x, z) => { const j = q.j; return j ? levelY(hS, q.x, q.z, q.tx, q.tz, q.jw, q.jd, j.x, j.z, j.tx, j.tz, x, z) : levelY(hS, q.x, q.z, q.tx, q.tz, 0, 0, 0, 0, 0, 0, x, z); };
 const svcMinor = r => r.k === 'service' && /^(driveway|parking_aisle|drive-through|emergency_access)$/.test((r.t || {}).service || '');
 
 // ---- tile file: [u32 json length][json][pad to 2][int16 row-delta heights, HN x HN, (h - 300 m) * 50] ----------------------
@@ -125,13 +133,26 @@ export function buildTile(T, roadOf, opts = {}) {
   // ---- roads near this tile ----------------------------------------------------------------------------------------------
   const roads = []; for (const i of T.r) { const r = prepRoad(roadOf(i)); if (!r.skip) roads.push(r); }
   const nodeUse = new Map(); for (const r of roads) if (r.drive) r.p.forEach((p, i) => { const k = key(p); nodeUse.set(k, (nodeUse.get(k) || 0) + (i === 0 || i === r.p.length - 1 ? 1 : 2)); });
+  // level cross-sections (see levelY). Round a junction of real roads every arm melts back into the smoothed ground over ~14 m: there all arms ask the
+  // same surface, so they meet without a step whatever their angles (a junction on a slope keeps the slope). Where only a driveway or a track joins,
+  // the road it joins stays level and the minor one takes that road's surface at its mouth. A roundabout ring follows the smoothed ground throughout.
+  { const RAW = { x: 0, z: 0, tx: 0, tz: 0 }, at = new Map();
+    for (const r of roads) { for (const q of r.s) { q.jw = r.rb ? 1 : 0; q.jd = 0; q.j = r.rb ? RAW : null; } if (!(r.kind === 0 || r.k === 'track')) continue;
+      r.p.forEach((p, i) => { const k = key(p); let a = at.get(k); if (!a) at.set(k, a = []); a.push({ r, i, thru: i > 0 && i < r.p.length - 1 ? 1 : 0, real: r.drive && !svcMinor(r) }); }); }
+    for (const a of at.values()) { let use = 0, realUse = 0, hw = 0; for (const e of a) { use += e.thru ? 2 : 1; if (e.real) { realUse += e.thru ? 2 : 1; hw = Math.max(hw, e.r.w / 2); } } if (use < 3) continue;
+      const raw = realUse >= 3 || a.some(e => e.r.rb), dom = raw ? null : a.slice().sort((e, f) => (f.real - e.real) || (f.thru - e.thru) || (f.r.w - e.r.w) || (f.r.len - e.r.len) || (e.r.p[0][0] - f.r.p[0][0]) || (e.r.p[0][1] - f.r.p[0][1]))[0];
+      let J = RAW; if (dom) { const c = sAt(dom.r, dom.r.nd[dom.i]); J = { x: c.x, z: c.z, tx: c.tx, tz: c.tz }; hw = dom.r.w / 2; }
+      const R0 = hw + 2, R1 = R0 + 14;
+      for (const e of a) { if (e === dom || e.r.rb || dom && e.real) continue; const d0 = e.r.nd[e.i]; for (const q of e.r.s) { const dd = Math.abs(q.d - d0); if (dd >= R1) continue; const w = 1 - sstep(R0, R1, dd); if (w > q.jw) { q.jw = w; q.j = J; } } } }
+    for (const r of roads) { const S = r.s; S.forEach((q, i) => { const a = S[Math.max(0, i - 1)], b = S[Math.min(S.length - 1, i + 1)]; q.jd = (b.jw - a.jw) / ((b.d - a.d) || 1); }); } }
   // spatial index of the drivable samples within 30 m of the tile: typed arrays, so the main thread can ask the same questions
-  const QM = 30, QC = 10, qn = Math.ceil((TILE + 2 * QM) / QC), sx = [], sz = [], shw = [], sfl = [], sy = [], sri = [], si = [], cells = Array.from({ length: qn * qn }, () => []);
+  const QM = 30, QC = 10, qn = Math.ceil((TILE + 2 * QM) / QC), sx = [], sz = [], shw = [], sfl = [], sy = [], sri = [], si = [], cells = Array.from({ length: qn * qn }, () => []), sL = [[], [], [], [], [], [], [], []];   // sL: tangent (2), junction weight + slope, through-road line (4): what levelY needs
   roads.forEach((r, ri) => { if (!r.drive) return; const fl = (r.struct === 1 ? 1 : 0) | (r.struct === 2 ? 2 : 0) | (r.main || r.rb || r.k === 'raceway' ? 4 : 0) | (r.main || r.k === 'service' ? 8 : 0);   // + 16: this sample has an absolute height
-    r.s.forEach((q, i) => { if (!near(q.x, q.z, QM - .01)) return; const k = Math.floor((q.z - z0 + QM) / QC) * qn + Math.floor((q.x - x0 + QM) / QC); cells[k].push(sx.length); sx.push(q.x); sz.push(q.z); shw.push(r.w / 2); sfl.push(q.ab === undefined ? fl : fl | 16); sy.push(q.ab === undefined ? q.yo : q.ab); sri.push(ri); si.push(i); }); });
-  const QI = { x0: x0 - QM, z0: z0 - QM, n: qn, start: new Uint32Array(qn * qn + 1), item: new Uint32Array(sx.length), sx: new Float32Array(sx), sz: new Float32Array(sz), shw: new Float32Array(shw), sfl: new Uint8Array(sfl), sy: new Float32Array(sy) };
+    r.s.forEach((q, i) => { if (!near(q.x, q.z, QM - .01)) return; const k = Math.floor((q.z - z0 + QM) / QC) * qn + Math.floor((q.x - x0 + QM) / QC); cells[k].push(sx.length); sx.push(q.x); sz.push(q.z); shw.push(r.w / 2); sfl.push(q.ab === undefined ? fl : fl | 16); sy.push(q.ab === undefined ? q.yo : q.ab); sri.push(ri); si.push(i); const j = q.j || { x: 0, z: 0, tx: 0, tz: 0 }; [q.tx, q.tz, q.jw, q.jd, j.x, j.z, j.tx, j.tz].forEach((v, m) => sL[m].push(v)); }); });
+  const QI = { x0: x0 - QM, z0: z0 - QM, n: qn, start: new Uint32Array(qn * qn + 1), item: new Uint32Array(sx.length), sx: new Float32Array(sx), sz: new Float32Array(sz), shw: new Float32Array(shw), sfl: new Uint8Array(sfl), sy: new Float32Array(sy),
+    stx: new Float32Array(sL[0]), stz: new Float32Array(sL[1]), sjw: new Float32Array(sL[2]), sjd: new Float32Array(sL[3]), sjx: new Float32Array(sL[4]), sjz: new Float32Array(sL[5]), sjtx: new Float32Array(sL[6]), sjtz: new Float32Array(sL[7]) };
   { let k = 0; cells.forEach((c, i) => { QI.start[i] = k; for (const v of c) QI.item[k++] = v; }); QI.start[qn * qn] = k; }
-  const yq = (q, x, z) => q.ab === undefined ? hS(x, z) + q.yo : q.ab;   // road surface height at (x, z) beside sample q
+  const yq = (q, x, z) => q.ab === undefined ? roadY(hS, q, x, z) + q.yo : q.ab;   // road surface height at (x, z) beside sample q
   // nearest drivable sample whose carriageway (+ pad) covers the point; pred(road, roadIndex) filters
   const nearRoad = (x, z, pad, pred) => { const cx = Math.floor((x - QI.x0) / QC), cz = Math.floor((z - QI.z0) / QC); let best = -1, bd = 1e9;
     for (let b = cz - 1; b <= cz + 1; b++) { if (b < 0 || b >= qn) continue; for (let a = cx - 1; a <= cx + 1; a++) { if (a < 0 || a >= qn) continue; for (let m = QI.start[b * qn + a], e = QI.start[b * qn + a + 1]; m < e; m++) { const k = QI.item[m]; if (pred && !pred(roads[sri[k]], sri[k])) continue; const d = Math.hypot(QI.sx[k] - x, QI.sz[k] - z) - QI.shw[k] - pad; if (d < bd) { bd = d; best = k; } } } }
@@ -192,33 +213,56 @@ export function buildTile(T, roadOf, opts = {}) {
   const nS = (x, z) => { const e = 2.5, dx = hS(x + e, z) - hS(x - e, z), dz = hS(x, z + e) - hS(x, z - e), l = Math.hypot(dx, 2 * e, dz); return [-dx / l, 2 * e / l, -dz / l]; };
   roads.forEach((r, ri) => { const hw = r.w / 2, S = r.s, off = r.kind === 0 ? .07 : r.kind === 2 ? .05 : .035, onS = r.kind === 0 || r.k === 'track';
     const Y = r.struct || onS ? (x, z, o, q) => yq(q, x, z) + o : (x, z, o) => hAt(x, z) + o;
-    const nAt = q => q.ab === undefined ? nS(q.x, q.z) : UP;
+    const nAt = q => { if (q.ab !== undefined) return UP; const n0 = nS(q.x, q.z); if (q.jw >= 1) return n0;   // level across: the surface only slopes along the road
+      const g = (hS(q.x + q.tx * 2.5, q.z + q.tz * 2.5) - hS(q.x - q.tx * 2.5, q.z - q.tz * 2.5)) / 5, l = Math.hypot(g, 1), n = [lerp(-g * q.tx / l, n0[0], q.jw), lerp(1 / l, n0[1], q.jw), lerp(-g * q.tz / l, n0[2], q.jw)], m = Math.hypot(n[0], n[1], n[2]); return [n[0] / m, n[1] / m, n[2] / m]; };
     const col = r.kind === 1 ? GRAVEL : r.kind === 2 ? (r.k === 'pedestrian' ? STONE : PAVE) : ASPH;
     const mine = i => own((S[i].x + S[i + 1].x) / 2, (S[i].z + S[i + 1].z) / 2);
     let any = false; for (let i = 0; i < S.length - 1 && !any; i++) any = mine(i); if (!any && !own(S[0].x, S[0].z) && !own(S[S.length - 1].x, S[S.length - 1].z)) return;
     const pt = (q, oo, o2) => { const x = q.x + q.nx * oo, z = q.z + q.nz * oo; return [x, Y(x, z, o2, q), z]; };
     const swDup = q => { const k = nearRoad(q.x, q.z, 2.7, o => o.main && !o.rb && !o.struct); if (k < 0) return false; const s2 = roads[sri[k]].s[si[k]]; return Math.abs(s2.tx * q.tx + s2.tz * q.tz) > .8; };   // a mapped footway that runs along a street IS its pavement: the kerbed pavement is built there instead (see PV)
     const under = q => r.kind !== 0 && !r.struct && (nearRoad(q.x, q.z, -.2) >= 0 || r.kind === 2 && r.k !== 'pedestrian' && swDup(q));   // paths and tracks stop at the carriageway edge instead of lying on it
+    // The carriageway BESIDE this one: a road mapped as two or more parallel ways (one way per direction or per lane group, split only by paint) is still ONE
+    // surface — a parapet, wall or barrier of one way must not stand on the asphalt of the other. beside(i, sd): the nearest drivable way abreast of sample i on
+    // side sd (-1 left, 1 right) that runs parallel (within ~25°) at the same level, its near edge at most 3 m from ours and its far edge beyond ours:
+    // g = gap between the two edges (negative: the drawn ribbons overlap), y = its surface, opp = it runs the other way. Further apart it is a separate road: null.
+    // Same level: within 1.2 m; overlapping ribbons count as one road even with a step of up to 2.5 m (each half of a motorway is level across on a side slope).
+    const bsC = [[], []], beside = (i, sd) => { const c = bsC[sd > 0 ? 1 : 0]; if (c[i] !== undefined) return c[i]; const a = S[i], ya = yq(a, a.x, a.z), cx = Math.floor((a.x - QI.x0) / QC), cz = Math.floor((a.z - QI.z0) / QC); let best = null;
+      for (let v = cz - 2; v <= cz + 2; v++) { if (v < 0 || v >= qn) continue; for (let u = cx - 2; u <= cx + 2; u++) { if (u < 0 || u >= qn) continue; for (let m = QI.start[v * qn + u], e = QI.start[v * qn + u + 1]; m < e; m++) { const k = QI.item[m]; if (sri[k] === ri) continue;
+        const dx = sx[k] - a.x, dz = sz[k] - a.z; if (Math.abs(dx * a.tx + dz * a.tz) > 1.6) continue; const s = (dx * a.nx + dz * a.nz) * sd, g = s - hw - shw[k]; if (s + shw[k] < hw + .3 || g > 3 || best && g >= best.g) continue;
+        const dot = sL[0][k] * a.tx + sL[1][k] * a.tz; if (Math.abs(dot) < .9) continue; const y = yq(roads[sri[k]].s[si[k]], sx[k], sz[k]); if (Math.abs(y - ya) > (g < 0 ? 2.5 : 1.2)) continue; best = { g, y, opp: dot < 0 }; } } }
+      return c[i] = best; };
     for (let i = 0; i < S.length - 1; i++) { if (!mine(i) || under(S[i]) && under(S[i + 1])) continue; const a = S[i], b = S[i + 1], na = nAt(a), nb2 = nAt(b), aL = pt(a, -hw, off), aC = pt(a, 0, off), aR = pt(a, hw, off), bL = pt(b, -hw, off), bC = pt(b, 0, off), bR = pt(b, hw, off);
       RS.quad(aL, aC, bC, bL, col, [na, na, nb2, nb2]); RS.quad(aC, aR, bR, bC, col, [na, na, nb2, nb2]);
       const up = (p, h) => [p[0], p[1] + h, p[2]], i5 = Math.round(a.d / 2.5);
       // crash barrier: a steel beam on posts every 5 m at lateral offset o
-      const rail = o => { const A = pt(a, o, 0), Bq = pt(b, o, 0); SW.quad(up(A, .45), up(A, .78), up(Bq, .78), up(Bq, .45), RAILC); SW.quad(up(Bq, .45), up(Bq, .78), up(A, .78), up(A, .45), RAILC); SW.quad(up(A, .78), up(pt(a, o + .09, 0), .74), up(pt(b, o + .09, 0), .74), up(Bq, .78), RAILC2); SW.quad(up(Bq, .78), up(pt(b, o - .09, 0), .74), up(pt(a, o - .09, 0), .74), up(A, .78), RAILC2);
+      const rail = (o, ob = o) => { const A = pt(a, o, 0), Bq = pt(b, ob, 0); SW.quad(up(A, .45), up(A, .78), up(Bq, .78), up(Bq, .45), RAILC); SW.quad(up(Bq, .45), up(Bq, .78), up(A, .78), up(A, .45), RAILC); SW.quad(up(A, .78), up(pt(a, o + .09, 0), .74), up(pt(b, ob + .09, 0), .74), up(Bq, .78), RAILC2); SW.quad(up(Bq, .78), up(pt(b, ob - .09, 0), .74), up(pt(a, o - .09, 0), .74), up(A, .78), RAILC2);
         if (i5 % 2 === 0) { const P0 = [A[0] - a.tx * .05, A[1] - .2, A[2] - a.tz * .05], P1 = [A[0] + a.tx * .05, A[1] - .2, A[2] + a.tz * .05]; SW.quad(P0, up(P0, .9), up(P1, .9), P1, RAILC2); SW.quad(P1, up(P1, .9), up(P0, .9), P0, RAILC2); } };
       // delineator post (white, black band with a reflector) every 50 m
       const post = o => { const A = pt(a, o, 0), w = .06, P0 = [A[0] - a.nx * w, A[1] - .1, A[2] - a.nz * w], P1 = [A[0] + a.nx * w, A[1] - .1, A[2] + a.nz * w]; for (const [y0, y1, c] of [[0, .78, POSTW], [.78, 1.0, POSTB], [1.0, 1.12, POSTW]]) { SW.quad(up(P0, y0), up(P0, y1), up(P1, y1), up(P1, y0), c); SW.quad(up(P1, y0), up(P1, y1), up(P0, y1), up(P0, y0), c); } };
       const clearOf = o => { const x = a.x + a.nx * o, z = a.z + a.nz * o; return nearRoad(x, z, 1.6, (q, qi) => qi !== ri && q.drive && q.struct !== 1) < 0; };
-      if (r.k === 'motorway' && !r.struct) { rail(-hw - .55); if (clearOf(hw + .7)) { rail(hw + .7); if (i5 % 20 === 0) post(hw + 1.25); } if (i5 % 20 === 0) post(-hw - 1.1); }
+      // median barrier of a motorway: 0.55 m left of the carriageway; where the opposite carriageway is closer than that (the two ribbons touch or overlap: both are drawn
+      // symmetric about the mapped way, wider than the real asphalt on the median side) each half keeps its barrier 0.4 m on its own side of the middle of the shared strip,
+      // so no beam runs along the other half's fast lane. No barrier towards a carriageway that runs the same way (a lane mapped apart, a slip road still alongside).
+      const nL = r.kind === 0 && (r.k === 'motorway' || r.struct === 1) ? beside(i, -1) : null, nLb = nL && beside(i + 1, -1), med = n => -Math.max(1, hw + Math.min(.55, n.g / 2 - .4));
+      if (r.k === 'motorway' && !r.struct) { if (!nL || !nLb) { rail(-hw - .55); if (i5 % 20 === 0 && !nL) post(-hw - 1.1); } else if (nL.opp && nLb.opp) rail(med(nL), med(nLb)); if (clearOf(hw + .7)) { rail(hw + .7); if (i5 % 20 === 0) post(hw + 1.25); } }
       else if (r.kind === 0 && !r.struct && (/^(trunk|primary|secondary)$/.test(r.k) || /_link$/.test(r.k) && /motorway|trunk/.test(r.k)) && !r.rb && i5 % 20 === 0) { for (const sd of [-1, 1]) { const o = sd * (hw + .55), x = a.x + a.nx * (o + sd * .6), z = a.z + a.nz * (o + sd * .6); if (!nearBuilding(x, z, 22) && clearOf(o + sd * 1.2) && !(r.oneway && sd < 0 && r.k !== 'motorway_link')) post(o); } }
       // a cutting with near-vertical sides (an underpass pushed under an embankment, a tunnel drawn open): concrete retaining walls; a real tunnel also gets its roof
       if (r.kind === 0 && r.struct !== 1) { const tun = r.struct === 2 && (r.t || {}).tunnel === 'yes' && r.k !== 'service', o = hw + 2.45;
-        for (const sd of [-1, 1]) { const ga = hAt(a.x + a.nx * sd * (hw + 5.2), a.z + a.nz * sd * (hw + 5.2)), gb = hAt(b.x + b.nx * sd * (hw + 5.2), b.z + b.nz * sd * (hw + 5.2)), A = pt(a, sd * o, 0), Bq = pt(b, sd * o, 0), ha = Math.max(ga - A[1] + .25, tun ? 5.6 : 0), hb = Math.max(gb - Bq[1] + .25, tun ? 5.6 : 0); if (ha < 2 && hb < 2) continue;
+        for (const sd of [-1, 1]) { const ga = hAt(a.x + a.nx * sd * (hw + 5.2), a.z + a.nz * sd * (hw + 5.2)), gb = hAt(b.x + b.nx * sd * (hw + 5.2), b.z + b.nz * sd * (hw + 5.2)), A = pt(a, sd * o, 0), Bq = pt(b, sd * o, 0), ha = Math.max(ga - A[1] + .25, tun ? 5.6 : 0), hb = Math.max(gb - Bq[1] + .25, tun ? 5.6 : 0); if (ha < 2 && hb < 2 || beside(i, sd) || beside(i + 1, sd)) continue;   // no wall towards a carriageway alongside at the same level: it would stand on it
           const A0 = up(A, -.3), B0 = up(Bq, -.3), A1 = up(A, Math.max(ha, .3)), B1 = up(Bq, Math.max(hb, .3)), A2 = up(pt(a, sd * (o + .45), 0), Math.max(ha, .3)), B2 = up(pt(b, sd * (o + .45), 0), Math.max(hb, .3)); if (sd > 0) { SW.quad(B0, B1, A1, A0, CONC); SW.quad(B1, B2, A2, A1, CONC2); } else { SW.quad(A0, A1, B1, B0, CONC); SW.quad(A1, A2, B2, B1, CONC2); } }
         if (tun) { const L0 = up(pt(a, -o, 0), 5.2), R0 = up(pt(a, o, 0), 5.2), L1 = up(pt(b, -o, 0), 5.2), R1 = up(pt(b, o, 0), 5.2); SW.quad(L0, R0, R1, L1, CONC2); SW.quad(up(L1, .6), up(R1, .6), up(R0, .6), up(L0, .6), CONC);
           if (i === 0 || !S[i - 1] || i === S.length - 2) { const e = i === 0 ? [L0, R0] : [L1, R1]; SW.quad(e[0], e[1], up(e[1], .6), up(e[0], .6), CONC); SW.quad(e[1], e[0], up(e[0], .6), up(e[1], .6), CONC); } } }
       if (r.struct === 1 || r.kind === 0 && aC[1] - hAt(a.x, a.z) > 1.3 && bC[1] - hAt(b.x, b.z) > 1.3) { const D = 1.3, o = hw + .3, d1 = p => [p[0], p[1] - D, p[2]], aLo = pt(a, -o, off), aRo = pt(a, o, off), bLo = pt(b, -o, off), bRo = pt(b, o, off);   // a bridge (or any carriageway left in the air, e.g. over the cutting of a road below): edge beam, fascia, soffit, parapets, piers
-        SW.quad(d1(aLo), aLo, bLo, d1(bLo), CONC2); SW.quad(aRo, d1(aRo), d1(bRo), bRo, CONC2); SW.quad(d1(aRo), d1(aLo), d1(bLo), d1(bRo), CONC2);
-        for (const [sd, pa, pb, ia, ib] of [[-1, aLo, bLo, aL, bL], [1, aRo, bRo, aR, bR]]) { const qa = up(pa, .62), qb = up(pb, .62), ja = up(ia, .62), jb = up(ib, .62), ra = up(pt(a, sd * (hw + .15), off), 0), rb2 = up(pt(b, sd * (hw + .15), off), 0), f = (p1, p2, p3, p4, c) => sd > 0 ? SW.quad(p1, p2, p3, p4, c) : SW.quad(p4, p3, p2, p1, c);
+        SW.quad(d1(aRo), d1(aLo), d1(bLo), d1(bRo), CONC2);
+        for (const [sd, pa, pb, ia, ib] of [[-1, aLo, bLo, aL, bL], [1, aRo, bRo, aR, bR]]) {
+          // a way alongside on the same deck (parallel ways of one bridge): no fascia and no parapet between them, and the strip the two ribbons leave open (a painted
+          // median) is decked over up to the neighbour's edge at the neighbour's height — both ways lay the same strip, so it has no crack and nobody looks into a hole.
+          // Only the two halves of a motorway keep a steel barrier there.
+          const na2 = beside(i, sd), nb3 = beside(i + 1, sd); if (na2 || nb3) { if (na2 && nb3) { if (na2.g > 0 || nb3.g > 0) { const fa = pt(a, sd * (hw + Math.max(na2.g, 0) + .05), 0), fb = pt(b, sd * (hw + Math.max(nb3.g, 0) + .05), 0); fa[1] = na2.y + off; fb[1] = nb3.y + off;
+                if (sd > 0) { RS.quad(ia, fa, fb, ib, col, [na, na, nb2, nb2]); SW.quad(d1(fa), d1(ia), d1(ib), d1(fb), CONC2); } else { RS.quad(fa, ia, ib, fb, col, [na, na, nb2, nb2]); SW.quad(d1(ia), d1(fa), d1(fb), d1(ib), CONC2); } }
+              if (sd < 0 && r.struct === 1 && r.k === 'motorway' && na2.opp && nb3.opp) rail(med(na2), med(nb3)); } continue; }
+          if (sd > 0) SW.quad(aRo, d1(aRo), d1(bRo), bRo, CONC2); else SW.quad(d1(aLo), aLo, bLo, d1(bLo), CONC2);
+          const qa = up(pa, .62), qb = up(pb, .62), ja = up(ia, .62), jb = up(ib, .62), ra = up(pt(a, sd * (hw + .15), off), 0), rb2 = up(pt(b, sd * (hw + .15), off), 0), f = (p1, p2, p3, p4, c) => sd > 0 ? SW.quad(p1, p2, p3, p4, c) : SW.quad(p4, p3, p2, p1, c);
           f(pa, pb, qb, qa, CONC); f(qa, qb, jb, ja, CONC); f(ja, jb, ib, ia, CONC2);   // solid concrete parapet: outer face, top, inner face
           f(up(ra, .92), up(rb2, .92), up(rb2, 1.05), up(ra, 1.05), RAILC); f(up(rb2, .92), up(ra, .92), up(ra, 1.05), up(rb2, 1.05), RAILC);   // steel rail on top
           if (i5 % 2 === 0) { const t = .04, P0 = [ra[0] - a.tx * t, ra[1] + .6, ra[2] - a.tz * t], P1 = [ra[0] + a.tx * t, ra[1] + .6, ra[2] + a.tz * t]; SW.quad(P0, up(P0, .45), up(P1, .45), P1, RAILC2); SW.quad(P1, up(P1, .45), up(P0, .45), P0, RAILC2); } }
@@ -535,10 +579,12 @@ export function makeQueries(o) { const { x0, z0 } = o, q = o.q, QI = q.QI, qn = 
   const hAt = (x, z) => x >= G.x0 && x <= x1 + 2.5 && z >= G.z0 && z <= z1 + 2.5 ? tri(G, x, z) : tri(G0, x, z);
   // the drivable sample that matters at a point: reach = extra metres beside the carriageway; a road at ground level wins over a
   // bridge above it unless deck is asked for (see world.js: the route knows whether it is on the bridge or under it)
-  const find = (x, z, reach, deck) => { const cx = Math.floor((x - QI.x0) / QC), cz = Math.floor((z - QI.z0) / QC), w = reach > 2 ? 2 : 1; let best = -1, bd = reach, bb = -1, bbd = reach;
+  const find = (x, z, reach, deck) => { const cx = Math.floor((x - QI.x0) / QC), cz = Math.floor((z - QI.z0) / QC), w = reach > 2 ? 2 : 1, dr = deck ? Math.max(1.6, reach) : reach; let best = -1, bd = reach, bb = -1, bbd = dr;
     for (let b = cz - w; b <= cz + w; b++) { if (b < 0 || b >= qn) continue; for (let a = cx - w; a <= cx + w; a++) { if (a < 0 || a >= qn) continue; for (let m = QI.start[b * qn + a], e = QI.start[b * qn + a + 1]; m < e; m++) { const k = QI.item[m], d = Math.hypot(QI.sx[k] - x, QI.sz[k] - z) - QI.shw[k]; if (QI.sfl[k] & 1) { if (d < bbd) { bbd = d; bb = k; } } else if (d < bd) { bd = d; best = k; } } } }
-    return deck && bb >= 0 && bbd < Math.max(0, reach) ? bb : best >= 0 && (bb < 0 || bd <= 0 || bbd > 0) ? best : bb; };
-  const yOf = (k, x, z) => QI.sfl[k] & 16 ? QI.sy[k] : hS(x, z) + QI.sy[k];
+    // On a bridge (deck asked) the deck also carries a point up to 1.6 m beside its ribbon: a bridge mapped as parallel ways leaves a strip of up to 3 m between the
+    // ribbons (decked over when drawn, see beside() in buildTile) — a car driving there must not drop to the road underneath.
+    return deck && bb >= 0 && bbd < dr ? bb : best >= 0 && (bb < 0 || bd <= 0 || bbd > 0) ? best : bb; };
+  const yOf = (k, x, z) => QI.sfl[k] & 16 ? QI.sy[k] : levelY(hS, QI.sx[k], QI.sz[k], QI.stx[k], QI.stz[k], QI.sjw[k], QI.sjd[k], QI.sjx[k], QI.sjz[k], QI.sjtx[k], QI.sjtz[k], x, z) + QI.sy[k];
   const sw = q.sw, swAt = (x, z) => { const i = Math.round(x - x0), j = Math.round(z - z0); return i >= 0 && i <= TILE && j >= 0 && j <= TILE && sw[j * (TILE + 1) + i]; };
   return { hAt, hS,
     hRoad: (x, z, deck) => { const k = find(x, z, 7, deck); return k >= 0 ? yOf(k, x, z) : hS(x, z); },   // the road surface here (or the graded ground a road would lie on)

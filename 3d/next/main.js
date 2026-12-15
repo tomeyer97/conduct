@@ -14,7 +14,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { makeWorld } from './world.js';
 import * as ASSETS from './assets.js';
 import * as SIGNS from './signs3d.js';
-import { analyse } from './aware.js';
+import { analyse, handover } from './aware.js';
 import { makeAwareUI } from './aware-ui.js';
 import { makeCesium } from './cesium-shim.js';
 
@@ -283,12 +283,14 @@ const makePath = P => { const Qp = [P[0]];   // rounded corners, 1 m samples
   for (let i = 1; i < Qp.length; i++) { const b = Qp[i]; let l = Math.hypot(b[0] - a[0], b[1] - a[1]); while (acc + l >= 1) { const t = (1 - acc) / l; a = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; R.push(a); l = Math.hypot(b[0] - a[0], b[1] - a[1]); acc = 0; } acc += l; a = b; }
   return R; };
 // baked road height under every route vertex (tools/next-bake-tiles.mjs) -> height at every metre of the path (gradients are known before any tile is loaded)
-const RH = await fetch(new URL('routes-h.json', import.meta.url)).then(r => r.json()).catch(() => ({})); for (const k in RH) RH[k].arr = RH[k].h.map(v => v / 100);
+const RH = await fetch(new URL('routes-h.json', import.meta.url)).then(r => r.json()).catch(() => ({})); for (const k in RH) { RH[k].arr = RH[k].h.map(v => v / 100); if (RH[k].hs) RH[k].arrS = RH[k].hs.map(v => v / 100); }
+// heights for a route line: the baked per-vertex list of the original line (n) or of the line moved onto the real road centre (ns: core.js shiftRoute adds vertices)
+const rhArr = (rh, n) => !rh ? null : rh.arrS && rh.ns === n ? rh.arrS : rh.n === n ? rh.arr : null;
 const pathHeights = (line, hv, path) => { const o = new Float32Array(path.length); let i = 0;
   for (let s = 0; s < path.length; s++) { const p = path[s]; let bi = i, bt = 0, bd = 1e18; for (let k = i; k < Math.min(line.length - 1, i + 4); k++) { const a = line[k], b = line[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1, t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2, 0, 1), d = (a[0] + dx * t - p[0]) ** 2 + (a[1] + dz * t - p[1]) ** 2; if (d < bd - 1e-9) { bd = d; bi = k; bt = t; } }
     i = bi; o[s] = lerp(hv[bi], hv[Math.min(hv.length - 1, bi + 1)], bt); } return o; };
 let path = [], LEN = 0, AW = null, AUI = null, routeMs = 0;
-function useRoute(route) { const t0 = performance.now(); path = makePath(route.line); LEN = path.length - 12; const rh = RH[route.id]; route.h = rh && rh.n === route.line.length ? pathHeights(route.line, rh.arr, path) : null;
+function useRoute(route) { const t0 = performance.now(); path = makePath(route.line); LEN = path.length - 12; const rh = RH[route.id]; const ha = rhArr(rh, route.line.length); route.h = ha ? pathHeights(route.line, ha, path) : null;
   W.route = route; AW = analyse(W, B, path); signB.clear();
   const bucket = (o, k) => { const key = Math.floor(o.x / world.TILE) + ',' + Math.floor(o.z / world.TILE); if (!signB.has(key)) signB.set(key, { signs: [], marks: [] }); signB.get(key)[k].push(o); };
   for (const s of AW.signs) bucket(s, 'signs'); for (const m of AW.markings) bucket(m, 'marks');
@@ -372,7 +374,7 @@ function frame(now) { const dt = Math.max(0, Math.min(.05, (now - last) / 1000))
 function frameFull(now, dt) {
   { const r = window.SIM && SIM.route;   // the old core keeps its own heights per route vertex: give it ours (what is drawn), and no bridge spans (the deck is in hGround)
     if (r && r._cum && r !== simRoute) onSimRoute(r);
-    const rh = r && RH[r.id]; if (rh && r._h && r._h !== rh.arr && rh.n === r.line.length) { r._h = rh.arr; r._bridge = []; } }
+    const rh = r && RH[r.id], ha = r ? rhArr(rh, r.line.length) : null; if (ha && r._h && r._h !== ha) { r._h = ha; r._bridge = []; } }
   if (SHIM) SHIM.before(); camera.updateMatrixWorld();
   { const cp = camera.position, dx = cp.x - trav.x, dz = cp.z - trav.z, l = Math.hypot(dx, dz);   // tiles follow the direction of travel, not where the driver looks
     if (!trav.set || l > 60) { trav.x = cp.x; trav.z = cp.z; trav.set = true; if (l > 60) { trav.dx = trav.dz = 0; } } else if (l > 4) { trav.dx = lerp(trav.dx, dx / l, .5); trav.dz = lerp(trav.dz, dz / l, .5); trav.x = cp.x; trav.z = cp.z; }
@@ -416,11 +418,19 @@ if (FULL) {
   // the learner picked a route: its line, manoeuvres, limits, notes and junction inventory in local metres, then the analysis and the signs again
   onSimRoute = r => { simRoute = r; const toL = q => { const v = SHIM.toLocal(q[0], q[1]); return [v[0], v[1]]; }, atD = d => toL(SIM.pointAt(Math.max(0, Math.min(r._len, d)), r));
     try { useRoute({ id: r.id, name: r.name, line: r.line.map(toL), speed: (r.speed || []).map(x => ({ ...x, p: atD(x.d) })), labels: (r.labels || []).map(x => ({ ...x, p: atD(x.d) })), steps: (r.steps || []).map(x => ({ ...x, p: x.loc ? toL(x.loc) : null })),
-      junctions: ((PRJ.routes || {})[r.id] || []).map(x => ({ d: x.d, node: x.node, name: x.name, status: x.status, conf: x.conf, turn: x.turn, zone30: x.zone30, evidence: x.evidence, p: toL([x.lon, x.lat]) })) }); } catch (e) { console.error('route analysis failed', e); } };
+      // the reviewed junction inventory, one record per route PASS, in the machine-readable form of aware.js (handover: status, the learner's own sign, per arm its
+      // compass bearing and why it gives way: stop / giveway / pavement / access / …). The analysis takes it as the authority and draws the signs it names
+      junctions: ((PRJ.routes || {})[r.id] || []).map(x => ({ ...handover(x), p: toL([x.lon, x.lat]) })) }); } catch (e) { console.error('route analysis failed', e); } };
   for (const m of MODS) await new Promise((res, rej) => { const el = document.createElement('script'); el.src = m + '.js'; el.onload = res; el.onerror = () => { console.error('could not load ' + m + '.js'); res(); }; document.head.appendChild(el); });
   // keep-right judging: the old core shifts the judged centre line to where swisstopo has the road (centre-fix.json, made for the aerial photo).
   // Here the road is DRAWN on the route line itself, so the judged centre must be the drawn one — otherwise a car visibly in its lane is told off.
-  if (window.SIM) window.SIM.centreFix = () => 0;
+  // The judged centre is the centre line of the road that is DRAWN under the route there (the route line can run up to a few metres beside it, e.g.
+  // along one edge of a carriageway), and on a one-way carriageway or a roundabout there is no centre line to keep right of at all (-99 = never "left").
+  if (window.SIM) { let cfAW = null, cf = new Map(); window.SIM.centreFix = d => { try { if (cfAW !== AW) { cfAW = AW; cf = new Map(); } if (!AW || !path.length) return 0;
+      const s = Math.max(1, Math.min(path.length - 2, Math.round(d))); let v = cf.get(s); if (v !== undefined) return v;
+      const r = AW.roadAt(s); if (!r || !r.s) v = 0; else if (r.oneway || r.rb) v = -99; else { const p = path[s], a = path[s - 1], b = path[s + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l;
+        let q = null, bd = 1e9; for (const c of r.s) { const dd = (c.x - p[0]) ** 2 + (c.z - p[1]) ** 2; if (dd < bd) { bd = dd; q = c; } } v = q && bd < 64 ? (q.x - p[0]) * -tz + (q.z - p[1]) * tx : 0; }
+      cf.set(s, v); return v; } catch (e) { return 0; } }; }
   try { await window.SIM.start(); } catch (e) { console.error('SIM.start failed', e); }
   window.FULLREADY = true;
 }

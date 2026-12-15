@@ -77,6 +77,7 @@
   // urgent (examiner reactions) interrupt; an interrupted direction is repeated afterwards
   function speak(text, urgent = false) {
     if (!on || !text) return;
+    if (window.SETTINGS && SETTINGS.get && SETTINGS.get('examiner') === 'off') return;   // 3D settings panel: examiner voice off = nothing is spoken (the text line stays on screen)
     if (urgent) {
       if (cur && !curUrgent && curText) queue.unshift({ text: curText, urgent: false });
       if (cur && curUrgent) { queue.unshift({ text, urgent: true }); return; }   // don't cut the examiner off mid-shout
@@ -112,7 +113,7 @@
     // 3D drive module hook
     init(SIM) {
       const el = document.createElement('div'); el.id = 'frLine';
-      el.style.cssText = 'margin-top:4px;font-size:14px;font-style:italic;color:#9fd0ff';
+      el.style.cssText = 'display:none';   // the quoted French sentence is spoken, no longer shown: the banner is one short line
       const top = document.getElementById('top'); if (top) top.appendChild(el);
       let lastD = 0;
       SIM.onTick(() => {

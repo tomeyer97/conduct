@@ -204,9 +204,11 @@
     creak(ctx, K, out, t) {   // the last centimetres of a stop: pads settling
       const o = ctx.createOscillator(), g = K.gain(0), bp = K.bq('bandpass', 420, 4); o.type = 'sawtooth'; o.frequency.setValueAtTime(74, t); o.frequency.linearRampToValueAtTime(46, t + 0.2);
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + 0.03); g.gain.setTargetAtTime(0, t + 0.08, 0.05); K.chain(o, bp, g, out); o.start(t); o.stop(t + 0.4); },
-    tick(ctx, K, out, t, hi) {   // indicator relay
-      const s = ctx.createBufferSource(); s.buffer = K.white; const g = K.gain(0), bp = K.bq('bandpass', hi ? 2300 : 1700, 5);
-      g.gain.setValueAtTime(0.22, t); g.gain.setTargetAtTime(0, t, 0.008); K.chain(s, bp, g, out); s.start(t, 0.9); s.stop(t + 0.08); },
+    tick(ctx, K, out, t, hi) {   // indicator relay: click (on) - clack (off). It used to be a 8 ms hiss at a fifth of this level, lost under engine and rain
+      const s = ctx.createBufferSource(); s.buffer = K.white; const g = K.gain(0), bp = K.bq('bandpass', hi ? 2600 : 1900, 2.2);
+      g.gain.setValueAtTime(0.9, t); g.gain.setTargetAtTime(0, t + 0.004, 0.012); K.chain(s, bp, g, out); s.start(t, 0.9); s.stop(t + 0.1);
+      const o = ctx.createOscillator(), og = K.gain(0); o.type = 'triangle'; o.frequency.setValueAtTime(hi ? 420 : 300, t); o.frequency.exponentialRampToValueAtTime(hi ? 210 : 150, t + 0.03);   // the body of the relay
+      og.gain.setValueAtTime(0.34, t); og.gain.setTargetAtTime(0, t + 0.006, 0.014); K.chain(o, og, out); o.start(t); o.stop(t + 0.12); },
     bird(ctx, K, out, t, r = Math.random) {
       const p = ctx.createStereoPanner(); p.pan.value = r() * 1.6 - 0.8; p.connect(out); const base = 2600 + r() * 1800, n = 2 + Math.floor(r() * 4); let tt = t;
       for (let i = 0; i < n; i++) { const o = ctx.createOscillator(), g = ctx.createGain(), d = 0.05 + r() * 0.07, f = base * (0.9 + r() * 0.3);
